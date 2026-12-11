@@ -1,0 +1,13 @@
+/examples/hello
+/examples/dashboard
+/examples/inline
+/tests/core
+/tests/widgets
+/tests/backend
+/tests/calendar
+/tests/native_events
+/tests/symbols
+__pycache__/
+*.o
+*.dylib
+*.so
