@@ -1,0 +1,4 @@
+c_sources = ["src/native.c"];
+c_include = ["src"];
+exclude = ["examples", "tests"];
+main_thread_only = true;
