@@ -417,7 +417,7 @@ fn main() {
 
 Consume `stream.try_each_update` exactly once per submission, including empty frames. Each borrowed update is valid during its callback. A display should clear the regions in `plan` first, apply updates in order, then apply the cursor and flush. Return `false` on any failure. A rejected cell stops traversal immediately. A failed submission preserves the last completed frame and forces a full repaint on retry. Use `try_draw_cells_to` for cancellable drawing and `apply_cells_to` for a manually prepared frame.
 
-Streaming ANSI reduced peak resident memory by 36% in the [640 × 240 benchmark](PARITY.md#逐格提交与原生-ansi-编码). The [ASCII diff benchmark](PARITY.md#ascii-单元格差异扫描) measured 120 × 40 frames against `8d3a36c`. Full-screen changes took 37–59% less time across three platforms. Static and scrolling frames improved on macOS and Windows. On Linux ARM64 those two cases took 2% and 3.5% longer.
+Native ANSI and streaming cell backends now copy up to 128 changed cells into the completed frame after a successful submission. Larger changes and complex glyphs use a full copy. [Benchmarks](PARITY.md#增量复制已提交帧) against `e2307f0` measured 9–20% less time for static and scrolling frames across all three platforms. Full-screen changes took about 4% longer on macOS and Windows and 2.5% less time on Linux ARM64.
 
 ## Examples
 
@@ -498,7 +498,7 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 | Windows 11 x64 | 8 console tests, 18 regressions, 5 compile checks, 16 snapshots and 12 lifetime checks passed |
 | POSIX end-to-end | 72 scenarios each on macOS and Linux ARM64 |
 | Layout fixtures | 760 matched |
-| Formal verification | 449 model obligations passed. Layout certificates cover 163,841 inputs cumulatively |
+| Formal verification | 455 model obligations passed. Layout certificates cover 163,841 inputs cumulatively |
 
 When the available width of a horizontal split or the height of a vertical split is zero, all panes and spacers share the same origin. The solver preserves the other dimension and skips constraint allocation. See the [benchmark](PARITY.md#分割方向长度为零).
 
@@ -510,7 +510,7 @@ An earlier targeted run matched all 42,580 inputs across 17 suites on the first 
 
 A separate layout and application run matched 40,771 of 40,880 inputs across 13 suites on the first run. All 109 differences matched on replay, including three full application frames. The joint optimality audit failed. All 106 K layouts and 104 upstream layouts passed. The [two upstream exceptions](tests/audits/f711172-zero-runs/mixed-fills) were zero-weight layouts.
 
-**80 suites covered 208,546 inputs.** The first run matched 208,155, including all 11,498 line composition cases. Another 390 matched on replay, including one application frame. The full run failed because [weighted layout 682](PARITY.md#spaceevenly-重放差异) missed all 32 replays. It matched on the fifth replay in an independent run and passed the decimal model. The [title comparison](PARITY.md#标题位置与坐标上限) uses translated reference pixels at the coordinate limit. A separate original-coordinate run matched all 4,280 frames returned by Ratatui. The other 40 inputs triggered upstream panics. Strict first-run equality and [joint decimal optimality](PARITY.md#spacebetween-临界点) still fail.
+**81 suites covered 209,702 inputs.** The first run matched 209,248, including all 1,156 sparse frame checks. Another 454 matched on replay, including 2 application frames. The [title comparison](PARITY.md#标题位置与坐标上限) uses translated reference pixels at the coordinate limit. A separate original-coordinate run matched all 4,280 frames returned by Ratatui. The other 40 inputs triggered upstream panics. Strict first-run equality and [joint decimal optimality](PARITY.md#spacebetween-临界点) still fail.
 
 With `LayoutTies.Rational`, all [2,142 tested layouts](PARITY.md#分数临界值验证) passed the rational checks and produced identical panes and spacers on macOS, Linux ARM64 and Windows x64. Reading the upstream decimal approximations of 1/3 literally still rejects 18 of these frames.
 

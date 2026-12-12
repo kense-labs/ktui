@@ -92,15 +92,20 @@ fn commit_frame<Encode,Write>(t: Terminal&, position: Position, visible: bool) -
 }
 
 fn commit_with<Flush>(t: Terminal&, position: Position, visible: bool) -> bool {
+    return t.apply_with_cursor(position,visible) { session =>
+        let ok = Flush(session);
+        if ok { session.swap_buffers(); }
+        ok
+    };
+}
+
+fn apply_with_cursor<Apply>(t: Terminal&, position: Position, visible: bool) -> bool {
     if !t.active { return false; }
     let previous_position = t.cursor_position;
     let previous_visible = t.cursor_visible;
     t.cursor_position = position;
     t.cursor_visible = visible;
-    if Flush(t) {
-        t.swap_buffers();
-        return true;
-    }
+    if Apply(t) { return true; }
     t.cursor_position = previous_position;
     t.cursor_visible = previous_visible;
     return false;
@@ -139,6 +144,7 @@ struct CellStream {
     current: const Buffer&,
     last: Position&,
     state: StreamState&,
+    tracking: EditTracking = EditTracking.Off,
 }
 
 fn try_each_update<Write>(stream: CellStream&) -> bool {
@@ -148,7 +154,7 @@ fn try_each_update<Write>(stream: CellStream&) -> bool {
     }
     stream.state = StreamState.Reading;
     var last = stream.last;
-    let ok = stream.previous.try_each_diff(stream.current) { update =>
+    let ok = stream.previous.scan_diff(stream.current,stream.tracking) { update =>
         last = Position { update.x,update.y };
         Write(update)
     };
@@ -162,19 +168,30 @@ fn try_each_update<Write>(stream: CellStream&) -> bool {
 }
 
 fn flush_stream<Present>(t: Terminal&) -> bool {
+    return t.submit_stream(false,Present);
+}
+
+fn submit_stream<Present>(t: Terminal&, commit: bool) -> bool {
     if !t.active { return false; }
     t.output.clear();
     let plan = t.frame_plan();
     var last = plan.cursor;
     var state = StreamState.Fresh;
-    var stream = CellStream { t.previous,t.current,last,state };
+    var edits = BufferEdits { .. };
+    let tracking: EditTracking = if commit { EditTracking.Record { edits: edits } } else { EditTracking.Off };
+    var stream = CellStream { t.previous,t.current,last,state,tracking };
     let accepted = Present(t.output,plan,stream) && stream.state == StreamState.Complete;
-    return t.finish_submission(accepted,last);
+    if !t.finish_submission(accepted,last) { return false; }
+    if commit {
+        t.previous.copy_buffer(t.current,edits);
+        t.complete_frame();
+    }
+    return true;
 }
 
 fn apply_cells_to<B,Present>(t: Terminal&, b: B&) -> bool {
-    return t.commit_with(t.pending_position,t.pending_visible) { session =>
-        session.flush_stream() { out,plan,stream => Present(b,plan,stream) }
+    return t.apply_with_cursor(t.pending_position,t.pending_visible) { session =>
+        session.submit_stream(true) { out,plan,stream => Present(b,plan,stream) }
     };
 }
 

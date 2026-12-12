@@ -469,3 +469,35 @@ prove("ASCII early equality cannot suppress a visible style change",
 # current index is used, including at the first column of the next row.
 prove("ASCII full repaint positions invert row-major addressing",
       in_bounds, And(index % w == x, index / w == y))
+
+# A commit records at most 128 changed cell indices. The grid is u16
+# on both axes. Glyph tails are not indexed by the sparse path.
+prove("every grid slot fits the sparse commit u32 index", in_bounds,
+      And(index >= 0, index < 2**32))
+entries, limit = Ints("edit_count edit_capacity")
+edits_allowed = [limit == 128, entries >= 0, entries <= limit]
+changed = Bool("physical_change")
+next_entries = If(And(changed, entries < limit), entries+1, entries)
+prove("recording a physical edit never overruns the index list", edits_allowed,
+      And(next_entries >= 0, next_entries <= limit))
+prove("an edit that cannot be appended exhausts the sparse budget",
+      edits_allowed+[changed, next_entries == entries], entries == limit)
+
+# For a symbolic grid slot, maintain coverage of physical edits in
+# every scanned prefix. If the slot differs, it must be recorded or
+# the completed scan must require a full copy.
+slot, prefix, old_cell, new_cell = Ints("slot scanned_prefix old_cell new_cell")
+recorded, fallback, general = Bool("recorded"), Bool("fallback"), Bool("general")
+covered_before = (slot >= prefix) | (old_cell == new_cell) | recorded | fallback
+recorded_after = recorded | And(slot == prefix, changed, entries < limit)
+fallback_after = fallback | general | And(changed, entries == limit)
+scan_step = edits_allowed+[slot >= 0, prefix >= 0, covered_before,
+                           (slot != prefix) | general | (old_cell == new_cell) | changed]
+prove("every changed cell in the extended prefix is recorded or copied in full",
+      scan_step, (slot >= prefix+1) | (old_cell == new_cell) | recorded_after | fallback_after)
+accepted = Bool("commit_accepted")
+saved = If(And(accepted, fallback | recorded), new_cell, old_cell)
+prove("a successful sparse snapshot preserves the complete physical cell",
+      [covered_before, accepted, slot >= 0, slot < prefix], saved == new_cell)
+prove("a failed submission preserves the old snapshot even on overflow",
+      [~accepted, fallback], saved == old_cell)

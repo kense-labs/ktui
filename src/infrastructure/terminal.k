@@ -298,9 +298,9 @@ fn prepare_native_frame(t: Terminal&) {
     }
 }
 
-fn flush_native(t: Terminal&) -> bool {
+fn flush_native(t: Terminal&, commit: bool = false) -> bool {
     let testing = t.testing;
-    return t.flush_stream() { out,plan,stream =>
+    return t.submit_stream(commit) { out,plan,stream =>
         out.encode_ansi_stream(plan,stream) &&
             (testing || write_terminal_output(out[..],plan.cursor,plan.visible))
     };
@@ -315,7 +315,7 @@ fn flush(t: Terminal&) -> bool {
 
 fn apply_buffer_with_cursor(t: Terminal&, position: Position, visible: bool = true) -> bool {
     t.prepare_native_frame();
-    let ok = t.commit_with(position,visible,flush_native);
+    let ok = t.apply_with_cursor(position,visible) { session => session.flush_native(true) };
     if ok { t.publish_capture(); }
     return ok;
 }

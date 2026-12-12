@@ -160,6 +160,10 @@ fn get_frame(t: Terminal&) -> Frame {
 
 fn swap_buffers(t: Terminal&) {
     t.previous.copy_buffer(t.current);
+    t.complete_frame();
+}
+
+fn complete_frame(t: Terminal&) {
     t.completed_area = if t.is_fixed() { t.current.area } else {
         rect(0,0,t.last_known_size.width,t.last_known_size.height)
     };
