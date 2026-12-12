@@ -20,5 +20,6 @@ import src.domain.style;
 import src.domain.symbol_merge;
 import src.domain.symbols;
 import src.domain.text;
+import src.domain.text_display;
 import src.domain.unicode;
 import src.domain.unicode_data;

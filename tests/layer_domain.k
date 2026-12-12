@@ -3,6 +3,7 @@ import ktui from "..";
 fn height(value: i64) -> i64, i64 { return value,value; }
 
 fn main() {
+    ktui::to_text(-42) { text => assert(text.display() == "-42"); };
     let cs = [ktui::length(3),ktui::constraint_min(0),ktui::length(5)];
     let parts = ktui::horizontal(cs).solve_layout(ktui::rect(0,0,10,1));
     assert(parts[1].width == 2);

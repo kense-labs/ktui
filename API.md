@@ -74,12 +74,12 @@
 | [terminal.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/terminal.rs) | `TerminalOptions` | 同名声明 | [`TerminalOptions`](src/domain/frame.k) |
 | [text/grapheme.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/grapheme.rs) | `StyledGrapheme` | 同名声明 | [`StyledGrapheme`](src/domain/text.k) |
 | [text/line.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/line.rs) | `Line` | 同名声明 | [`Line`](src/domain/text.k) |
-| [text/line.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/line.rs) | `ToLine` | K 表达 | [`raw_line`](src/domain/text.k) |
+| [text/line.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/line.rs) | `ToLine` | K 表达 | [`to_line`](src/domain/text_display.k) |
 | [text/masked.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/masked.rs) | `Masked` | 同名声明 | [`Masked`](src/domain/text.k) |
 | [text/span.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/span.rs) | `Span` | 同名声明 | [`Span`](src/domain/text.k) |
-| [text/span.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/span.rs) | `ToSpan` | K 表达 | [`span`](src/domain/text.k) |
+| [text/span.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/span.rs) | `ToSpan` | K 表达 | [`to_span`](src/domain/text_display.k) |
 | [text/text.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/text.rs) | `Text` | 同名声明 | [`Text`](src/domain/text.k) |
-| [text/text.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/text.rs) | `ToText` | K 表达 | [`raw_text`](src/domain/text.k) |
+| [text/text.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/text.rs) | `ToText` | K 表达 | [`to_text`](src/domain/text_display.k) |
 | [widgets/stateful_widget.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/widgets/stateful_widget.rs) | `StatefulWidget` | K 表达 | [`render_stateful_widget`](src/presentation/widgets.k) |
 | [widgets/widget.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/widgets/widget.rs) | `Widget` | K 表达 | [`render_widget`](src/presentation/widgets.k) |
 
