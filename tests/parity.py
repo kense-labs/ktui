@@ -1650,6 +1650,25 @@ fn main() {
 """ % strings_literal
 
 
+K_CHECK_RUNS = """
+fn check_runs(a: const ktui::Buffer&, b: const ktui::Buffer&, changes: const ktui::CellUpdate[:]) {
+    var last = ktui::Position { .. };
+    var state = ktui::StreamState.Fresh;
+    var stream = ktui::CellStream { a,b,last,state,.. };
+    let plan = ktui::FramePlan { 0,b.area,ktui::Viewport.Fullscreen,false,ktui::Rect{..},
+        ktui::Rect{..},ktui::Position{..},false,false };
+    var expected: u8[>..] = [];
+    var actual: u8[>..] = [];
+    ktui::encode_ansi(expected,plan,changes);
+    assert(ktui::encode_ansi_stream(actual,plan,stream) && actual == expected);
+    if changes.len > 0 {
+        let end = changes[changes.len-1];
+        assert(last.x == end.x && last.y == end.y);
+    }
+}
+"""
+
+
 def wide_buffers():
     """Compare full glyphs, style, update order and Crossterm cursor movements."""
     cluster = "界" + "\u0301"*24
@@ -1705,7 +1724,7 @@ fn main() {
 }
 """ % inputs, """
 import ktui from "../..";
-""" + K_COLOR + """
+""" + K_COLOR + K_CHECK_RUNS + """
 fn wide_state(text: const u8[:], mode: i64) -> ktui::Buffer {
     var b = ktui::buffer(ktui::rect(2,3,8,1));
     let style = match mode {
@@ -1731,6 +1750,7 @@ fn main() {
                 for j in 6 {
                     let b = wide_state(t,j);
                     let changes = a.diff(b);
+                    check_runs(a,b,changes);
                     var out: u8[>..] = [];
                     for c in changes {
                         format(out,c.x,",",c.y,":",c.cell.symbol);
@@ -1801,7 +1821,7 @@ fn main() {
 }
 """ % inputs, """
 import ktui from "../..";
-""" + K_COLOR + """
+""" + K_COLOR + K_CHECK_RUNS + """
 fn state(text: const u8[:], mode: i64) -> ktui::Buffer {
     var b = ktui::buffer(ktui::rect(7,9,8,2));
     b.set_string(7,9,text,ktui::style());
@@ -1830,6 +1850,7 @@ fn main() {
             for to in rows {
                 for j in 8 {
                     let b = state(to,j);
+                    check_runs(a,b,a.diff(b));
                     var out: u8[>..] = [];
                     a.each_diff(b) { c =>
                         format(out,c.x,",",c.y,":",c.cell.symbol);

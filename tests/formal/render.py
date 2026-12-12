@@ -501,3 +501,18 @@ prove("a successful sparse snapshot preserves the complete physical cell",
       [covered_before, accepted, slot >= 0, slot < prefix], saved == new_cell)
 prove("a failed submission preserves the old snapshot even on overflow",
       [~accepted, fallback], saved == old_cell)
+
+# At an aligned ASCII boundary each emitted cell consumes exactly one column.
+origin, i, saved = Ints("origin i saved")
+run = in_bounds + [origin >= 0, origin+w <= 65535, n > 0, n <= w-x]
+end = index + (w-x)
+prove("ASCII scan ends at the next row boundary", run,
+      And(index+n > index, index+n <= end, end == (y+1)*w, end <= h*w))
+prove("ASCII run addresses match individual updates", run + [i >= 0, i < n],
+      And(index+i == y*w+(x+i), x+i < w, origin+x+i < 65535))
+prove("last run cell and ANSI cursor agree after one-column writes", run,
+      And(origin+x+n-1 == origin+(x+n-1), origin+x+n <= 65535,
+          origin+x+n-1 >= origin))
+prove("a run exhausts the edit log exactly on the first excess cell",
+      run + [saved >= 0, saved <= 128, i >= 0, i < n, saved+i == 128],
+      And(saved+n > 128, i == 128-saved, index+i < end))

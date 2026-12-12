@@ -148,13 +148,27 @@ struct CellStream {
 }
 
 fn try_each_update<Write>(stream: CellStream&) -> bool {
+    return stream.consume_changes(false,reject_unexpected_run,Write);
+}
+
+// Run receives a nonempty, single-row slice of printable ASCII cells
+// with identical styles. All other changes are delivered to Write.
+fn try_each_run<Run,Write>(stream: CellStream&) -> bool {
+    return stream.consume_changes(true,Run,Write);
+}
+
+fn consume_changes<Run,Write>(stream: CellStream&, combine: bool) -> bool {
     if stream.state != StreamState.Fresh {
         stream.state = StreamState.Failed;
         return false;
     }
     stream.state = StreamState.Reading;
     var last = stream.last;
-    let ok = stream.previous.scan_diff(stream.current,stream.tracking) { update =>
+    fn write_run(start: Position, cells: const Cell[:]) -> bool {
+        last = Position { (start.x+cells.len-1) as u16,start.y };
+        return Run(start,cells);
+    }
+    let ok = stream.previous.scan_changes(stream.current,stream.tracking,combine,write_run) { update =>
         last = Position { update.x,update.y };
         Write(update)
     };

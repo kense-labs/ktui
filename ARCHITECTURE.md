@@ -35,7 +35,7 @@
 - **逐行排版**。领域层的 [LineComposer](src/domain/reflow.k) 读取 Text，按逻辑行复用换行区间数组，用游标恢复后续视觉行。字素切片只在 next_line 的回调中借出。[表现层](src/presentation/paragraph.k) 将 WrappedLine 绘制到 Buffer 或 Frame。段落绘制共用换行算法，未换行段落仍可直接裁剪可见前缀。
 - **纯文本转换**。[领域层](src/domain/text_display.k)处理片段、单行、逻辑行和掩码的纯文本表示。应用可以传入写入函数定义业务值的格式。临时字节由转换函数持有，回调可直接绘制借用视图，也可复制到 OwnedText。领域层无需依赖终端或组件。
 - **文本所有权**。[OwnedText](src/domain/owned_text.k) 在领域层持有 UTF-8 字节、片段区间、行起点和样式。扩容后通过偏移量创建借用视图，视图仅在回调中使用。领域层的 with_text_window 负责裁剪逻辑行和换算片段下标。表现层按缓冲区可见高度请求视图，复用 Text 绘制路径。组件树借用文档本身，每次绘制重新读取内容。
-- **文本与屏幕**。[Buffer](src/domain/buffer.k) 持有单元格和长字素尾部数据，负责跨缓冲区复制与差异计算。组件只通过缓冲区操作写入内容。宽字符的后续单元格、样式与尾部数据必须随同一字素更新。前后帧扫描位置对齐且越过旧字形覆盖范围时，领域层可直接比较单字节符号并提交可打印 ASCII 的变化。遇到宽字符、续格或特殊更新策略时切回通用扫描。后端沿用同一个按序回调。
+- **文本与屏幕**。[Buffer](src/domain/buffer.k) 持有单元格和长字素尾部数据，负责跨缓冲区复制与差异计算。组件只通过缓冲区操作写入内容。宽字符的后续单元格、样式与尾部数据必须随同一字素更新。前后帧扫描位置对齐且越过旧字形覆盖范围时，领域层可直接比较单字节符号并提交可打印 ASCII 的变化。遇到宽字符、续格或特殊更新策略时切回通用扫描。领域层只合并行内连续变化、样式完全相同的可打印 ASCII 单元格，保留原有的更新顺序。
 - **集合导航**。[ListState 和 TableState](src/domain/navigation.k) 管理选择、偏移和跟随末项。列表与表格从实际内容计算维度后调用 `reconcile`。领域中的 [measured_bounds](src/domain/scrolling.k) 通过测量回调获取内容高度和实际占用高度，无需了解行、边距或具体组件。表格的数据列数和布局列数可以不同，分别约束所选列与水平偏移。
 - **日历**。[Date 与 CalendarEventStore](src/domain/calendar.k) 表达日期运算与事件样式。[add_today_with](src/application/calendar.k) 从传入的时钟取得日期，失败时保持事件集合不变。默认 [add_today](src/infrastructure/clock.k) 绑定本地时钟。[Monthly](src/presentation/calendar.k) 只使用传入的日期和事件。
 - **终端会话**。[Terminal](src/application/terminal.k) 管理当前缓冲区、已提交缓冲区、待提交光标和帧编号。[Frame](src/domain/frame.k) 借用当前绘制数据。提交成功后才能推进已完成帧，后端拒绝时保留上次提交的内容和光标，下一次提交重绘。
@@ -51,7 +51,7 @@
 1. 应用在 [try_submit](src/application/submission.k) 中通过 `Measure` 获取屏幕尺寸，再将 Frame 交给绘制回调。绘制失败就结束本次尝试。
 2. 应用层生成 FramePlan，确定视口、清理范围和光标可见性。编码回调 `Encode` 只取得输出缓冲区、计划值和只读差异切片。
 3. `Present` 同步接收 BackendFrame。后端在回调返回前消耗借用数据，只有完整接收后才返回成功。已有公开接口保留 `BackendFrame.ansi` 字段，默认由 [ANSI 编码器](src/infrastructure/ansi.k) 填充。
-4. 逐格后端通过 `draw_cells_to` 接收 FramePlan 和 CellStream。领域层的 `scan_diff` 按原始顺序产生借用更新，写入失败就停止。应用层检查是否完整遍历一次，包含零差异帧。原生 ANSI 终端在同一遍历中生成输出，保留一次写出整帧字节的行为。`draw_to` 仍提供完整数组和 ANSI 字节。
+4. 逐格后端通过 `draw_cells_to` 接收 FramePlan 和 CellStream。应用层通过 `try_each_update` 提供逐格更新，通过 `try_each_run` 提供只读连续切片和逐格回调。两者共用领域层的 `scan_changes`，任一回调失败就停止。应用层检查是否完整遍历一次，包含零差异帧。基础设施层的 ANSI 编码器每段只检查一次定位和样式，在同一遍历中生成输出，保留一次写出整帧字节的行为。`draw_to` 仍提供完整数组和 ANSI 字节。
 5. `apply_with_cursor` 统一处理失败回滚。写入失败可能已经改变物理屏幕，因此旧帧内容仍可查询，但不再作为有效的差异基线。单独使用 `flush_with` 只提交输出，不交换缓冲区。使用 `apply_buffer_with` 或绘制接口才会推进帧编号。
 
 逐格提交时，应用层为本次调用创建 `BufferEdits`。领域层扫描器在检查变化的同时，最多记录 128 个单元格位置。只有扫描完整结束且记录覆盖全部变化，才允许增量复制。样式重置等不改变终端输出的更新也必须进入已提交帧。需要通用字形扫描、长字素尾部、重绘或超过容量时改为复制整个缓冲区。应用层在后端接受后才复制内容并更新帧号。手动 `flush` 不保留记录，随后显式 `swap_buffers` 仍复制调用时的完整内容。

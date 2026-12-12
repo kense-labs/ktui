@@ -15,6 +15,7 @@ fn main() {
     check_test_backend();
     check_capture();
     check_stream();
+    check_run_stream();
     check_sparse_commit();
     check_backend_viewports();
     var t = ktui::Terminal { .. };
@@ -287,4 +288,63 @@ fn check_sparse_commit() {
     assert(t.previous.used > area.area());
     assert(t.draw_cells_to(b) { f => f.render_widget("short"); });
     assert(t.previous.used == area.area() && t.previous.content[..320] == t.current.content[..320]);
+}
+
+fn check_run_stream() {
+    var b = ktui::TestBackend { .. };
+    b.test_backend(12,6);
+    var t = ktui::Terminal { .. };
+    t.terminal_for(b,ktui::fixed_options(ktui::rect(3,4,8,2)));
+    defer t.restore();
+    t.current.set_string(3,4,"abc",ktui::style().bold());
+    t.current.set_string(6,4,"defgh",ktui::style());
+    t.current.set_string(3,5,"AB界CDEF",ktui::style());
+    t.previous.valid = false;
+    for limit in 5 {
+        var calls = 0;
+        fn run(start: ktui::Position, cells: const ktui::Cell[:]) -> bool {
+            let starts = [3,6,3,0,7];
+            let sizes = [3,5,2,0,4];
+            assert(start.x == starts[calls] && cells.len == sizes[calls]);
+            assert(start.y == (if calls < 2 { 4 } else { 5 }));
+            for c in cells { assert(c.style == cells[0].style); }
+            calls++;
+            return calls <= limit;
+        }
+        assert(!t.apply_cells_to(b) { device,plan,stream =>
+            assert(!stream.try_each_run(run) { u =>
+                assert(calls == 3 && u.x == 5 && u.y == 5 && u.cell.symbol == "界");
+                calls++;
+                calls <= limit
+            });
+            true
+        });
+        assert(calls == limit+1 && !t.previous.valid && t.frame_count == 0);
+    }
+    var total = 0;
+    fn count(start: ktui::Position, cells: const ktui::Cell[:]) -> bool {
+        total += cells.len;
+        return true;
+    }
+    assert(t.apply_cells_to(b) { device,plan,stream =>
+        stream.try_each_run(count) { u => total++; true }
+    });
+    assert(total == 15 && t.cursor_position == ktui::Position { 10,5 });
+    t.current.set_string(6,4,"12f45",ktui::style());
+    var parts = 0;
+    fn split(start: ktui::Position, cells: const ktui::Cell[:]) -> bool {
+        assert(start.x == 6+3*parts && start.y == 4 && cells.len == 2);
+        parts++;
+        return true;
+    }
+    assert(t.apply_cells_to(b) { device,plan,stream =>
+        stream.try_each_run(split) { u => false }
+    });
+    assert(parts == 2 && t.cursor_position == ktui::Position { 10,4 });
+    assert(!t.apply_cells_to(b) { device,plan,stream =>
+        assert(stream.try_each_run(count) { u => false });
+        assert(!stream.try_each_update() { u => true });
+        true
+    });
+    assert(total == 15 && t.frame_count == 2 && !t.previous.valid);
 }

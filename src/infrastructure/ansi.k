@@ -133,19 +133,23 @@ struct AnsiState {
     current_style: Style = Style { .. },
 }
 
-fn push_update(out: u8[>..]&, state: AnsiState&, update: CellUpdate) {
-    if update.cell.skip_update() { return; }
-    let x = update.x as i64;
-    let y = update.y as i64;
+fn begin_update(out: u8[>..]&, state: AnsiState&, x: i64, y: i64, style: Style) {
     if !state.has_position || y != state.last_y || x != state.cursor_x {
         out.move_to(x, y);
         state.has_position = true;
     }
-    if !state.has_style || update.cell.style != state.current_style {
-        out.push_sgr(update.cell.style);
-        state.current_style = update.cell.style;
+    if !state.has_style || style != state.current_style {
+        out.push_sgr(style);
+        state.current_style = style;
         state.has_style = true;
     }
+}
+
+fn push_update(out: u8[>..]&, state: AnsiState&, update: CellUpdate) {
+    if update.cell.skip_update() { return; }
+    let x = update.x as i64;
+    let y = update.y as i64;
+    out.begin_update(state,x,y,update.cell.style);
     if update.cell.symbol.len == 0 { out.push(' '); } else { out.append(update.cell.symbol); }
     for chunk in update.tail { out.append(chunk.symbol); }
     let sym_w = update.cell.cell_width();
@@ -208,7 +212,14 @@ fn encode_ansi(out: u8[>..]&, plan: FramePlan, updates: const CellUpdate[:]) {
 fn encode_ansi_stream(out: u8[>..]&, plan: FramePlan, stream: CellStream&) -> bool {
     out.begin_ansi(plan);
     var state = AnsiState { .. };
-    let ok = stream.try_each_update() { update =>
+    fn run(start: Position, cells: const Cell[:]) -> bool {
+        out.begin_update(state,start.x,start.y,cells[0].style);
+        for cell in cells { out.push(cell.symbol[0]); }
+        state.cursor_x = start.x+cells.len;
+        state.last_y = start.y;
+        return true;
+    }
+    let ok = stream.try_each_run(run) { update =>
         out.push_update(state,update);
         true
     };

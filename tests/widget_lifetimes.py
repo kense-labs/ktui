@@ -79,7 +79,24 @@ fn build() -> ktui::CellStream {
 fn main() { let stream = build(); }
 """)
         reject_escape(probe, "cell stream")
-    print(f"{len(CASES)+4+len(constructors)} borrowed widget, text and stream lifetime checks passed")
+        probe.write_text("""import ktui from "../..";
+fn main() {
+    var local = ktui::Terminal { .. };
+    local.terminal(2,1);
+    let empty: ktui::Cell[0] = [];
+    var saved: const ktui::Cell[:] = empty;
+    fn capture(start: ktui::Position, cells: const ktui::Cell[:]) -> bool {
+        saved = cells;
+        return true;
+    }
+    assert(local.flush_stream() { out,plan,stream =>
+        stream.try_each_run(capture) { u => false }
+    });
+    assert(saved.len == 2);
+}
+""")
+        reject_escape(probe, "cell run", "saved = cells")
+    print(f"{len(CASES)+5+len(constructors)} borrowed widget, text and stream lifetime checks passed")
 
 
 if __name__ == "__main__":

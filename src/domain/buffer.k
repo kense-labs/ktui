@@ -555,6 +555,13 @@ fn try_each_diff<F>(previous: const Buffer&, current: const Buffer&) -> bool {
 }
 
 fn scan_diff<F>(previous: const Buffer&, current: const Buffer&, tracking: EditTracking) -> bool {
+    return previous.scan_changes(current,tracking,false,reject_unexpected_run,F);
+}
+
+fn reject_unexpected_run(start: Position, cells: const Cell[:]) -> bool { false }
+
+fn scan_changes<Run,F>(previous: const Buffer&, current: const Buffer&, tracking: EditTracking,
+    combine: bool) -> bool {
     let full = !previous.valid || previous.area != current.area;
     var tracker = DiffTracker { .. };
     let count = current.area.area();
@@ -575,6 +582,22 @@ fn scan_diff<F>(previous: const Buffer&, current: const Buffer&, tracking: EditT
                 if full || current.content[pos].symbol[0] != previous.content[pos].symbol[0] ||
                     !same_cell_style(current.content[pos].style,previous.content[pos].style) {
                     let point = current.pos_of(pos);
+                    if combine {
+                        let start = pos;
+                        let width = current.area.width as i64;
+                        let end = start + (width - start%width);
+                        pos++;
+                        while pos < end && plain_ascii(current.content[pos]) &&
+                            current.content[pos].style == current.content[start].style {
+                            if !full && (!plain_ascii(previous.content[pos]) ||
+                                (previous.content[pos].symbol[0] == current.content[pos].symbol[0] &&
+                                same_cell_style(current.content[pos].style,previous.content[pos].style))) { break; }
+                            if sparse { sparse = tracking.record_change(pos); }
+                            pos++;
+                        }
+                        if !Run(point,current.content[start..pos]) { return false; }
+                        continue;
+                    }
                     if !F(current.make_update(point.x,point.y,current.content[pos])) { return false; }
                 }
                 pos++;
