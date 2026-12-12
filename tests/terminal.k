@@ -1,6 +1,17 @@
 import ktui from "..";
 
 fn main() {
+    var keyboard = ktui::Terminal { .. };
+    assert(!keyboard.set_extended_keyboard(true));
+    keyboard.terminal(4,1);
+    assert(keyboard.set_extended_keyboard(true) && keyboard.output_bytes() == "\x1b[>11u");
+    keyboard.output.clear();
+    assert(keyboard.set_extended_keyboard(true) && keyboard.output_bytes().len == 0);
+    assert(keyboard.set_extended_keyboard(false) && keyboard.output_bytes() == "\x1b[<1u");
+    assert(keyboard.set_extended_keyboard(true));
+    keyboard.restore();
+    assert(!keyboard.extended_keyboard && keyboard.output_bytes() == "\x1b[<1u");
+    assert(!keyboard.set_extended_keyboard(true));
     check_test_backend();
     check_capture();
     check_backend_viewports();

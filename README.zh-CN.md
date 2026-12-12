@@ -120,6 +120,14 @@ assert(terminal.insert_before_lines([
 
 该操作使用 DECSTBM 局部滚动区。非 Inline 视口或插入行数为零时是无操作（`Inline(0)` 仅输出插入日志而不绘制底部 UI）。鼠标、焦点、粘贴捕获和光标可通过 `set_mouse_capture`、`set_paste_capture`、`set_focus_capture`、`show_terminal_cursor`、`set_terminal_cursor_position` 在运行时修改。
 
+## 扩展键盘输入
+
+在支持 kitty 键盘协议的 POSIX 终端初始化后，调用 `terminal.set_extended_keyboard(true)` 请求消除转义歧义、报告事件类型并将所有按键编码为转义序列。返回成功只表示请求已写出，无法确认设备支持。重复开启不会重复入栈。可调用 `set_extended_keyboard(false)` 关闭，或让 `restore` 在退出时恢复。Windows 使用原生控制台记录，开启此 VT 模式时返回 `false`。
+
+- 对于只应执行一次的操作，先检查 `key.kind` 是按下、重复还是释放。用 `key.modifiers` 处理快捷键，用 `key.state` 读取独立的 `ktui::KEYPAD`、`ktui::CAPS_LOCK`、`ktui::NUM_LOCK` 标志。终端能识别小键盘来源时，可用 `(key.state & ktui::KEYPAD) != 0` 区分两种数字键。
+- kitty 输入支持到 F35。`KeyCode.Media` 和 `KeyCode.Modifier` 的 `code` 字段分别表示媒体键和独立修饰键。参见[按键类型](src/domain/event.k)和[事件追踪示例](examples/errors.k)。
+- 升级时，在显式构造的 `KeyEvent` 中添加 `state: 0` 或 `..`，并为穷举匹配补充两个新分支。
+
 ## 绘制模型
 
 K 没有 trait；`render_widget` 和 `render_stateful_widget` 用静态重载达到相同调度效果：
@@ -399,7 +407,7 @@ git -C ../ratatui-reference checkout --detach f71117211185dc0116bbf69f1ae1fb3b2a
 | Windows 11 x64 | 8 项控制台测试、15 组回归、5 项编译检查、13 个快照和 4 项生命周期检查通过 |
 | POSIX 端到端 | macOS 和 Linux ARM64 各 67 个场景通过 |
 | 上游布局样例 | 760 项匹配 |
-| 形式化验证 | 327 项模型检查通过，布局证书累计覆盖 41,453 个输入 |
+| 形式化验证 | 332 项模型检查通过，布局证书累计覆盖 41,453 个输入 |
 
 大规模 `SpaceAround` 混合布局会分别计算 `Min` 窗格数量和固定 `Length` 邻居的影响。回归覆盖正间距、重叠、分数宽度取整和最多 65,535 个窗格。
 

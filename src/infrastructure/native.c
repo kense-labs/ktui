@@ -21,6 +21,18 @@
 
 typedef struct { const uint8_t *data; int64_t len; } ktui_u8_slice;
 
+// Key detail carries the event kind in bits 0..1, then KeyEvent.state.
+// Mouse detail has its own encoding and never goes through this path.
+enum { KEY_PAD = 4, KEY_CAPS = 8, KEY_NUM = 16 };
+
+int32_t ktui_native_uses_vt_input(void) {
+#ifdef _WIN32
+    return 0;
+#else
+    return 1;
+#endif
+}
+
 static int ktui_last_width = -1;
 static int ktui_last_height = -1;
 
@@ -324,12 +336,37 @@ static uint32_t ktui_functional_key(int key, uint32_t *value) {
         case 57361: return 20;
         case 57362: return 21;
         case 57363: return 22;
+        case 57414: return 1;
         case 57427: return 23;
-        default:
-            if (key >= 57364 && key <= 57387) { *value = (uint32_t)(key - 57363); return 14; }
-            if (key > 0 && key <= 0x10FFFF) { *value = (uint32_t)key; return 24; }
-            return 15;
+        default: break;
     }
+    if (key >= 57364 && key <= 57398) { *value = (uint32_t)(key - 57363); return 14; }
+    if (key >= 57399 && key <= 57416) {
+        static const char keypad[] = "0123456789./*-+\r=,";
+        *value = (uint32_t)keypad[key - 57399];
+        return 24;
+    }
+    if (key >= 57417 && key <= 57426) {
+        static const uint8_t navigation[] = {2,3,4,5,8,9,6,7,13,12};
+        return navigation[key - 57417];
+    }
+    if (key >= 57428 && key <= 57440) { *value = (uint32_t)(key - 57428); return 25; }
+    if (key >= 57441 && key <= 57454) { *value = (uint32_t)(key - 57441); return 26; }
+    *value = (uint32_t)key;
+    return 24;
+}
+
+static uint8_t ktui_modifier_key_mask(uint32_t modifier) {
+    return modifier < 12 ? (uint8_t)(1u << (modifier % 6)) : 0;
+}
+
+static int ktui_scalar(int key) {
+    return key >= 0 && key <= 0x10ffff && !(key >= 0xd800 && key <= 0xdfff);
+}
+
+static uint8_t ktui_key_state(int parameter) {
+    int mask = parameter > 0 ? parameter - 1 : 0;
+    return (mask & 64 ? KEY_CAPS : 0) | (mask & 128 ? KEY_NUM : 0);
 }
 
 static int ktui_parse_csi(uint8_t final, const uint8_t *params, int len,
@@ -348,6 +385,8 @@ static int ktui_parse_csi(uint8_t final, const uint8_t *params, int len,
     }
     int at = 0;
     int first = ktui_parse_decimal(params, len, &at, 1);
+    // Private CSI replies (including the keyboard mode report) are not keys.
+    if (final == 'u' && !at) return 0;
     int second = 1;
     int second_start = -1;
     int second_end = len;
@@ -374,6 +413,7 @@ static int ktui_parse_csi(uint8_t final, const uint8_t *params, int len,
             }
         }
     }
+    key_detail |= ktui_key_state(second);
     uint32_t mapped = 15;
     uint32_t key_value = 0;
     if (final == 'u' || (final == '~' && first == 27)) {
@@ -385,14 +425,24 @@ static int ktui_parse_csi(uint8_t final, const uint8_t *params, int len,
                     part++;
                     if (part == 2) {
                         at = i + 1;
-                        first = ktui_parse_decimal(params, len, &at, 0);
+                        first = ktui_parse_decimal(params, len, &at, -1);
                         break;
                     }
                 }
             }
             if (part < 2) return 0;
         }
-        mapped = ktui_functional_key(first, &key_value);
+        if (!ktui_scalar(first)) return 0;
+        if (final == '~' && first >= 32 && first != 127) {
+            // modifyOtherKeys carries a character, including private-use text.
+            mapped = 24;
+            key_value = (uint32_t)first;
+        } else {
+            mapped = ktui_functional_key(first, &key_value);
+            if (first >= 57399 && first <= 57427) key_detail |= KEY_PAD;
+            if (mapped == 26) mods |= ktui_modifier_key_mask(key_value);
+            if (mapped == 10 && (mods & 1)) mapped = 11;
+        }
         ktui_emit_key(mapped, key_value, mods, key_detail, kind, code, value, modifiers, detail);
         return 1;
     }
@@ -404,7 +454,7 @@ static int ktui_parse_csi(uint8_t final, const uint8_t *params, int len,
         case 'H': mapped = 6; break;
         case 'F': mapped = 7; break;
         case 'Z': mapped = 11; mods |= 1; break;
-        case 'E': mapped = 23; break;
+        case 'E': mapped = 23; key_detail |= KEY_PAD; break;
         case 'P': mapped = 14; key_value = 1; break;
         case 'Q': mapped = 14; key_value = 2; break;
         case 'R':
@@ -584,7 +634,7 @@ static KEY_EVENT_RECORD ktui_high_surrogate;
 static struct {
     WORD remaining;
     uint32_t code, value;
-    uint8_t modifiers;
+    uint8_t modifiers, detail;
 } ktui_repeat;
 static DWORD ktui_mouse_buttons;
 static INPUT_RECORD ktui_pending_record;
@@ -723,6 +773,22 @@ static uint32_t ktui_windows_key(WORD key, uint32_t *value) {
         case VK_SNAPSHOT: return 20;
         case VK_PAUSE: return 21;
         case VK_APPS: return 22;
+        case VK_CLEAR: return 23;
+        case VK_MEDIA_PLAY_PAUSE: *value = 2; return 25;
+        case VK_MEDIA_STOP: *value = 4; return 25;
+        case VK_MEDIA_NEXT_TRACK: *value = 7; return 25;
+        case VK_MEDIA_PREV_TRACK: *value = 8; return 25;
+        case VK_VOLUME_DOWN: *value = 10; return 25;
+        case VK_VOLUME_UP: *value = 11; return 25;
+        case VK_VOLUME_MUTE: *value = 12; return 25;
+        case VK_LSHIFT: *value = 0; return 26;
+        case VK_LCONTROL: *value = 1; return 26;
+        case VK_LMENU: *value = 2; return 26;
+        case VK_LWIN: *value = 3; return 26;
+        case VK_RSHIFT: *value = 6; return 26;
+        case VK_RCONTROL: *value = 7; return 26;
+        case VK_RMENU: *value = 8; return 26;
+        case VK_RWIN: *value = 9; return 26;
         default:
             if (key >= VK_F1 && key <= VK_F24) { *value = key - VK_F1 + 1; return 14; }
             return 15;
@@ -794,7 +860,7 @@ int32_t ktui_native_read_event(int32_t *kind, uint32_t *code, uint32_t *value, u
         *code = ktui_repeat.code;
         *value = ktui_repeat.value;
         *modifiers = ktui_repeat.modifiers;
-        *detail = 1;
+        *detail = ktui_repeat.detail;
         return 1;
     }
 #endif
@@ -897,11 +963,27 @@ int32_t ktui_native_read_event(int32_t *kind, uint32_t *code, uint32_t *value, u
         } else {
             *code = ktui_windows_key(key_event.wVirtualKeyCode, value);
         }
-        if (*detail == 1) {
+        DWORD flags = key_event.dwControlKeyState;
+        WORD vk = key_event.wVirtualKeyCode;
+        if (flags & CAPSLOCK_ON) *detail |= KEY_CAPS;
+        if (flags & NUMLOCK_ON) *detail |= KEY_NUM;
+        if ((vk >= VK_NUMPAD0 && vk <= VK_DIVIDE) || vk == VK_CLEAR ||
+            (vk == VK_RETURN && (flags & ENHANCED_KEY)) ||
+            (!(flags & ENHANCED_KEY) && ((vk >= VK_PRIOR && vk <= VK_DOWN) ||
+                                        vk == VK_INSERT || vk == VK_DELETE))) *detail |= KEY_PAD;
+        // An Alt-numpad entry can carry its completed character on Alt-up.
+        if (*code == 15 && (vk == VK_SHIFT || vk == VK_MENU || vk == VK_CONTROL)) {
+            int right = vk == VK_SHIFT ? key_event.wVirtualScanCode == 0x36 : !!(flags & ENHANCED_KEY);
+            *code = 26;
+            *value = (right ? 6 : 0) + (vk == VK_SHIFT ? 0 : vk == VK_CONTROL ? 1 : 2);
+        }
+        if (*code == 26) *modifiers |= (uint8_t)(1u << (*value % 6));
+        if ((*detail & 3) == 1) {
             ktui_repeat.remaining = key_event.wRepeatCount - 1;
             ktui_repeat.code = *code;
             ktui_repeat.value = *value;
             ktui_repeat.modifiers = *modifiers;
+            ktui_repeat.detail = *detail;
         }
         return 1;
     }

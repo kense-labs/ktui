@@ -31,13 +31,39 @@ fn key_code_from_native(code: u32, value: u32) -> KeyCode {
         22 => KeyCode.Menu,
         23 => KeyCode.KeypadBegin,
         24 => KeyCode.Char { ch: value },
+        25 => {
+            let keys = [
+                MediaKeyCode.Play, MediaKeyCode.Pause,
+                MediaKeyCode.PlayPause, MediaKeyCode.Reverse,
+                MediaKeyCode.Stop, MediaKeyCode.FastForward,
+                MediaKeyCode.Rewind, MediaKeyCode.TrackNext,
+                MediaKeyCode.TrackPrevious, MediaKeyCode.Record,
+                MediaKeyCode.LowerVolume, MediaKeyCode.RaiseVolume,
+                MediaKeyCode.MuteVolume,
+            ];
+            if value >= keys.len { return KeyCode.Null; }
+            KeyCode.Media { code: keys[value] }
+        },
+        26 => {
+            let keys = [
+                ModifierKeyCode.LeftShift, ModifierKeyCode.LeftControl,
+                ModifierKeyCode.LeftAlt, ModifierKeyCode.LeftSuper,
+                ModifierKeyCode.LeftHyper, ModifierKeyCode.LeftMeta,
+                ModifierKeyCode.RightShift, ModifierKeyCode.RightControl,
+                ModifierKeyCode.RightAlt, ModifierKeyCode.RightSuper,
+                ModifierKeyCode.RightHyper, ModifierKeyCode.RightMeta,
+                ModifierKeyCode.IsoLevel3Shift, ModifierKeyCode.IsoLevel5Shift,
+            ];
+            if value >= keys.len { return KeyCode.Null; }
+            KeyCode.Modifier { code: keys[value] }
+        },
         _ => KeyCode.Null,
     }
 }
 
 fn key_kind_from_native(detail: u8) -> KeyEventKind {
-    if detail == 1 { return KeyEventKind.Repeat; }
-    if detail == 2 { return KeyEventKind.Release; }
+    if (detail & 3) == 1 { return KeyEventKind.Repeat; }
+    if (detail & 3) == 2 { return KeyEventKind.Release; }
     return KeyEventKind.Press;
 }
 
@@ -82,6 +108,7 @@ fn poll_event_checked(timeout_ms: i64 = -1) -> Event.., ReadStatus {
         0 => {
             let out = Event.Key { key: KeyEvent {
                 code: key_code_from_native(code, value), modifiers: modifiers, kind: key_kind_from_native(detail),
+                state: detail >> 2,
             } };
             return out, ReadStatus.Received;
         },

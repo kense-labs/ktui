@@ -124,6 +124,14 @@ assert(terminal.insert_before_lines([
 
 `Inline(0)` supports log insertion without a bottom UI. Insertion has no effect in other viewport modes. Use `set_viewport_height` to change the inline height. `window_size` reports character and pixel dimensions.
 
+### Extended keyboard input
+
+On a POSIX terminal that supports the kitty keyboard protocol, call `terminal.set_extended_keyboard(true)` after initialization. This requests unambiguous escape sequences, event types and escape encoding for all keys. A successful write does not confirm support. Repeating the call has no effect. Disable it with `set_extended_keyboard(false)` or let `restore` pop the mode. Windows uses native console records and returns `false` when asked to enable this VT mode.
+
+- Check `key.kind` for press, repeat or release before performing a one-shot action. Use `key.modifiers` for shortcuts and `key.state` for the independent `ktui::KEYPAD`, `ktui::CAPS_LOCK` and `ktui::NUM_LOCK` flags. For example, `(key.state & ktui::KEYPAD) != 0` distinguishes a keypad digit from a digit in the number row when the terminal reports its origin.
+- Kitty reports function keys through F35. `KeyCode.Media` and `KeyCode.Modifier` carry a typed `code` field. See the [key types](src/domain/event.k) and [event tracing example](examples/errors.k).
+- When upgrading, add `state: 0` or `..` to explicit `KeyEvent` initializers and handle the two new variants in exhaustive matches.
+
 ### Testing a frame
 
 An in-memory terminal captures ANSI bytes in `terminal.output`. You can also assert the contents of the frame directly.
@@ -339,7 +347,7 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 | Windows 11 x64 | 8 console tests, 15 regressions, 5 compile checks, 13 snapshots and 4 lifetime checks passed |
 | POSIX end-to-end | 67 scenarios each on macOS and Linux ARM64 |
 | Layout fixtures | 760 matched |
-| Formal verification | 327 model obligations passed. Layout certificates cover 41,453 inputs cumulatively |
+| Formal verification | 332 model obligations passed. Layout certificates cover 41,453 inputs cumulatively |
 
 In the latest run of 65 regular suites, 137,995 of 138,287 inputs matched on the first completed comparison. All 292 differences matched on replay with the same inputs. Two upstream timeouts required retries. Strict first-run equality remains open. Of the 287 layout differences, all 287 K outputs and 286 upstream outputs passed the independent optimality check. The joint audit failed on [one upstream frame](tests/audits/f711172-zero-runs/mixed-min).
 

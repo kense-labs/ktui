@@ -133,6 +133,32 @@ int main(void) {
     assert(poll_record() == 1 && value == 0xFFFD && mods == 4 && detail == 0);
     assert(poll_record() == 1 && value == 0xFFFD && mods == 0 && detail == 2);
     assert(!poll_record());
+    push_key(VK_NUMPAD4,'4',NUMLOCK_ON|CAPSLOCK_ON);
+    records[back-1].Event.KeyEvent.wRepeatCount = 3;
+    for (int i=0; i<3; i++) {
+        assert(poll_record() == 1 && code == 24 && value == '4' && mods == 0);
+        assert(detail == (1|KEY_PAD|KEY_NUM|KEY_CAPS));
+    }
+    push_key(VK_RETURN,13,ENHANCED_KEY);
+    assert(poll_record() == 1 && code == 1 && detail == KEY_PAD);
+    push_key(VK_LEFT,0,ENHANCED_KEY);
+    assert(poll_record() == 1 && code == 2 && !detail);
+    push_key(VK_LEFT,0,0);
+    assert(poll_record() == 1 && code == 2 && detail == KEY_PAD);
+    push_key(VK_VOLUME_UP,0,0);
+    assert(poll_record() == 1 && code == 25 && value == 11 && !detail);
+    push_key(VK_MEDIA_PLAY_PAUSE,0,0);
+    assert(poll_record() == 1 && code == 25 && value == 2);
+    push_key(VK_CONTROL,0,ENHANCED_KEY);
+    records[back-1].Event.KeyEvent.bKeyDown = FALSE;
+    assert(poll_record() == 1 && code == 26 && value == 7 && mods == 2 && detail == 2);
+    push_key(VK_MENU,0x00e9,0);
+    records[back-1].Event.KeyEvent.bKeyDown = FALSE;
+    assert(poll_record() == 1 && code == 24 && value == 0x00e9 && detail == 2);
+    push_key(VK_SHIFT,0,0);
+    records[back-1].Event.KeyEvent.wVirtualScanCode = 0x36;
+    assert(poll_record() == 1 && code == 26 && value == 6 && mods == 1 && !detail);
+    assert(!poll_record());
     puts("Windows console record tests passed");
     return 0;
 }

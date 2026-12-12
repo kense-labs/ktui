@@ -340,3 +340,26 @@ raw_call = Or(early, explicit, deferred)
 restored = And(output_ok, raw_call, mode_ok)
 prove("a failed reset cannot skip raw release or report full restoration",
       session+[Not(output_ok)], And(raw_call, Not(restored)))
+
+# Key detail is shared with mouse detail only across distinct event kinds.
+# Its two low bits retain the action and the three high flags retain state.
+action, state, action_mask = Ints("key_action key_state modifier_mask")
+packed = action+4*state
+key_fields = [action >= 0, action <= 2, state >= 0, state <= 7]
+prove("key state does not change the decoded press repeat or release",
+      key_fields, And(packed < 256, packed%4 == action, packed/4 == state))
+prove("repeat detection ignores keypad and lock flags",
+      key_fields, (packed%4 == 1) == (action == 1))
+prove("kitty lock bits leave the six modifier bits intact",
+      [action_mask >= 0, action_mask <= 255],
+      And(action_mask/64 <= 3, action_mask%64+64*(action_mask/64) == action_mask))
+# Each session owns at most one keyboard mode push. Only a successful
+# control write changes ownership. Restore pops any outstanding mode.
+owned, requested, sent = Bools("keyboard_owned keyboard_request keyboard_write")
+push = If(And(sent,requested,Not(owned)),1,0)
+pop = If(And(sent,Not(requested),owned),1,0)
+after = If(sent,requested,owned)
+prove("mode switches preserve a single owned keyboard stack entry", [],
+      If(owned,1,0)+push-pop == If(after,1,0))
+prove("a failed keyboard write cannot lose the outstanding pop", [Not(sent)],
+      And(after == owned, push == 0, pop == 0))

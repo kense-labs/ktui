@@ -2,6 +2,7 @@
 namespace ktui;
 
 extern fn native_size(width: i32&, height: i32&) -> i32 = "ktui_native_size";
+extern fn native_uses_vt_input() -> i32 = "ktui_native_uses_vt_input";
 extern fn native_enable_raw() -> i32 = "ktui_native_enable_raw";
 extern fn native_disable_raw() -> i32 = "ktui_native_disable_raw";
 extern fn native_is_tty() -> i32 = "ktui_native_is_tty";

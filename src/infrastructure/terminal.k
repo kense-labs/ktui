@@ -47,6 +47,7 @@ fn init_native(t: Terminal&, options: TerminalOptions, position: Position, suppl
     t.mouse_capture = true;
     t.paste_capture = true;
     t.focus_capture = true;
+    t.extended_keyboard = false;
     t.output.clear();
     if t.is_fullscreen() {
         t.output.enter_alternate_screen();
@@ -69,10 +70,15 @@ fn init_native(t: Terminal&, options: TerminalOptions, position: Position, suppl
 fn try_restore(t: Terminal&) -> bool {
     if !t.active { return true; }
     if t.testing {
+        if t.extended_keyboard { t.set_extended_keyboard(false); }
         t.active = false;
         return true;
     }
     t.output.clear();
+    if t.extended_keyboard {
+        t.output.append("\x1b[<1u");
+        t.extended_keyboard = false;
+    }
     t.output.disable_focus();
     t.output.disable_paste();
     if t.mouse_motion { t.output.append("\x1b[?1003l"); }
@@ -151,6 +157,20 @@ fn set_mouse_motion(t: Terminal&, enabled: bool) -> bool {
     t.mouse_motion = enabled;
     return true;
 }
+// Push kitty disambiguation, event types and all-keys-as-escapes.
+// A successful write only confirms delivery to the terminal device.
+fn set_extended_keyboard(t: Terminal&, enabled: bool) -> bool {
+    if !t.active { return false; }
+    if t.extended_keyboard == enabled { return true; }
+    if !t.testing && native_uses_vt_input() == 0 { return false; }
+    t.output.clear();
+    if enabled { t.output.append("\x1b[>11u"); }
+    else { t.output.append("\x1b[<1u"); }
+    if !t.testing && native_write(t.output) != 1 { return false; }
+    t.extended_keyboard = enabled;
+    return true;
+}
+
 fn set_paste_capture(t: Terminal&, enabled: bool) -> bool {
     if t.paste_capture == enabled { return true; }
     t.output.clear();

@@ -6,9 +6,7 @@ import os;
 enum Failure { None, Error, Panic }
 struct State { trace: bool = false, hook: bool = true, log: u8[>..] = [] }
 
-fn modifiers(out: u8[>..]&, flags: u8) {
-    let names = ["SHIFT","CONTROL","ALT","SUPER","HYPER","META"];
-    out.append("KeyModifiers(");
+fn flag_names(out: u8[>..]&, flags: u8, names: const (const u8[:])[:]) {
     var first = true;
     for name,i in names {
         if (flags & (1 << i)) == 0 { continue; }
@@ -18,6 +16,11 @@ fn modifiers(out: u8[>..]&, flags: u8) {
     }
     if first { out.append("0x0"); }
     out.push(')');
+}
+
+fn modifiers(out: u8[>..]&, flags: u8) {
+    out.append("KeyModifiers(");
+    flag_names(out,flags,["SHIFT","CONTROL","ALT","SUPER","HYPER","META"]);
 }
 
 fn describe_key(out: u8[>..]&, code: ktui::KeyCode) {
@@ -56,6 +59,43 @@ fn describe_key(out: u8[>..]&, code: ktui::KeyCode) {
         Pause => out.append("Pause"),
         Menu => out.append("Menu"),
         KeypadBegin => out.append("KeypadBegin"),
+        Media k => {
+            let label = match k.code {
+                Play => "Play",
+                Pause => "Pause",
+                PlayPause => "PlayPause",
+                Reverse => "Reverse",
+                Stop => "Stop",
+                FastForward => "FastForward",
+                Rewind => "Rewind",
+                TrackNext => "TrackNext",
+                TrackPrevious => "TrackPrevious",
+                Record => "Record",
+                LowerVolume => "LowerVolume",
+                RaiseVolume => "RaiseVolume",
+                MuteVolume => "MuteVolume",
+            };
+            format(out,"Media(",label,")");
+        },
+        Modifier k => {
+            let label = match k.code {
+                LeftShift => "LeftShift",
+                LeftControl => "LeftControl",
+                LeftAlt => "LeftAlt",
+                LeftSuper => "LeftSuper",
+                LeftHyper => "LeftHyper",
+                LeftMeta => "LeftMeta",
+                RightShift => "RightShift",
+                RightControl => "RightControl",
+                RightAlt => "RightAlt",
+                RightSuper => "RightSuper",
+                RightHyper => "RightHyper",
+                RightMeta => "RightMeta",
+                IsoLevel3Shift => "IsoLevel3Shift",
+                IsoLevel5Shift => "IsoLevel5Shift",
+            };
+            format(out,"Modifier(",label,")");
+        },
     }
 }
 
@@ -67,7 +107,9 @@ fn describe(out: u8[>..]&, event: const ktui::Event..&) {
             out.append(", modifiers: ");
             modifiers(out,k.key.modifiers);
             let kind = match k.key.kind { Press => "Press", Repeat => "Repeat", Release => "Release", };
-            format(out,", kind: ",kind,", state: KeyEventState(0x0) })");
+            format(out,", kind: ",kind,", state: KeyEventState(");
+            flag_names(out,k.key.state,["KEYPAD","CAPS_LOCK","NUM_LOCK"]);
+            out.append(" })");
         },
         Resize r => format(out,"Resize(",r.width,", ",r.height,")"),
         FocusGained => out.append("FocusGained"),
