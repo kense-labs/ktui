@@ -136,6 +136,10 @@ assert(terminal.insert_before_lines([
 - kitty 输入支持到 F35。`KeyCode.Media` 和 `KeyCode.Modifier` 的 `code` 字段分别表示媒体键和独立修饰键。参见[按键类型](src/domain/event.k)和[事件追踪示例](examples/errors.k)。
 - 升级时，在显式构造的 `KeyEvent` 中添加 `state: 0` 或 `..`，并为穷举匹配补充两个新分支。
 
+### 布局临界值取整
+
+固定比例的 `Flex.Start` 和加权的 `Flex.SpaceBetween` 布局默认使用 `LayoutTies.Ratatui`，在单元格临界点考虑双精度运算。调用 `layout.with_ties(ktui::LayoutTies.Rational)` 可保留分数边界。例如把 97 列按 10/200、57/200 和 133/200 划分，第三个窗格的起点默认偏移 32 列，按分数取整时偏移 33 列。缓存区分两种策略，其他求解路径保持原样。
+
 ## 绘制模型
 
 K 没有 trait；`render_widget` 和 `render_stateful_widget` 用静态重载达到相同调度效果：
@@ -253,7 +257,7 @@ frame.render_widget(ktui::table(rows, widths).with_flex(ktui::Flex.Center));
 - `try_append_codepoint` 在追加变体选择符等使单个字素变宽时重新分配占位格。空间不足、码点无效或目标是占位格时返回 false。
 - `with_shadow` 设置有偏移的样式、符号或变暗效果。使用 `render_shadow_with` 传入自定义回调。`CanvasArea` 接收顶点切片和填充选项，`CanvasFilledLine` 接收基线。
 
-- 单线程 LRU 布局缓存默认保留 500 项，与上游 ratatui 默认配置一致。用 `init_layout_cache(n)` 清空并调整容量，`init_layout_cache(0)` 关闭。键包含区域、方向、边距、间距、Flex 和约束值。命中时仍返回独立的矩形数组。
+- 单线程 LRU 布局缓存默认保留 500 项，与上游 ratatui 默认配置一致。用 `init_layout_cache(n)` 清空并调整容量，`init_layout_cache(0)` 关闭。键包含区域、方向、边距、间距、Flex、临界值取整策略和约束值。命中时仍返回独立的矩形数组。
 - `try_draw` 的绘制闭包返回布尔值，失败时不提交。`apply_buffer` 提交手动绘制的帧并隐藏光标，`apply_buffer_with_cursor` 接受光标位置。`completed_frame()` 借用最近成功提交的缓冲区，新帧从 0 开始计数。应在下一次修改终端前消费借用值。缩放后取消绘制或提交失败，可以重新调用它读取上次成功提交的内容。内联模式下 `area` 表示提交时的屏幕范围，`buffer.area` 表示视口。
 - `flush_with` 把更新序列和 ANSI 字节交给自定义同步写入闭包。`apply_buffer_with` 在写出成功后更新基线。`apply_buffer_to` 可写入内存 `TestBackend`，支持滚动区、历史记录和光标测试。
 - `set_viewport_height` 改变 Inline 高度。`window_size` 返回字符和像素尺寸。`poll_event_checked` 区分事件、超时和输入错误。
@@ -538,9 +542,11 @@ Ratatui 将 `Min` 的下界按 16 位有符号整数处理。在非 `Legacy` 模
 
 此前定向对照覆盖 13 组共 40,880 项。40,771 项首轮一致，109 项在相同输入下重放匹配。其中 3 项是 flex_app 整帧。106 项布局差异中，106 个 K 输出和 104 个上游输出通过独立最优性检查。上游 [zero_runs 编号 1603 和 1911](tests/audits/f711172-zero-runs/mixed-fills) 未通过，双方最优性审计失败。
 
-**78 组现场对照共 196,386 个输入。** 首轮一致 195,974 个，含全部 11,498 个逐行排版用例。其余 412 个重放后匹配，包括 4 个应用整帧。[标题对照](PARITY.md#标题位置与坐标上限)在坐标上限处使用平移后的上游画面。另按原坐标直接比较，4,280 帧一致，40 个输入触发上游越界。严格首轮一致性和双方十进制最优性检查仍未通过。
+**78 组现场对照共 196,386 个输入。** 首轮一致 195,966 个，含全部 11,498 个逐行排版用例。其余 420 个重放后匹配，包括 3 个应用整帧。[标题对照](PARITY.md#标题位置与坐标上限)在坐标上限处使用平移后的上游画面。另按原坐标直接比较，4,280 帧一致，40 个输入触发上游越界。严格首轮一致性和双方十进制最优性检查仍未通过。
 
-固定目标和间隔按累计分数分配。左对齐的固定比例恰好落在单元格分界值时，还会考虑 Ratatui 的双精度运算。重新运行[固定比例套件](tests/audits/f711172-fixed-ratios/anchored)，756 帧中 716 帧首轮一致，40 帧重放匹配。独立的 [Start 扩展对照](tests/fixed_ratio_edges.py)共 23,681 帧，全部首轮一致。纯分数模型接受 752 个实际输出，另外 4 个与 IEEE 754 模型和上游一致。详见[验证细节](PARITY.md#固定比例与间隔取整)。
+启用 `LayoutTies.Rational` 后，[2,142 个布局](PARITY.md#分数临界值验证)全部通过分数模型检查。macOS、Linux ARM64 和 Windows x64 上的窗格和间隔输出一致。把上游对 1/3 的十进制近似值当作精确系数时，仍有 18 帧未通过。
+
+固定目标和间隔按累计分数分配。左对齐的固定比例恰好落在单元格分界值时，还会考虑 Ratatui 的双精度运算。重新运行[固定比例套件](tests/audits/f711172-fixed-ratios/anchored)，756 帧中 716 帧首轮一致，40 帧重放匹配。独立的 [Start 扩展对照](tests/fixed_ratio_edges.py)共 23,681 帧，默认策略全部首轮一致，分数策略全部匹配整数模型。两种策略在 185 个用例中选取了不同的端点。纯分数模型接受 752 个实际输出，另外 4 个与 IEEE 754 模型和上游一致。详见[验证细节](PARITY.md#固定比例与间隔取整)。
 
 领域求解器用整数分数分配权重。恰好落在取整临界点时，[SpaceBetween](src/domain/layout_between.k) 可分别计算间隔两端的取整方向。该路径限于 2 至 12 个窗格，至少两个正权重 Fill，其余为固定目标。[独立投影](tests/formal/between_projection.py)复现了全部 159 个适用整帧。权重和大分母两组共 1,386 帧在 macOS、Linux ARM64 和 Windows x64 上逐字节一致。
 

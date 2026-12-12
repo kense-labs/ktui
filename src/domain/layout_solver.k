@@ -435,7 +435,7 @@ fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit
     // order Ratatui evaluates the ratio coefficient in binary64 and
     // accumulates hundredths. Consult it only at exact half-hundredths
     // that separate two cells. Keep all feasibility decisions integral.
-    let anchored = spec.flex == Flex.Start && unit%200 == 0;
+    let anchored = spec.ties == LayoutTies.Ratatui && spec.flex == Flex.Start && unit%200 == 0;
     var reduction = 0.0;
     var from_index = 0;
     if anchored && surplus == 0 {
@@ -563,7 +563,7 @@ fn solve_fitting_fills(spec: Layout, area: Rect, extent: i64, spacing: i64) -> R
         // occurs at 99/200, so flooring the scaled prefix is exact.
         let projected = offset*200+scaled+101*unit;
         let end = projected/(200*unit);
-        if spec.flex == Flex.SpaceBetween && n <= 12 && i+1 < n &&
+        if spec.ties == LayoutTies.Ratatui && spec.flex == Flex.SpaceBetween && n <= 12 && i+1 < n &&
             projected%(200*unit) == 0 && scaled+weighted_prefix(pool*200,total-prefix,total) == pool*200 {
             ties.push(i);
         }

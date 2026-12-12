@@ -528,7 +528,8 @@ def signed_minima():
     return layout_frames(signed_minimum_inputs())
 
 
-def layout_frames(inputs):
+def layout_frames(inputs, *, rational=False):
+    policy = ".with_ties(ktui::LayoutTies.Rational)" if rational else ""
     labels, rust, k = [], [], []
     for cs, mode, gap, width in inputs:
         r, native = length_constraints(cs)
@@ -550,7 +551,7 @@ fn main() {
 """ % ",\n".join(rust), """
 import ktui from "../..";
 fn probe(cs: const ktui::Constraint[:], mode: ktui::Flex, gap: i64, w: i64) {
-    let layout = ktui::horizontal(cs).with_flex(mode).with_spacing(gap);
+    let layout = ktui::horizontal(cs).with_flex(mode).with_spacing(gap)%s;
     let panes,gaps = layout.split_with_spacers(ktui::rect(0,0,w,1));
     var out: u8[>..] = [];
     for p in panes { format(out,p.x,",",p.width,"|"); }
@@ -558,7 +559,7 @@ fn probe(cs: const ktui::Constraint[:], mode: ktui::Flex, gap: i64, w: i64) {
     print(out);
 }
 fn main() { %s }
-""" % "\n".join(k)
+""" % (policy, "\n".join(k))
 
 
 def flanking_lengths():

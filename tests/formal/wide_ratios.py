@@ -109,6 +109,7 @@ def main():
     if len(cases) != 378 or cases != [(len(cs), mode, gap, w) for cs, mode, gap, w in parity.wide_ratio_inputs()]:
         raise ValueError("wide ratio cases changed")
     rational, displaced = between_projection.verify(list(parity.wide_ratio_inputs()), groups, frames)
+    differences.check_rational_frames(parity.wide_ratio_inputs(), rational)
     rejected = []
     for i, ((n, _, _, width), group, frame) in enumerate(zip(cases, groups, rational)):
         rules = group.splitlines()[1:]

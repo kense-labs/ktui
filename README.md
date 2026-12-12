@@ -77,6 +77,8 @@ Presentation and infrastructure depend on the application and domain layers. The
 
 `Length`, `Percentage`, `Ratio`, `Min`, `Max` and `Fill` describe how panes share space. Use `split_with_spacers` to inspect both panes and gaps. `with_overlap` allows neighboring panes to overlap. The single-threaded LRU cache keeps 500 layouts by default. `init_layout_cache(n)` clears and resizes it. Pass zero to disable it.
 
+For fixed `Flex.Start` ratios and weighted `Flex.SpaceBetween` splits, `LayoutTies.Ratatui` preserves the default binary64 rounding at cell boundaries. Use `layout.with_ties(ktui::LayoutTies.Rational)` to keep the fractional boundary instead. For example, splitting 97 columns into ratios 10/200, 57/200 and 133/200 puts the third pane at offset 32 by default and 33 with rational ties. The cache distinguishes both policies. Other solver paths are unchanged.
+
 Inside a draw callback, pass the widget and its target rectangle to the frame.
 
 ```k
@@ -476,9 +478,11 @@ An earlier targeted run matched all 42,580 inputs across 17 suites on the first 
 
 A separate layout and application run matched 40,771 of 40,880 inputs across 13 suites on the first run. All 109 differences matched on replay, including three full application frames. The joint optimality audit failed. All 106 K layouts and 104 upstream layouts passed. The [two upstream exceptions](tests/audits/f711172-zero-runs/mixed-fills) were zero-weight layouts.
 
-**78 suites covered 196,386 inputs.** The first run matched 195,974, including all 11,498 line composition cases. The other 412 matched complete Ratatui outputs on replay, including 4 application frames. The [title comparison](PARITY.md#标题位置与坐标上限) uses translated reference pixels at the coordinate limit. A separate original-coordinate run matched all 4,280 frames returned by Ratatui. The other 40 inputs triggered upstream panics. Strict first-run equality and [joint decimal optimality](PARITY.md#spacebetween-临界点) still fail.
+**78 suites covered 196,386 inputs.** The first run matched 195,966, including all 11,498 line composition cases. The other 420 matched complete Ratatui outputs on replay, including 3 application frames. The [title comparison](PARITY.md#标题位置与坐标上限) uses translated reference pixels at the coordinate limit. A separate original-coordinate run matched all 4,280 frames returned by Ratatui. The other 40 inputs triggered upstream panics. Strict first-run equality and [joint decimal optimality](PARITY.md#spacebetween-临界点) still fail.
 
-Fixed targets and distributed gaps use cumulative fractions. At exact cell transitions, left-aligned fixed ratios also account for Ratatui’s binary64 arithmetic. A fresh [fixed ratio run](tests/audits/f711172-fixed-ratios/anchored) matched 716 of 756 frames immediately and the other 40 on replay. A separate [Start comparison](tests/fixed_ratio_edges.py) matched all 23,681 frames on the first run. The rational-only model accepted 752 of 756 emitted frames. The four exceptions matched both the IEEE 754 model and Ratatui. See [verification details](PARITY.md#固定比例与间隔取整).
+With `LayoutTies.Rational`, all [2,142 tested layouts](PARITY.md#分数临界值验证) passed the rational checks and produced identical panes and spacers on macOS, Linux ARM64 and Windows x64. Reading the upstream decimal approximations of 1/3 literally still rejects 18 of these frames.
+
+Fixed targets and distributed gaps use cumulative fractions. At exact cell transitions, left-aligned fixed ratios also account for Ratatui’s binary64 arithmetic. A fresh [fixed ratio run](tests/audits/f711172-fixed-ratios/anchored) matched 716 of 756 frames immediately and the other 40 on replay. A separate [Start comparison](tests/fixed_ratio_edges.py) matched all 23,681 default frames on the first run. Rational mode matched the integer model on the same inputs. The two policies chose different endpoints in 185 cases. The rational-only model accepted 752 of 756 emitted frames. The four exceptions matched both the IEEE 754 model and Ratatui. See [verification details](PARITY.md#固定比例与间隔取整).
 
 The domain solver uses integer fractions for weighted layouts. At an exact rounding threshold, [SpaceBetween](src/domain/layout_between.k) can round the two ends of a gap independently. This bounded path handles 2–12 panes with at least two positive fills and only fixed targets alongside them. The [independent projection](tests/formal/between_projection.py) reproduced all 159 eligible frames. All 1,386 weighted and wide-ratio frames agreed across macOS, Linux ARM64 and Windows x64.
 
