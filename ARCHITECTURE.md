@@ -36,6 +36,12 @@
 - **日历**。[Date 与 CalendarEventStore](src/domain/calendar.k) 表达日期运算与事件样式。[add_today_with](src/application/calendar.k) 从传入的时钟取得日期，失败时保持事件集合不变。默认 [add_today](src/infrastructure/clock.k) 绑定本地时钟。[Monthly](src/presentation/calendar.k) 只使用传入的日期和事件。
 - **终端会话**。[Terminal](src/application/terminal.k) 管理当前缓冲区、已提交缓冲区、待提交光标和帧编号。[Frame](src/domain/frame.k) 借用当前绘制数据。提交成功后才能推进已完成帧，后端拒绝时保留上次提交的内容和光标，下一次提交重绘。
 
+## 输入捕获与会话边界
+
+应用层的 [Terminal](src/application/terminal.k) 保存当前捕获选项，并用 `InputCapture` 记录外层会话设置。[原生终端](src/infrastructure/terminal.k) 成功写入控制序列后才发布新设置。内存终端仅更新自身状态。嵌套会话按后进先出顺序恢复鼠标、移动、焦点和括号粘贴模式。
+
+[输入适配器](src/infrastructure/input.k) 由单个标准输入读取者使用。每次轮询将当前捕获选项传给 [C 适配器](src/infrastructure/native.c)。POSIX 先解析完整报告，Windows 在组合 UTF-16 代理对之前过滤记录。两者都沿用本次轮询的截止时间。[领域事件](src/domain/event.k) 保持独立于终端协议。
+
 ## 帧提交与后端扩展
 
 1. 应用在 [try_submit](src/application/submission.k) 中通过 `Measure` 获取屏幕尺寸，再将 Frame 交给绘制回调。绘制失败就结束本次尝试。

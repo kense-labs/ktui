@@ -124,6 +124,12 @@ assert(terminal.insert_before_lines([
 
 `Inline(0)` supports log insertion without a bottom UI. Insertion has no effect in other viewport modes. Use `set_viewport_height` to change the inline height. `window_size` reports character and pixel dimensions.
 
+### Mouse and focus events
+
+After `init`, the terminal reports clicks, drags, scrolling and focus changes. Call `terminal.set_mouse_motion(true)` to receive movement without a pressed button. Turning motion off keeps drag tracking. Turning mouse capture off with `set_mouse_capture(false)` also disables motion.
+
+On POSIX and Windows, `poll_event_checked` skips queued mouse and focus reports that the current session has disabled. It keeps the original timeout and continues to the next eligible event. Capture setters return `false` outside an active session. Use one input reader and restore nested sessions in reverse order. In-memory terminals leave native subscriptions unchanged.
+
 ### Extended keyboard input
 
 On a POSIX terminal that supports the kitty keyboard protocol, call `terminal.set_extended_keyboard(true)` after initialization. This requests unambiguous escape sequences, event types and escape encoding for all keys. A successful write does not confirm support. Repeating the call has no effect. Disable it with `set_extended_keyboard(false)` or let `restore` pop the mode. Windows uses native console records and returns `false` when asked to enable this VT mode.
@@ -350,13 +356,15 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 | --- | --- |
 | Independent layer builds | 4 passed |
 | Windows 11 x64 | 8 console tests, 15 regressions, 5 compile checks, 13 snapshots and 4 lifetime checks passed |
-| POSIX end-to-end | 68 scenarios each on macOS and Linux ARM64 |
+| POSIX end-to-end | 69 scenarios each on macOS and Linux ARM64 |
 | Layout fixtures | 760 matched |
-| Formal verification | 364 model obligations passed. Layout certificates cover 161,675 inputs cumulatively |
+| Formal verification | 370 model obligations passed. Layout certificates cover 161,675 inputs cumulatively |
 
 A targeted paragraph and widget run matched all 37,604 inputs across 17 suites on the first run. This includes 14,904 paragraph cases covering alignment, wrapping, Unicode and scrolling. Unwrapped paragraphs render the visible prefix without allocating a glyph array for the whole line. See the [benchmark](PARITY.md#段落换行性能).
 
-The latest targeted run matched 40,771 of 40,880 inputs across 13 suites on the first run. All 109 differences matched on replay, including three full application frames. The joint optimality audit failed. All 106 K layouts and 104 upstream layouts passed. The [two upstream exceptions](tests/audits/f711172-zero-runs/mixed-fills) were zero-weight layouts.
+The terminal and application regression run matched all 12,193 inputs across 14 suites on the first run. It covered backends, viewports, row insertion and interactive examples.
+
+An earlier targeted run matched 40,771 of 40,880 inputs across 13 suites on the first run. All 109 differences matched on replay, including three full application frames. The joint optimality audit failed. All 106 K layouts and 104 upstream layouts passed. The [two upstream exceptions](tests/audits/f711172-zero-runs/mixed-fills) were zero-weight layouts.
 
 In the last full run across 69 regular suites, 175,572 of 175,871 inputs matched on the first run. All 299 differences matched on replay with identical inputs. Both outputs for each of the 295 layout differences passed independent optimality checks. The remaining four differences were full application frames. Strict first-run equality remains open. [Earlier counterexamples](tests/audits/f711172-zero-runs/triples) are retained for regression testing.
 

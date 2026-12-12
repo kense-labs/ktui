@@ -1,7 +1,17 @@
 // Session state, viewport changes and committed frame history.
 namespace ktui;
 
+// A nested session restores its parent's subscriptions on exit.
+struct InputCapture {
+    managed: bool = false,
+    mouse:   bool = true,
+    motion:  bool = true,
+    focus:   bool = true,
+    paste:   bool = true,
+}
+
 root struct Terminal {
+    previous_capture: InputCapture = InputCapture { .. },
     current:           Buffer          = Buffer { .. },
     previous:          Buffer          = Buffer { .. },
     output:            u8[>..]         = [],
@@ -64,6 +74,14 @@ fn test_viewport_area(options: TerminalOptions, width: i64, height: i64) -> Rect
     }
 }
 
+fn reset_capture(t: Terminal&) {
+    t.mouse_motion = false;
+    t.mouse_capture = false;
+    t.focus_capture = false;
+    t.paste_capture = false;
+    t.extended_keyboard = false;
+}
+
 fn terminal(t: Terminal&, width: i64, height: i64) {
     t.terminal_with_options(width, height, fullscreen_options());
 }
@@ -73,7 +91,7 @@ fn terminal_with_options(t: Terminal&, width: i64, height: i64, options: Termina
     t.options = options;
     t.reset_buffers(test_viewport_area(options, width, height));
     t.last_known_size = Size { width: width as u16, height: height as u16 };
-    t.extended_keyboard = false;
+    t.reset_capture();
     t.testing = true;
     t.active = true;
 }

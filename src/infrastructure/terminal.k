@@ -43,6 +43,7 @@ fn init_native(t: Terminal&, options: TerminalOptions, position: Position, suppl
     t.last_known_size = screen;
     t.testing = false;
     t.active = true;
+    t.previous_capture = input_capture;
     t.mouse_motion = false;
     t.mouse_capture = true;
     t.paste_capture = true;
@@ -64,6 +65,7 @@ fn init_native(t: Terminal&, options: TerminalOptions, position: Position, suppl
         t.restore();
         return false;
     }
+    t.publish_capture();
     return true;
 }
 
@@ -71,6 +73,7 @@ fn try_restore(t: Terminal&) -> bool {
     if !t.active { return true; }
     if t.testing {
         if t.extended_keyboard { t.set_extended_keyboard(false); }
+        t.reset_capture();
         t.active = false;
         return true;
     }
@@ -91,7 +94,16 @@ fn try_restore(t: Terminal&) -> bool {
         t.output.move_to(0, t.current.area.bottom() - 1);
         t.output.push('\n');
     }
+    let parent = t.previous_capture;
+    if parent.managed {
+        if parent.mouse { t.output.enable_mouse(); }
+        if parent.motion { t.output.append("\x1b[?1003h"); }
+        if parent.focus { t.output.enable_focus(); }
+        if parent.paste { t.output.enable_paste(); }
+    }
     let wrote = native_write(t.output) == 1;
+    input_capture = parent;
+    t.reset_capture();
     let restored = native_disable_raw() == 1;
     t.active = false;
     return wrote && restored;
@@ -133,6 +145,7 @@ fn autoresize(t: Terminal&) {
 }
 
 fn set_mouse_capture(t: Terminal&, enabled: bool) -> bool {
+    if !t.active { return false; }
     if t.mouse_capture == enabled { return true; }
     t.output.clear();
     if enabled { t.output.enable_mouse(); }
@@ -143,10 +156,12 @@ fn set_mouse_capture(t: Terminal&, enabled: bool) -> bool {
     if !t.testing && native_write(t.output) != 1 { return false; }
     t.mouse_capture = enabled;
     if !enabled { t.mouse_motion = false; }
+    t.publish_capture();
     return true;
 }
 // All-motion reporting is opt-in. Switching it off restores drag tracking.
 fn set_mouse_motion(t: Terminal&, enabled: bool) -> bool {
+    if !t.active { return false; }
     if t.mouse_motion == enabled { return true; }
     t.output.clear();
     if enabled && !t.mouse_capture { t.output.enable_mouse(); }
@@ -155,6 +170,7 @@ fn set_mouse_motion(t: Terminal&, enabled: bool) -> bool {
     if !t.testing && native_write(t.output) != 1 { return false; }
     if enabled { t.mouse_capture = true; }
     t.mouse_motion = enabled;
+    t.publish_capture();
     return true;
 }
 // Push kitty disambiguation, event types and all-keys-as-escapes.
@@ -172,19 +188,23 @@ fn set_extended_keyboard(t: Terminal&, enabled: bool) -> bool {
 }
 
 fn set_paste_capture(t: Terminal&, enabled: bool) -> bool {
+    if !t.active { return false; }
     if t.paste_capture == enabled { return true; }
     t.output.clear();
     if enabled { t.output.enable_paste(); } else { t.output.disable_paste(); }
     if !t.testing && native_write(t.output) != 1 { return false; }
     t.paste_capture = enabled;
+    t.publish_capture();
     return true;
 }
 fn set_focus_capture(t: Terminal&, enabled: bool) -> bool {
+    if !t.active { return false; }
     if t.focus_capture == enabled { return true; }
     t.output.clear();
     if enabled { t.output.enable_focus(); } else { t.output.disable_focus(); }
     if !t.testing && native_write(t.output) != 1 { return false; }
     t.focus_capture = enabled;
+    t.publish_capture();
     return true;
 }
 fn show_terminal_cursor(t: Terminal&) -> bool {

@@ -4,6 +4,7 @@ fn main() {
     var terminal = ktui::Terminal { .. };
     if !ktui::init(terminal) { return; }
     defer ktui::restore(terminal);
+    assert(terminal.set_mouse_motion(true));
     assert(terminal.set_extended_keyboard(true));
     assert(terminal.set_extended_keyboard(true));
     assert(terminal.draw() { frame => frame.render_widget("❤️bc👩‍👩‍👩‍👩‍👩‍❤️de"); });

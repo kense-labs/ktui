@@ -44,6 +44,39 @@ def read_until(master, process, predicate, timeout=10.0):
     raise AssertionError(f"terminal output did not satisfy predicate ({len(data)} bytes), tail {bytes(data[-512:])!r}")
 
 
+def capture_events(directory):
+    exe = pathlib.Path(directory) / "capture"
+    subprocess.run(["k","build","--debug",str(ROOT / "tests/capture_events.k"),
+                    "--color","never","-o",str(exe)],check=True)
+    master,slave = pty.openpty()
+    fcntl.ioctl(slave,termios.TIOCSWINSZ,struct.pack("HHHH",24,80,0,0))
+    original = termios.tcgetattr(slave)
+    process = subprocess.Popen([str(exe)],stdin=slave,stdout=slave,stderr=slave)
+    move = b"\x1b[<35;3;4M"
+    down = b"\x1b[<0;3;4M"
+    ignored = b"\x1b[I\x1b[O"+move+down+b"\x1b[<0;3;4m\x1b[<64;3;4M"
+    try:
+        read_until(master,process,lambda data: b"READY" in data)
+        payload = (move+b"\x1b[<32;3;4M"+move+ignored+b"a"+down+b"\x1b[I"+
+                   ignored+b"b"+move+b"\x1b[O"+move+b"\x1b[<64;3;4M")
+        assert os.write(master,payload) == len(payload)
+        out = read_until(master,process,lambda data: b"DRAIN" in data)
+        assert out.count(b"\x1b[?1003h") == 2 and out.count(b"\x1b[?1003l") == 2
+        os.write(master,ignored*4)
+        read_until(master,process,lambda data: b"TIMEOUT" in data,timeout=2)
+        os.write(master,ignored+b"q")
+        read_until(master,process,lambda data: b"DONE" in data)
+        assert process.wait(timeout=2) == 0
+        assert termios.tcgetattr(slave) == original
+        print("session capture PTY passed")
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+        os.close(master)
+        os.close(slave)
+
+
 def fragmented_events(directory):
     exe = pathlib.Path(directory) / "fragments"
     subprocess.run(["k","build","--debug",str(ROOT / "tests/fragmented_events.k"),
@@ -354,6 +387,7 @@ def main():
                 os.close(slave)
                 os.close(master)
 
+        capture_events(directory)
         fragmented_events(directory)
         events = pathlib.Path(directory) / "events"
         subprocess.run(

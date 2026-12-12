@@ -849,9 +849,10 @@ static int ktui_check_resize(int32_t *kind, uint16_t *width, uint16_t *height) {
     return 0;
 }
 
-int32_t ktui_native_read_event(int32_t *kind, uint32_t *code, uint32_t *value, uint8_t *modifiers,
+int32_t ktui_native_read_captured(int32_t *kind, uint32_t *code, uint32_t *value, uint8_t *modifiers,
     uint8_t *detail, uint16_t *x, uint16_t *y, uint16_t *width, uint16_t *height,
-    k_rref text, int32_t timeout_ms) {
+    k_rref text, int32_t timeout_ms,
+    int32_t mouse_enabled, int32_t motion_enabled, int32_t focus_enabled) {
     *kind = 0; *code = 0; *value = 0; *modifiers = 0; *detail = 0;
     *x = 0; *y = 0; *width = 0; *height = 0;
 #ifdef _WIN32
@@ -892,6 +893,13 @@ int32_t ktui_native_read_event(int32_t *kind, uint32_t *code, uint32_t *value, u
             continue;
         }
         if (status > 0) status = ktui_feed_byte(byte,kind,code,value,modifiers,detail,x,y,text);
+        // Reports queued before a mode change can still arrive. Consume
+        // whole reports under the original deadline, including poll(0).
+        if (status > 0 && ((*kind == 1 && (!mouse_enabled || (*detail == 3 && !motion_enabled))) ||
+                           ((*kind == 3 || *kind == 4) && !focus_enabled))) {
+            *kind = 0; *value = 0; *modifiers = 0; *detail = 0; *x = 0; *y = 0;
+            continue;
+        }
         if (status < 0) ktui_reset_decoder();
         if (status != 0) return status;
     }
@@ -914,6 +922,17 @@ int32_t ktui_native_read_event(int32_t *kind, uint32_t *code, uint32_t *value, u
             if (wait != WAIT_OBJECT_0) return -1;
             DWORD count = 0;
             if (!ReadConsoleInputW(input, &record, 1, &count) || count == 0) return -1;
+        }
+        // Filter before pairing UTF-16 units. Ignored records must not
+        // split a surrogate pair or interrupt a nonblocking queue drain.
+        if (record.EventType == FOCUS_EVENT && !focus_enabled) record.EventType = 0;
+        if (record.EventType == MOUSE_EVENT) {
+            MOUSE_EVENT_RECORD m = record.Event.MouseEvent;
+            if (!mouse_enabled || (!motion_enabled && m.dwEventFlags == MOUSE_MOVED &&
+                                   !LOWORD(m.dwButtonState))) {
+                ktui_mouse_buttons = 0;
+                record.EventType = 0;
+            }
         }
         // Menu and other internal notifications are not a poll timeout.
         if (record.EventType != KEY_EVENT && record.EventType != MOUSE_EVENT &&
@@ -1030,6 +1049,14 @@ int32_t ktui_native_read_event(int32_t *kind, uint32_t *code, uint32_t *value, u
     }
     return 0;
 #endif
+}
+
+// Preserve the raw adapter ABI for callers without a managed session.
+int32_t ktui_native_read_event(int32_t *kind, uint32_t *code, uint32_t *value, uint8_t *modifiers,
+    uint8_t *detail, uint16_t *x, uint16_t *y, uint16_t *width, uint16_t *height,
+    k_rref text, int32_t timeout_ms) {
+    return ktui_native_read_captured(kind,code,value,modifiers,detail,x,y,width,height,
+                                     text,timeout_ms,1,1,1);
 }
 
 int32_t ktui_native_local_date(int32_t *year, int32_t *month, int32_t *day) {
