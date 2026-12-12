@@ -187,6 +187,49 @@ fn allocate_sizes(items: LayoutShare[>..<]&, budget: f64, legacy: bool) -> f64 {
     return 0.0;
 }
 
+// With fixed overlap, both outside panes must cover at least one overlap
+// or a neighboring endpoint leaves the viewport. Reserve these widths
+// before spending the budget on ordered Legacy targets. A single Fill
+// has no proportional penalty. Coupled fills need the full solver.
+fn allocate_legacy_overlap(items: LayoutShare[>..<]&, extent: i64, depth: i64) -> bool {
+    if depth > extent { return false; }
+    let last = items.len-1;
+    var fills = 0;
+    for item in items {
+        if item.weight > 0.0 { fills++; }
+    }
+    if fills > 1 { return false; }
+    // The full budget includes last gaps. Two are reserved above.
+    var left = 1.0 * (extent + depth*(last-2));
+    for item,i in items {
+        items[i].size = if i == 0 || i == last { 1.0*depth } else { 0.0 };
+    }
+    for rank in 5 {
+        for item,i in items {
+            if item.priority != rank || item.size >= item.target { continue; }
+            let need = item.target-item.size;
+            let take = if need < left { need } else { left };
+            items[i].size += take;
+            left -= take;
+            if left <= 0.0 { return true; }
+        }
+    }
+    // Grow the latest eligible pane first, carrying excess to the next
+    // cheapest target. Exceeding Max costs more than growing Length.
+    for rank in [5,0,3,2,1,4] {
+        for step in items.len {
+            let i = last-step;
+            if items[i].priority != rank { continue; }
+            let room = extent-items[i].size;
+            let take = if room < left { room } else { left };
+            items[i].size += take;
+            left -= take;
+            if left <= 0.0 { return true; }
+        }
+    }
+    true
+}
+
 fn layout_boundary(value: f64, extent: i64) -> i64 {
     if value <= 0.0 { return 0; }
     if value >= extent { return extent; }
@@ -377,7 +420,9 @@ fn solve_layout(layout: Layout, target: Rect) -> Rect[>..] {
             secondary_conflict = true;
         }
     }
-    let left = if projected { 0.0 } else { allocate_sizes(items,budget,legacy) };
+    let ordered = !projected && legacy && count >= 3 && spacing < 0 &&
+        allocate_legacy_overlap(items,extent,-spacing);
+    let left = if projected || ordered { 0.0 } else { allocate_sizes(items,budget,legacy) };
     if !legacy && !positive_weight && zero_count >= 2 && items[first_zero].size > 0.0 {
         if zero_count == 2 && spacing >= 0 {
             balance_zero_pair(items,first_zero,last_zero,items[first_zero].size+items[last_zero].size);
@@ -388,9 +433,8 @@ fn solve_layout(layout: Layout, target: Rect) -> Rect[>..] {
             if exact.len == count { return exact; }
         }
     }
-    // Preserve the ordered Legacy allocation and the greedy placement of
-    // oversubscribed spacers unless boundaries compete with segment goals.
-    if !projected && count >= 3 && extent > 0 && basis > 0 &&
+    // Legacy must first distribute any remaining width.
+    if !legacy && !projected && count >= 3 && extent > 0 && basis > 0 &&
         (secondary_conflict || (contested && spacing < 0) || conflicts(layout,items,extent,spacing)) {
         let exact = solve_conflict(layout,area,extent,spacing);
         if exact.len == count { return exact; }
@@ -400,13 +444,15 @@ fn solve_layout(layout: Layout, target: Rect) -> Rect[>..] {
     let space = reserved + left;
     match layout.flex {
         Legacy => {
-            var grow = count - 1;
-            var best = -1;
-            for item, i in items {
-                let rank = if item.priority == 0 { 5 } else if item.priority == 4 { -1 } else { item.priority };
-                if rank >= best { best = rank; grow = i; }
+            if left > 0.0 {
+                var grow = count - 1;
+                var best = -1;
+                for item, i in items {
+                    let rank = if item.priority == 0 { 5 } else if item.priority == 4 { -1 } else { item.priority };
+                    if rank >= best { best = rank; grow = i; }
+                }
+                items[grow].size += left;
             }
-            items[grow].size += left;
         },
         Start => {},
         End => { cursor = left; },
@@ -415,7 +461,10 @@ fn solve_layout(layout: Layout, target: Rect) -> Rect[>..] {
         SpaceEvenly => { gap = space / (count + 1); cursor = gap; },
         SpaceAround => { cursor = space / (2 * count); gap = 2.0 * cursor; },
     }
-    if gap < 0.0 && !legacy && count >= 2 && extent > 0 && (count == 2 || left > 0.0 || isolated) {
+    // Legacy assigns the remainder above. Its ordered allocation is valid
+    // only if every pane still fits after that growth and each overlap.
+    let check_edges = if legacy { count >= 3 } else { count == 2 || left > 0.0 || isolated };
+    if gap < 0.0 && count >= 2 && extent > 0 && check_edges {
         // A pair can spend its entire budget and still overrun an edge
         // when overlap exceeds one pane. Check it even with no slack.
         // Alignment can move the last pane outside the viewport even

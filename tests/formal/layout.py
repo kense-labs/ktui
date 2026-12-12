@@ -711,3 +711,55 @@ origin = extent + depth - left_size - right_size
 prove("end alignment overflows when the last pane is narrower than the overlap",
       valid + [extent > 0, depth > 0, left_size >= 0, right_size >= 0],
       (origin + left_size > extent) == (right_size < depth))
+
+# Before filling Legacy targets, reserve the two endpoint minima. The
+# exact gap is feasible only if no pane endpoint leaves the viewport.
+count_legacy, legacy_depth, legacy_extent = Ints("legacy_count legacy_depth legacy_extent")
+legacy_bounds = [count_legacy >= 3, count_legacy <= 65535, legacy_depth > 0,
+                 legacy_depth <= 32767, legacy_depth <= legacy_extent, legacy_extent <= 65535]
+free_legacy = legacy_extent + legacy_depth*(count_legacy-3)
+prove("Legacy endpoint reservations leave a nonnegative representable budget",
+      legacy_bounds, And(free_legacy >= 0, free_legacy < 2**53,
+                         free_legacy + 2*legacy_depth ==
+                         legacy_extent + legacy_depth*(count_legacy-1)))
+first_width, last_width, used = Reals("legacy_first legacy_last legacy_used")
+prove("fixed overlap bounds both exterior Legacy widths", legacy_bounds +
+      [first_width - legacy_depth >= 0, legacy_extent - last_width + legacy_depth <= legacy_extent],
+      And(first_width >= legacy_depth, last_width >= legacy_depth))
+remaining, allocated, cap = Reals("legacy_remaining legacy_allocated legacy_cap")
+increment = If(remaining < cap - allocated, remaining, cap - allocated)
+prove("Legacy target and growth steps conserve width and respect the cap",
+      [remaining >= 0, cap >= allocated, allocated >= 0],
+      And(remaining - increment >= 0, allocated + increment <= cap, increment >= 0,
+          remaining - increment + (allocated + increment) == remaining + allocated,
+          (allocated + increment == cap) | (remaining - increment == 0)))
+prove("a bounded Legacy prefix and final pane reach the far edge",
+      legacy_bounds + [used + last_width == free_legacy + 2*legacy_depth,
+                       last_width >= legacy_depth, last_width <= legacy_extent],
+      And(used - legacy_depth*(count_legacy-1) >= 0,
+          used - legacy_depth*(count_legacy-1) + last_width == legacy_extent))
+
+# Shift a prefix of an underfilled Min run to its earliest eligible pane.
+# Carry is width already taken from this pane or its successors.
+old_start, old_width, target, carry, future, gap_min = Reals(
+    "legacy_start legacy_width legacy_target legacy_carry legacy_future legacy_gap")
+old_end = old_start + old_width
+shifted = old_start + carry
+pool = old_width + future - carry
+request = shifted + If(pool < target, pool, target)
+new_end = If(request < extent, request, extent)
+outgoing = new_end - old_end
+run = valid + [old_start >= 0, old_width >= 0, old_end <= extent, old_width <= target,
+               future >= 0, carry >= 0, carry <= old_width + future, shifted <= extent,
+               gap_min <= 0, old_end + gap_min >= 0]
+prove("Legacy Min redistribution preserves bounded gaps and remaining width", run,
+      And(outgoing >= 0, outgoing <= future, new_end + gap_min >= 0,
+          new_end + gap_min <= extent, new_end >= shifted, new_end - shifted <= target,
+          new_end - shifted + future - outgoing == pool))
+prove("the final Legacy Min absorbs the carry without moving its end",
+      run + [future == 0], And(new_end == old_end, new_end - shifted == old_width - carry))
+other_target, other_width = Reals("legacy_other_target legacy_other_width")
+prove("moving a shortage between Legacy minima has equal penalty",
+      run + [other_width == future, other_width <= other_target, carry == 0],
+      (target - old_width) + (other_target - other_width) ==
+      (target - (new_end - shifted)) + (other_target - (other_width - outgoing)))

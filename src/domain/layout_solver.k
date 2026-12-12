@@ -1130,6 +1130,38 @@ fn solve_conflict(spec: Layout, area: Rect, extent: i64, spacing: i64) -> Rect[>
     return solve_program(spec,area,extent,spacing,false);
 }
 
+// A contiguous run of underfilled Legacy minima pays the same total
+// penalty for every distribution of its width. Preserve each gap and
+// both outer endpoints while satisfying earlier requests first.
+fn order_legacy_minima(spec: Layout, coords: f64[:], extent: i64) {
+    var i = 0;
+    while i < spec.constraints.len {
+        var end = i;
+        var total = 0.0;
+        while end < spec.constraints.len {
+            let edge = 2*end+1;
+            let target = match spec.constraints[end] { Min m => m.value as i64, _ => -1, };
+            let width = coords[edge+1]-coords[edge];
+            if target < 0 || target > 32767 || width > target+0.000001 { break; }
+            if end > i && coords[edge] > coords[edge-1] { break; }
+            total += width;
+            end++;
+        }
+        if end <= i+1 { i++; continue; }
+        for j in i..(end-1) {
+            let edge = 2*j+1;
+            let target = match spec.constraints[j] { Min m => m.value as i64, _ => 0, };
+            let gap = coords[edge+2]-coords[edge+1];
+            let take = if total < target { total } else { 1.0*target };
+            let next = coords[edge]+take;
+            coords[edge+1] = if next < extent { next } else { 1.0*extent };
+            coords[edge+2] = coords[edge+1]+gap;
+            total -= coords[edge+1]-coords[edge];
+        }
+        i = end;
+    }
+}
+
 fn solve_program(spec: Layout, area: Rect, extent: i64, spacing: i64, compact: bool) -> Rect[>..] {
     let n = spec.constraints.len;
     var p = LayoutProgram { extent: extent, last: 2*n+1, compact: compact, .. };
@@ -1158,6 +1190,7 @@ fn solve_program(spec: Layout, area: Rect, extent: i64, spacing: i64, compact: b
         }
     }
     if p.omitted && !omitted_pairs_satisfied(spec,coords) { return result; }
+    if spacing < 0 && spec.flex == Flex.Legacy { order_legacy_minima(spec,coords,extent); }
     for i in n {
         result.push(layout_rect(area,spec.direction == Direction.Horizontal,
             layout_boundary(coords[2*i+1],extent),layout_boundary(coords[2*i+2],extent)));
@@ -1374,13 +1407,11 @@ fn conflicts(spec: Layout, items: const LayoutShare[:], extent: i64, spacing: i6
     var minimum_count = 0;
     var minimum_total = 0;
     var shortened = 0;
-    var zero_target = false;
     var overlap_limit = false;
     var end = 0.0;
     for item,i in items {
         match spec.constraints[i] {
             Min m => { if m.value <= 32767 { minimum_count++; minimum_total += m.value; } },
-            Length l => { if l.value == 0 { zero_target = true; } },
             _ => {},
         }
         if item.target > item.size+0.000001 { shortened++; }
@@ -1391,7 +1422,6 @@ fn conflicts(spec: Layout, items: const LayoutShare[:], extent: i64, spacing: i6
             if end < -0.000001 { overlap_limit = true; }
         }
     }
-    if spec.flex == Flex.Legacy { return spacing < 0 && overlap_limit && zero_target; }
     if minimum_count == 0 {
         // SpaceAround and SpaceEvenly clamp negative reserved space to zero.
         if spacing < 0 && overlap_limit && spec.flex != Flex.SpaceAround && spec.flex != Flex.SpaceEvenly { return true; }
