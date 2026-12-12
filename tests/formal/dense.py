@@ -255,6 +255,23 @@ def verify(labels, captured, actual):
         print(f"certified unique optimum {label} ({len(rules)} constraints)",flush=True)
 
 
+def verify_recorded_differences(name, labels, rows, unique, expected):
+    path = parity.TESTS / "audits" / f"f711172-{name.replace('_','-')}.json"
+    recorded = json.loads(path.read_text(encoding="utf-8"))
+    if (recorded["revision"],recorded["suite"],recorded["total"]) != (parity.REV,name,len(rows)):
+        raise ValueError(f"stale {name} audit")
+    differences = recorded["differences"]
+    if len(differences) != expected or len({r["index"] for r in differences}) != expected:
+        raise ValueError(f"missing or repeated {name} difference")
+    for record in differences:
+        i = record["index"]
+        if not 0 <= i < len(rows) or not unique[i] or record["label"] != labels[i]:
+            raise ValueError(f"uncertified {name} input {i}")
+        if record["ktui"] != rows[i] or record["upstream"] == rows[i]:
+            raise ValueError(f"{name} difference changed at {i}")
+    print(f"verified {expected} recorded deviations from unique {name} optima")
+
+
 def verify_live(directory, labels, rows, name="dense_layouts", unique=None):
     """Compare the live evidence with certified K rows."""
     if unique is None:
@@ -274,7 +291,7 @@ def verify_live(directory, labels, rows, name="dense_layouts", unique=None):
             mode = report["strict"]
         if type(mode) is not bool or report["strict"] is not mode:
             raise ValueError(f"invalid or mixed dense audit modes at {label}")
-        limits = [75] if mode else ([2] if name == "heavy_fills" else [5,10,20])
+        limits = [75] if mode else ([2] if name in ("heavy_fills","mixed_fills") else [5,10,20])
         attempts = report["attempts"]
         if not 1 <= len(attempts) <= len(limits):
             raise ValueError(f"invalid attempt count at {label}")

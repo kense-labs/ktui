@@ -27,6 +27,7 @@ verify_ktui() {
     python3 tests/formal/frame_audit.py
     python3 tests/formal/dense.py "$1"
     python3 tests/formal/heavy_fills.py "$1"
+    python3 tests/formal/mixed_fills.py "$1"
     python3 tests/formal/peaks.py "$1"
     python3 tests/formal/long_layouts.py "$1"
     python3 tests/formal/ties.py "$1"

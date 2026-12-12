@@ -32,10 +32,10 @@ def exercise(directory, strict, name):
         if failures != 3 or replay() != 3:
             raise AssertionError("failed dense comparisons must remain failures")
         stalled = json.loads((directory/f"{name}.03.json").read_text())
-        if [a["limit"] for a in stalled["attempts"]] != ([75] if strict else [2] if name == "heavy_fills" else [5,10,20]):
+        if [a["limit"] for a in stalled["attempts"]] != ([75] if strict else [2] if name in ("heavy_fills","mixed_fills") else [5,10,20]):
             raise AssertionError("unexpected timeout schedule")
         slow = json.loads((directory/f"{name}.04.json").read_text())
-        if [a["limit"] for a in slow["attempts"]] != ([75] if strict else [2] if name == "heavy_fills" else [5,10]):
+        if [a["limit"] for a in slow["attempts"]] != ([75] if strict else [2] if name in ("heavy_fills","mixed_fills") else [5,10]):
             raise AssertionError("retried a completed comparison")
         path = directory/f"{name}.01.json"
         original = path.read_text()
@@ -60,6 +60,6 @@ def exercise(directory, strict, name):
 if __name__ == "__main__":
     for strict in (True,False):
         with TemporaryDirectory() as tmp:
-            for name in ("dense_layouts","heavy_fills"):
+            for name in ("dense_layouts","heavy_fills","mixed_fills"):
                 exercise(Path(tmp),strict,name)
     print("dense solver audit and rejection checks passed")
