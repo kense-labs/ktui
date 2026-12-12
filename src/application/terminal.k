@@ -1,8 +1,11 @@
 // Session state, viewport changes and committed frame history.
 namespace ktui;
 
-// A nested session restores its parent's subscriptions on exit.
+// State to restore when a nested terminal exits.
 struct InputCapture {
+    alternate: bool = false,
+    visible: bool = false,
+    cursor: Position = Position { .. },
     managed: bool = false,
     mouse:   bool = true,
     motion:  bool = true,

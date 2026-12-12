@@ -242,10 +242,43 @@ fn check_zero_overlaps() {
     assert(rows[2].height == 1 && rows[3].height == 0 && rows[3].y == 2);
 }
 
+fn check_collapsed_axis() {
+    var cs: ktui::Constraint[>..] = [];
+    for i in 65535 {
+        if i%3 == 0 { cs.push(ktui::constraint_min(1)); }
+        else if i%3 == 1 { cs.push(ktui::length(7)); }
+        else { cs.push(ktui::fill(2)); }
+    }
+    let area = ktui::rect(65535,4,0,3);
+    let wide = ktui::horizontal(cs).with_spacing(1).solve_layout(area);
+    assert(wide.len == cs.len);
+    for pane in wide { assert(pane == area); }
+    let modes = [ktui::Flex.Start,ktui::Flex.End,ktui::Flex.Center,ktui::Flex.Legacy,
+                 ktui::Flex.SpaceEvenly,ktui::Flex.SpaceBetween,ktui::Flex.SpaceAround];
+    for mode in modes {
+        for space in [-32767,0,32767] {
+            for axis in [ktui::Direction.Horizontal,ktui::Direction.Vertical] {
+                let h = axis == ktui::Direction.Horizontal;
+                let target = if h { ktui::rect(5,9,4,11) } else { ktui::rect(5,9,11,4) };
+                let spec = ktui::new_layout(axis,cs[0..6]).with_margin(2).with_spacing(space).with_flex(mode);
+                let panes, gaps = spec.split_with_spacers(target);
+                let expected = if h { ktui::rect(7,11,0,7) } else { ktui::rect(7,11,7,0) };
+                assert(panes.len == 6 && gaps.len == 7);
+                for pane in panes { assert(pane == expected); }
+                for gap in gaps { assert(gap == expected); }
+            }
+        }
+    }
+    // Zero cross-axis length alone must not bypass the solver.
+    let flat = ktui::horizontal([ktui::length(2),ktui::fill()]).solve_layout(ktui::rect(3,7,9,0));
+    assert(flat == [ktui::rect(3,7,2,0),ktui::rect(5,7,7,0)]);
+}
+
 fn main() {
     check_heavy_fills();
     check_mixed_fills();
     check_default_cache();
+    check_collapsed_axis();
     check_overlapping_pairs();
     check_legacy_overlap();
     check_zero_overlaps();

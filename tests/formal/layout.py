@@ -812,3 +812,13 @@ prove("mixed target and gap projection fits signed 64-bit arithmetic",
        0 <= scaled_width, scaled_width <= 200*65535*target_unit,
        0 <= gap_width, gap_width <= 200*65535*target_unit*panes],
       scaled_width*panes+gap_width+target_unit*panes < 2**63)
+
+# Required bounds apply independently to each pane endpoint, even when
+# adjacent panes can overlap. A gap joins two of these same endpoints.
+lo, hi, prev_end = Reals("collapsed_lo collapsed_hi collapsed_prev_end")
+bounded = [lo >= 0, lo <= extent, hi >= 0, hi <= extent,
+           prev_end >= 0, prev_end <= extent]
+prove("collapsed split axis forces every pane to the origin",
+      valid + bounded + [extent == 0], And(base+lo == base, hi-lo == 0))
+prove("collapsed split axis leaves every spacer at zero length",
+      valid + bounded + [extent == 0], And(base+prev_end == base, lo-prev_end == 0))

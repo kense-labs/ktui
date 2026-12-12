@@ -51,12 +51,13 @@ fn init_native(t: Terminal&, options: TerminalOptions, position: Position, suppl
     t.extended_keyboard = false;
     t.output.clear();
     if t.is_fullscreen() {
-        t.output.enter_alternate_screen();
+        if !t.previous_capture.alternate { t.output.enter_alternate_screen(); }
         t.output.clear_all();
     } else if reserve_lines > 0 {
         t.output.move_to(0, screen.height as i64 - 1);
         for i in reserve_lines { t.output.push('\n'); }
     }
+    if t.previous_capture.managed && t.previous_capture.motion { t.output.append("\x1b[?1003l"); }
     t.output.enable_mouse();
     t.output.enable_paste();
     t.output.enable_focus();
@@ -87,22 +88,27 @@ fn try_restore(t: Terminal&) -> bool {
     if t.mouse_motion { t.output.append("\x1b[?1003l"); }
     t.output.disable_mouse();
     t.output.append("\x1b[0m");
-    t.output.show_cursor();
+    let parent = t.previous_capture;
+    if !parent.managed { t.output.show_cursor(); }
     if t.is_fullscreen() {
-        t.output.leave_alternate_screen();
+        if !parent.alternate { t.output.leave_alternate_screen(); }
     } else if t.is_inline() && t.current.area.height > 0 {
         t.output.move_to(0, t.current.area.bottom() - 1);
         t.output.push('\n');
     }
-    let parent = t.previous_capture;
     if parent.managed {
         if parent.mouse { t.output.enable_mouse(); }
         if parent.motion { t.output.append("\x1b[?1003h"); }
         if parent.focus { t.output.enable_focus(); }
         if parent.paste { t.output.enable_paste(); }
+        if parent.visible {
+            t.output.move_to(parent.cursor.x,parent.cursor.y);
+            t.output.show_cursor();
+        } else { t.output.hide_cursor(); }
     }
-    let wrote = native_write(t.output) == 1;
+    let wrote = write_terminal_output(t.output,parent.cursor,parent.managed && parent.visible);
     input_capture = parent;
+    resume_repaint = parent.managed;
     t.reset_capture();
     let restored = native_disable_raw() == 1;
     t.active = false;
@@ -214,6 +220,7 @@ fn show_terminal_cursor(t: Terminal&) -> bool {
     t.cursor_visible = true;
     t.cursor_known = true;
     t.last_visible = t.cursor_visible;
+    if t.active { t.publish_capture(); }
     return true;
 }
 fn hide_terminal_cursor(t: Terminal&) -> bool {
@@ -223,6 +230,7 @@ fn hide_terminal_cursor(t: Terminal&) -> bool {
     t.cursor_visible = false;
     t.cursor_known = true;
     t.last_visible = t.cursor_visible;
+    if t.active { t.publish_capture(); }
     return true;
 }
 fn set_terminal_cursor_position(t: Terminal&, position: Position) -> bool {
@@ -234,6 +242,7 @@ fn set_terminal_cursor_position(t: Terminal&, position: Position) -> bool {
     t.cursor_visible = true;
     t.cursor_known = true;
     t.last_visible = t.cursor_visible;
+    if t.active { t.publish_capture(); }
     return true;
 }
 
@@ -276,20 +285,39 @@ fn write_terminal_output(bytes: const u8[:], position: Position, visible: bool) 
     return native_write(bytes) == 1;
 }
 
+// A child can overwrite cells on the same screen. Discard the native
+// diff baseline on the first submission after returning to its parent.
+// The previous frame remains available to callers until the next commit.
+var resume_repaint: bool = false;
+
+fn prepare_native_frame(t: Terminal&) {
+    if t.active && !t.testing && resume_repaint {
+        t.previous.valid = false;
+        t.cursor_known = false;
+        resume_repaint = false;
+    }
+}
+
 fn flush(t: Terminal&) -> bool {
+    t.prepare_native_frame();
     let testing = t.testing;
     let cursor = t.cursor_position;
     let visible = t.cursor_visible;
-    return t.flush_with() { updates, bytes =>
+    let ok = t.flush_with() { updates, bytes =>
         testing || write_terminal_output(bytes,cursor,visible)
     };
+    if ok { t.publish_capture(); }
+    return ok;
 }
 
 fn apply_buffer_with_cursor(t: Terminal&, position: Position, visible: bool = true) -> bool {
+    t.prepare_native_frame();
     let testing = t.testing;
-    return t.commit_frame(position,visible,encode_ansi) { plan, updates, bytes =>
+    let ok = t.commit_frame(position,visible,encode_ansi) { plan, updates, bytes =>
         testing || write_terminal_output(bytes,position,visible)
     };
+    if ok { t.publish_capture(); }
+    return ok;
 }
 
 fn apply_buffer(t: Terminal&) -> bool {
