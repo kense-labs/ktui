@@ -412,3 +412,21 @@ prove("the full raw text scan limit preserves empty input and every line",
       [length >= 0, lf >= 0, lf <= length, trailing >= 0, trailing <= 1,
        If(length == 0, trailing == 1, If(trailing == 1, lf < length, True))],
       lf+trailing <= If(length == 0, 1, length))
+
+# Plain display joins logical rows, never spans. Bound the prefix at each
+# iteration by the full input payload plus exactly the required separators.
+rows, done, payload, consumed, size = Ints("rows done payload consumed size")
+prefix = consumed + If(done == 0, 0, done-1)
+after = prefix + If(done == 0, 0, 1) + size
+step = [rows > 0, done >= 0, done < rows, consumed >= 0, size >= 0,
+        consumed+size <= payload, payload+rows <= 2**63]
+prove("display emits exactly one separator for every subsequent row", step,
+      after == consumed+size+done)
+prove("display prefix stays within the joined byte count", step,
+      And(after >= prefix, after <= payload+rows-1, after < 2**63))
+prove("the last displayed row has no trailing separator",
+      step+[done == rows-1, consumed+size == payload], after == payload+rows-1)
+crlf, lf, total = Ints("crlf lf total")
+prove("flattening a span cannot grow or underflow its byte count",
+      [lf >= 0, crlf >= 0, crlf <= lf, 2*crlf <= total, lf-crlf <= total-2*crlf],
+      And(total-lf-crlf >= 0, total-lf-crlf <= total))

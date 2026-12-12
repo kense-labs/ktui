@@ -1194,6 +1194,99 @@ fn main() {
 """ % (strings,widths)
 
 
+def text_display():
+    samples = ["", "a", "\n", "\r", "\r\n", "a\r\nb", "a\n\n", "\r\r\n", "A\nB\n",
+               "\n\nend", "a\tb", "\r\n\n", "e\u0301", "\u754c", "\U0001f469\u200d\U0001f4bb", "\u754c\nx\r\n", "\u200b", "a\n\rb"]
+    modes = ["string","span","line","text","segments","rows","owned","mask","custom"]
+    labels = [f"{s!r} {mode}" for s in samples for mode in modes]
+    data = json.dumps(samples, ensure_ascii=False)
+    return labels, r"""
+use ratatui_core::{style::{Style,Modifier},text::{Span,Line,Text,Masked,ToSpan,ToLine,ToText}};
+struct Label<'a>(&'a str);
+impl std::fmt::Display for Label<'_> {
+    fn fmt(&self,f:&mut std::fmt::Formatter<'_>)->std::fmt::Result { write!(f,"[{}]\n",self.0) }
+}
+fn report(source:impl std::fmt::Display) {
+    let span = source.to_span();
+    let line = source.to_line();
+    let text = source.to_text();
+    assert_eq!(span.style,Style::default());
+    assert_eq!(line.style,Style::default());
+    assert_eq!(text.style,Style::default());
+    for s in [source.to_string(),span.content.into_owned(),line.to_string(),text.to_string()] {
+        for b in s.bytes() { print!("{b},"); }
+        print!("|");
+    }
+    println!("{}:{}",line.spans.len(),text.height());
+}
+fn main() {
+    for s in %s {
+        let style = Style::default().add_modifier(Modifier::BOLD);
+        let parts = Line::from(vec![Span::styled(s,style),Span::raw("\r"),Span::raw("\nx")]);
+        let rows = Text::from(vec![Line::raw(""),parts.clone(),Line::raw(s),Line::raw("")]);
+        report(s);
+        report(Span::styled(s,style));
+        report(Line::styled(s,style));
+        report(Text::styled(s,style));
+        report(parts);
+        report(rows.clone());
+        report(rows.into_owned());
+        report(Masked::new(s,'*'));
+        report(Label(s));
+    }
+}
+""" % data, r"""
+import ktui from "../..";
+struct Label { s: const u8[:] }
+fn label(out: u8[>..]&, value: Label) { format(out,"[",value.s,"]\n"); }
+fn emit(out: u8[>..]&, bytes: const u8[:]) {
+    for b in bytes { format(out,b as i64,","); }
+    out.push('|');
+}
+fn report<T,W>(source: T) {
+    var out: u8[>..] = [];
+    emit(out,ktui::display(source,W));
+    var doc = ktui::OwnedText { .. };
+    ktui::to_span(source,W) { part =>
+        assert(part.style == ktui::style());
+        emit(out,part.content);
+    };
+    ktui::to_line(source,W) { line =>
+        assert(line.style == ktui::style());
+        emit(out,line.display());
+        line.into_owned(doc);
+    };
+    ktui::to_text(source,W) { text =>
+        assert(text.style == ktui::style());
+        emit(out,text.display());
+        format(out,doc.spans.len,":",text.text_height());
+    };
+    print(out);
+}
+fn main() {
+    let samples = %s;
+    for s in samples {
+        let style = ktui::style().bold();
+        let spans = [ktui::styled_span(s,style),ktui::span("\r"),ktui::span("\nx")];
+        let parts = ktui::spanned_line(spans);
+        let lines = [ktui::raw_line(""),parts,ktui::raw_line(s),ktui::raw_line("")];
+        let rows = ktui::text_from_lines(lines);
+        var doc = ktui::OwnedText { .. };
+        rows.into_owned(doc);
+        report(s,ktui::default_display);
+        report(ktui::styled_span(s,style),ktui::default_display);
+        report(ktui::styled_line(s,style),ktui::default_display);
+        report(ktui::raw_text(s).styled_text(style),ktui::default_display);
+        report(parts,ktui::default_display);
+        report(rows,ktui::default_display);
+        report(doc,ktui::default_display);
+        report(ktui::masked(s),ktui::default_display);
+        report(Label { s },label);
+    }
+}
+""" % data
+
+
 def text_windows():
     samples = ["", "a\n", "\n\r\nend", "1\n2\n3\n4\n5\n6\n7", "A\r\n\u754c\r\n\r\nend",
                "x\u0301\n\U0001f469\u200d\U0001f4bb\n\U0001f1e8\U0001f1f3\n\u754c\u754c", "0123456789\nxy\n\n12345678"]
@@ -3916,7 +4009,7 @@ def main():
     def widget_container():
         return container_frames(upstream)
 
-    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, wide_ratios, fixed_ratios, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, owned_text, text_windows, paragraphs, paragraph_edges, paragraph_scroll,
+    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, wide_ratios, fixed_ratios, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, owned_text, text_display, text_windows, paragraphs, paragraph_edges, paragraph_scroll,
               gauges, indicator_edges, bar_edges, widgets, border_edges, chart_edges, chart_overlays, canvas_segments, canvas_fills, canvas_circles, calendars, calendar_events, applications, advanced_widget, color_explorer, release_header, github, widget_container, input_apps, custom_buttons, table_app, tea_app, scrollbars, todo, gauge_app, hyperlink, inline_app, inline_resizable, canvas_app, mouse_drawing, chart_app, error_apps, colors_rgb, constraint_explorer, constraints_app, demo_app, demo2_app, flex_app, surface_app, dense_layouts)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", action="append", choices=[s.__name__ for s in suites],

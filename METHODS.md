@@ -7,7 +7,7 @@
 
 ## Trait 方法
 
-后端列以 TestBackend 展示，自定义后端通过 terminal_for 和 draw_to 对接，单帧数据见 BackendFrame。Styled 以 Span 的字段操作为例。ToLine、ToSpan、ToText 需要调用方先格式化为字符串。BlockExt 需要调用方判断是否有边框组件。LineComposer 返回的行范围由调用方迭代。
+后端列以 TestBackend 展示，自定义后端通过 terminal_for 和 draw_to 对接，单帧数据见 BackendFrame。Styled 以 Span 的字段操作为例。ToLine、ToSpan、ToText 在回调内提供无样式视图，可传入自定义格式化函数。BlockExt 需要调用方判断是否有边框组件。LineComposer 返回的行范围由调用方迭代。
 
 | 上游源码 | 定位方式 | K 入口 |
 | --- | --- | --- |
@@ -41,9 +41,9 @@
 | [`Stylize.reset`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/style/stylize.rs#L269) | K 迁移示例 | [`reset_style`](src/domain/style.k) |
 | [`Stylize.add_modifier`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/style/stylize.rs#L271) | K 迁移示例 | [`add_modifier`](src/domain/style.k) |
 | [`Stylize.remove_modifier`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/style/stylize.rs#L273) | K 迁移示例 | [`remove_modifier`](src/domain/style.k) |
-| [`ToLine.to_line`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/line.rs#L939) | K 迁移示例 | [`raw_line`](src/domain/text.k) |
-| [`ToSpan.to_span`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/span.rs#L541) | K 迁移示例 | [`span`](src/domain/text.k) |
-| [`ToText.to_text`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/text.rs#L839) | K 迁移示例 | [`raw_text`](src/domain/text.k) |
+| [`ToLine.to_line`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/line.rs#L939) | K 迁移示例 | [`to_line`](src/domain/text_display.k) |
+| [`ToSpan.to_span`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/span.rs#L541) | K 迁移示例 | [`to_span`](src/domain/text_display.k) |
+| [`ToText.to_text`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/text.rs#L839) | K 迁移示例 | [`to_text`](src/domain/text_display.k) |
 | [`StatefulWidget.render`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/widgets/stateful_widget.rs#L133) | K 迁移示例 | [`render_stateful_widget`](src/presentation/widgets.k) |
 | [`Widget.render`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/widgets/widget.rs#L73) | K 迁移示例 | [`render_widget`](src/presentation/widgets.k) |
 | [`IntoCrossterm.into_crossterm`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-crossterm/src/lib.rs#L417) | 可选 Rust 样式适配 | [`into_crossterm`](interop/src/crossterm.rs) |

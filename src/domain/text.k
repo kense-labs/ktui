@@ -189,9 +189,7 @@ fn masked(content: const u8[:], mask_char: u32 = '*') -> Masked {
 }
 
 fn value(mask: Masked) -> u8[>..] {
-    var out: u8[>..] = [];
-    for i in mask.count { push_utf8(out, mask.mask_char); }
-    return out;
+    return display(mask);
 }
 
 struct StyledGrapheme { symbol: const u8[:], style: Style }

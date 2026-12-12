@@ -40,7 +40,20 @@ fn main() { let x = build(); }
                                 cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         if result.returncode == 0 or "outlive" not in result.stdout or "saved = view" not in result.stdout:
             raise RuntimeError(f"expected an owned text view lifetime error, got {result.stdout!r}")
-    print(f"{len(CASES)+1} borrowed widget and text lifetime checks passed")
+        constructors = {"span": "span", "line": "raw_line", "text": "raw_text"}
+        for target, constructor in constructors.items():
+            probe.write_text(f"""import ktui from "../..";
+fn main() {{
+    var saved = ktui::{constructor}("");
+    ktui::to_{target}(321) {{ view => saved = view; }};
+    assert(saved.content == "321");
+}}
+""")
+            result = subprocess.run(["k", "check", str(probe), "--color", "never"],
+                                    cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if result.returncode == 0 or "outlive" not in result.stdout or "saved = view" not in result.stdout:
+                raise RuntimeError(f"expected a to_{target} lifetime error, got {result.stdout!r}")
+    print(f"{len(CASES)+1+len(constructors)} borrowed widget and text lifetime checks passed")
 
 
 if __name__ == "__main__":

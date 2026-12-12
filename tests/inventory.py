@@ -17,7 +17,7 @@ TARGETS = {
     "Spacing":"with_spacing with_overlap",
     "Rows":"rect_rows", "Columns":"rect_columns", "Positions":"each_position",
     "Modifier":"add_modifier remove_modifier", "ParseColorError":"parse_color",
-    "Styled":"Style", "Stylize":"styled", "ToSpan":"span", "ToLine":"raw_line", "ToText":"raw_text",
+    "Styled":"Style", "Stylize":"styled", "ToSpan":"to_span", "ToLine":"to_line", "ToText":"to_text",
     "Borders":"BORDER_ALL", "BlockExt":"inner", "TitlePosition":"with_title with_bottom_title",
     "CellEffect":"render_shadow_with", "Dimmed":"Shadow", "Shape":"draw_shape",
     "Context":"CanvasContext", "Painter":"canvas_coordinates draw_canvas_coordinate", "Label":"draw_label",
