@@ -763,3 +763,23 @@ prove("moving a shortage between Legacy minima has equal penalty",
       run + [other_width == future, other_width <= other_target, carry == 0],
       (target - old_width) + (other_target - other_width) ==
       (target - (new_end - shifted)) + (other_target - (other_width - outgoing)))
+
+# Split deviations from the weighted mean into a positive group and its
+# complement. The cross-group terms alone bound the pairwise penalty.
+pos_weight, rest_weight, moved = Reals("positive_weight rest_weight moved")
+cross = pos_weight*moved + rest_weight*moved
+transfer = [pos_weight > 0, rest_weight > 0, moved > 0]
+prove("cross-group Fill residuals cover the weight times transferred width",
+      transfer, cross == (pos_weight+rest_weight)*moved)
+prove("above a million total weight no Min or adjacent discount pays for a transfer",
+      transfer+[pos_weight+rest_weight >= 1000001],
+      100*cross > (100000000+4)*moved)
+total_weight, budget, nheavy = Ints("total_fill_weight fill_budget heavy_count")
+heavy = [16 <= nheavy, nheavy <= 65535, total_weight > 1000000,
+         total_weight <= 65535*nheavy, budget >= 0, budget <= 65535]
+prove("every proportional Min stays below one cell", heavy, budget < total_weight)
+prove("weighted boundary projection fits signed 64-bit arithmetic", heavy,
+      100*budget*total_weight + total_weight/2 < 2**63)
+prove("heavy SpaceAround marginal comparison fits signed 64-bit arithmetic", heavy,
+      And((990*total_weight+100000000*nheavy)*nheavy < 2**63,
+          100100100*total_weight < 2**63))

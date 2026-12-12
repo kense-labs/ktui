@@ -343,6 +343,10 @@ fn solve_layout(layout: Layout, target: Rect) -> Rect[>..] {
         result.resize(count,layout_rect(area,axis,0,extent));
         return result;
     }
+    if !legacy && spacing >= 0 && count >= 16 && count <= 65535 {
+        let weighted = solve_heavy_fills(layout,area,extent,spacing);
+        if weighted.len == count { return weighted; }
+    }
     let internal = count - 1;
     let basis = extent - spacing * internal;
     var reserved = spacing * internal;

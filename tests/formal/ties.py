@@ -31,13 +31,13 @@ SPECS = [
 ]
 
 
-def programs(specs, gaps, widths):
+def programs(specs, gaps, widths, modes=MODES):
     rust = """
 fn main() {
     for (cs,flex) in [%s] {
         for spacing in %s {
             for width in %s {
-""" % (",\n".join(f"([{r}],Flex::{mode})" for mode,(r,_) in product(MODES,specs)), gaps, widths)
+""" % (",\n".join(f"([{r}],Flex::{mode})" for mode,(r,_) in product(modes,specs)), gaps, widths)
     k = """
 import ktui from "../..";
 fn main() {
@@ -57,7 +57,7 @@ fn main() {
       }
     }
 }
-""" % (",".join(f"[{k}]" for _,k in specs), ",".join(f"ktui::Flex.{m}" for m in MODES), gaps, widths)
+""" % (",".join(f"[{k}]" for _,k in specs), ",".join(f"ktui::Flex.{m}" for m in modes), gaps, widths)
     return rust,k
 
 
