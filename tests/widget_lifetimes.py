@@ -5,6 +5,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 CASES = {
+    "owned": 'var local = ktui::OwnedText { .. }; local.push_line("x"); return ktui::widget_ref(local);',
     "description": 'let local = ktui::paragraph("x"); return ktui::widget_ref(local);',
     "children": 'let local = [ktui::widget_ref("x")]; return ktui::widget_layers(local);',
     "layout": 'let local = [ktui::length(1)]; return ktui::widget_stack(children,ktui::vertical(local));',

@@ -386,3 +386,29 @@ prove("an owned span edit cannot cross a line boundary",
       [first >= 0, first <= stop, stop <= count, count <= limit,
        column >= 0, column < stop-first],
       And(first <= first+column, first+column < stop, first+column < limit))
+
+# Document windows clamp both operands before adding. An oversized request
+# cannot wrap around to a smaller line or produce a negative span index.
+rows, requested, amount = Ints("doc_rows doc_requested doc_amount")
+window = [rows >= 0, rows <= limit, requested >= -2**63, requested <= limit,
+          amount >= -2**63, amount <= limit]
+begin = If(requested < 0, 0, If(requested > rows, rows, requested))
+remaining = rows-begin
+take = If(amount < 0, 0, If(amount > remaining, remaining, amount))
+end_row = begin+take
+prove("text window endpoints fit the document and signed counters", window,
+      And(begin >= 0, begin <= end_row, end_row <= rows, end_row <= limit))
+prove("a text window outside the document is empty",
+      window+[requested >= rows], end_row == begin)
+prove("clipping before addition retains exactly the requested visible rows",
+      window+[amount >= 0], end_row == If(begin+amount > rows, rows, begin+amount))
+origin, row_first, row_last, end_span = Ints("window_origin row_first row_last window_end_span")
+prove("rebasing spans retains empty rows, lengths and valid slice indices",
+      [0 <= origin, origin <= row_first, row_first <= row_last, row_last <= end_span, end_span <= limit],
+      And(row_first-origin >= 0, row_last-origin <= end_span-origin,
+          row_last-origin-(row_first-origin) == row_last-row_first))
+lf, trailing, length = Ints("line_feeds trailing_line text_length")
+prove("the full raw text scan limit preserves empty input and every line",
+      [length >= 0, lf >= 0, lf <= length, trailing >= 0, trailing <= 1,
+       If(length == 0, trailing == 1, If(trailing == 1, lf < length, True))],
+      lf+trailing <= If(length == 0, 1, length))

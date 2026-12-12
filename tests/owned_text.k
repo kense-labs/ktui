@@ -69,6 +69,22 @@ fn main() {
             assert(line.style.has_modifier(ktui::ITALIC));
         }
     };
+    doc.alignment = ktui::Alignment.Right;
+    doc.style = ktui::style().dim();
+    doc.with_text_window(2049,9223372036854775807) { text =>
+        assert(text.lines.len == 2 && text.lines[0].spans[0].content == "2046");
+        assert(text.lines[1].spans[0].content == "2047" && text.lines[1].spans[1].content == "!");
+        assert(text.alignment == ktui::Alignment.Right && text.style == doc.style);
+    };
+    doc.with_text_window(-1,2) { text =>
+        assert(text.lines.len == 2 && text.lines[0].spans.len == 1 && text.lines[1].spans.len == 0);
+    };
+    for start in [2051,2052,9223372036854775807] {
+        doc.with_text_window(start,8) { text => assert(text.text_height() == 0); };
+    }
+    for count in [-1,0] {
+        doc.with_text_window(1,count) { text => assert(text.text_height() == 0); };
+    }
     // Snapshot an overlapping slice before repacking the same document.
     doc.clear();
     doc.push_span("abc");

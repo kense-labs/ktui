@@ -1194,6 +1194,82 @@ fn main() {
 """ % (strings,widths)
 
 
+def text_windows():
+    samples = ["", "a\n", "\n\r\nend", "1\n2\n3\n4\n5\n6\n7", "A\r\n\u754c\r\n\r\nend",
+               "x\u0301\n\U0001f469\u200d\U0001f4bb\n\U0001f1e8\U0001f1f3\n\u754c\u754c", "0123456789\nxy\n\n12345678"]
+    targets = [(2,3,7,4), (3,4,4,2), (1,2,4,3), (5,5,8,8), (0,0,1,1), (2,3,0,3), (2,3,3,0)]
+    modes = ["raw","lines","owned","tree","middle","tail","past"]
+    labels = [f"{s!r} {align} {mode} {target}" for s in samples for align in ("Left","Center","Right")
+              for mode in modes for target in targets]
+    data = json.dumps(samples, ensure_ascii=False)
+    areas = ",".join(f"Rect::new({x},{y},{w},{h})" for x,y,w,h in targets)
+    return labels, r"""
+use ratatui_core::{buffer::Buffer, layout::{Alignment,Rect}, widgets::Widget,
+                   style::{Modifier, Style}, text::Text};
+fn main() {
+    for s in %s {
+        for align in [Alignment::Left,Alignment::Center,Alignment::Right] {
+            for mode in 0..7 {
+                let mut text = Text::raw(s).alignment(align).style(Style::default().add_modifier(Modifier::DIM));
+                if mode >= 4 {
+                    let (start,count) = [(1,2),(3,100),(10,1)][mode-4];
+                    text.lines = text.lines.into_iter().skip(start).take(count).collect();
+                }
+                for target in [%s] {
+                    let mut buf = Buffer::empty(Rect::new(2,3,7,4));
+                    for c in &mut buf.content { c.set_symbol("."); }
+                    (&text).render(target,&mut buf);
+                    for c in &buf.content { print!("{}:{}|",c.symbol(),c.modifier.bits()); }
+                    println!();
+                }
+            }
+        }
+    }
+}
+""" % (data, areas), r"""
+import ktui from "../..";
+fn main() {
+    let samples = %s;
+    let areas = [%s];
+    for s in samples {
+        for align in [ktui::Alignment.Left,ktui::Alignment.Center,ktui::Alignment.Right] {
+            let text = ktui::raw_text(s).aligned_text(align).styled_text(ktui::style().dim());
+            var doc = ktui::OwnedText { .. };
+            text.into_owned(doc);
+            let tree = ktui::widget_ref(doc);
+            for mode in 7 {
+                for target in areas {
+                    var buf = ktui::filled_buffer(ktui::rect(2,3,7,4),ktui::Cell { symbol: ".", .. });
+                    match mode {
+                        0 => buf.render_widget(text,target),
+                        1 => doc.with_text() { view => buf.render_widget(view,target); },
+                        2 => buf.render_widget(doc,target),
+                        3 => buf.render_widget(tree,target),
+                        _ => {
+                            let starts = [1,3,10];
+                            let counts = [2,100,1];
+                            doc.with_text_window(starts[mode-4],counts[mode-4]) { view =>
+                                buf.render_widget(view,target);
+                            };
+                        },
+                    }
+                    var out: u8[>..] = [];
+                    for i in buf.area.area() {
+                        let cell = buf.content[i];
+                        let p = buf.pos_of(i);
+                        if cell.skip && cell.symbol.len == 0 { out.push(' '); }
+                        else { out.append(buf.symbol_at(p.x,p.y)); }
+                        format(out,":",cell.style.effective_modifiers(),"|");
+                    }
+                    print(out);
+                }
+            }
+        }
+    }
+}
+""" % (data, areas.replace("Rect::new","ktui::rect"))
+
+
 def owned_text():
     samples = ["", "A", "ab", "A\nB", "\n", "\r\n", "hi\r\n界\n", "界", "a\u0301",
                "👩‍💻", "\u200bA", "ab\tcd"]
@@ -3840,7 +3916,7 @@ def main():
     def widget_container():
         return container_frames(upstream)
 
-    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, wide_ratios, fixed_ratios, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, owned_text, paragraphs, paragraph_edges, paragraph_scroll,
+    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, wide_ratios, fixed_ratios, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, owned_text, text_windows, paragraphs, paragraph_edges, paragraph_scroll,
               gauges, indicator_edges, bar_edges, widgets, border_edges, chart_edges, chart_overlays, canvas_segments, canvas_fills, canvas_circles, calendars, calendar_events, applications, advanced_widget, color_explorer, release_header, github, widget_container, input_apps, custom_buttons, table_app, tea_app, scrollbars, todo, gauge_app, hyperlink, inline_app, inline_resizable, canvas_app, mouse_drawing, chart_app, error_apps, colors_rgb, constraint_explorer, constraints_app, demo_app, demo2_app, flex_app, surface_app, dense_layouts)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", action="append", choices=[s.__name__ for s in suites],
