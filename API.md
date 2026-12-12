@@ -180,10 +180,10 @@
 | [mascot.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/mascot.rs) | `RatatuiMascot` | 同名声明 | [`RatatuiMascot`](src/presentation/branding.k) |
 | [paragraph.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/paragraph.rs) | `Paragraph` | 同名声明 | [`Paragraph`](src/presentation/paragraph.k) |
 | [paragraph.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/paragraph.rs) | `Wrap` | K 表达 | [`with_wrap`](src/presentation/paragraph.k) |
-| [reflow.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/reflow.rs) | `LineComposer` | K 表达 | [`render_paragraph_line`](src/presentation/paragraph.k) |
-| [reflow.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/reflow.rs) | `WrappedLine` | K 表达 | [`TextRange`](src/presentation/paragraph.k) |
-| [reflow.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/reflow.rs) | `WordWrapper` | K 表达 | [`wrap_glyphs`](src/presentation/paragraph.k) |
-| [reflow.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/reflow.rs) | `LineTruncator` | K 表达 | [`render_glyph_range`](src/presentation/paragraph.k) |
+| [reflow.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/reflow.rs) | `LineComposer` | K 表达 | [`LineComposer`](src/domain/reflow.k) |
+| [reflow.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/reflow.rs) | `WrappedLine` | K 表达 | [`WrappedLine`](src/domain/reflow.k) |
+| [reflow.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/reflow.rs) | `WordWrapper` | K 表达 | [`word_wrapper`](src/domain/reflow.k) |
+| [reflow.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/reflow.rs) | `LineTruncator` | K 表达 | [`line_truncator`](src/domain/reflow.k) |
 | [scrollbar.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/scrollbar.rs) | `Scrollbar` | 同名声明 | [`Scrollbar`](src/presentation/scrollbar.k) |
 | [scrollbar.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/scrollbar.rs) | `ScrollbarOrientation` | 同名声明 | [`ScrollbarOrientation`](src/presentation/scrollbar.k) |
 | [scrollbar.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/scrollbar.rs) | `ScrollbarState` | 同名声明 | [`ScrollbarState`](src/domain/scrolling.k) |

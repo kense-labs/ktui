@@ -1194,6 +1194,118 @@ fn main() {
 """ % (strings,widths)
 
 
+def line_composer():
+    samples = ["", " ", "a", "\n", "a\n\nb", "x\r\ny\n", "abc def", "  abc   def    ",
+               "a\tb", "  \n \n", "abcd efgh", "a\u00a0b", "a\u200bb", "\u200b  a",
+               "e\u0301x", "界a界", "a 界界 z", "😀😁", "👩‍💻 ok", "x\u3000y",
+               "aa   x y", "a  b    c ", "1234567890123", "\r\n\nend\r", "x\u200b\u200by"]
+    widths = [0,1,2,3,4,7,20]
+    modes = ["keep", "trim", "clip", "offset1", "offset4"]
+    labels = [f"{s!r} {kind} {align} {width} {mode}" for s in samples for kind in ("raw","styled")
+              for align in ("Left","Center","Right") for width in widths for mode in modes]
+    # Exhaust short words with ordinary, nonbreaking and zero-width separators.
+    edges = ["".join(row) for n in range(5) for row in product(("a", " ", "界", "\u200b", "\u00a0"), repeat=n)]
+    labels.extend(f"edge {s!r} {width} {mode}" for s in edges for width in widths[1:5] for mode in modes[:2])
+    strings = json.dumps(samples+edges,ensure_ascii=False)
+    return labels, r"""
+extern crate alloc;
+mod reflow;
+use reflow::{LineComposer, WordWrapper, LineTruncator};
+use ratatui_core::{layout::Alignment, style::{Style,Modifier}, text::{Line,Span,Text}};
+fn main() {
+    for (index,s) in %s.into_iter().enumerate() {
+        for styled in [false,true] {
+            for align in [Alignment::Left,Alignment::Center,Alignment::Right] {
+                let bold = Style::default().add_modifier(Modifier::BOLD);
+                let italic = Style::default().add_modifier(Modifier::ITALIC);
+                let dim = Style::default().add_modifier(Modifier::DIM);
+                let text = if styled {
+                    Text::from(vec![
+                        Line::from(vec![Span::styled(s,italic),Span::raw(" xy")]).style(bold),
+                        Line::from("foo 界").right_aligned(),Line::from("abcdef").left_aligned(),
+                    ])
+                } else { Text::raw(s) }.style(dim);
+                for width in %s {
+                    for mode in 0..5 {
+                        if index >= %d && (styled || align != Alignment::Left || width == 0 || width > 4 || mode >= 2) { continue; }
+                        let source = text.iter().map(|line|
+                            (line.styled_graphemes(text.style),line.alignment.unwrap_or(align)));
+                        let mut composer: Box<dyn LineComposer> = if mode < 2 {
+                            Box::new(WordWrapper::new(source,width,mode==1))
+                        } else {
+                            let mut t = LineTruncator::new(source,width);
+                            t.set_horizontal_offset([0,1,4][mode-2]);
+                            Box::new(t)
+                        };
+                        print!(">");
+                        while let Some(row) = composer.next_line() {
+                            print!("{}:{}:",row.width,match row.alignment { Alignment::Left=>0,Alignment::Center=>1,Alignment::Right=>2 });
+                            for g in row.graphemes {
+                                for byte in g.symbol.bytes() { print!("{byte},"); }
+                                print!("/{};",g.style.add_modifier.bits());
+                            }
+                            print!("|");
+                        }
+                        assert!(composer.next_line().is_none());
+                        println!();
+                    }
+                }
+            }
+        }
+    }
+}
+""" % (strings,widths,len(samples)), r"""
+import ktui from "../..";
+fn emit(c: ktui::LineComposer&) {
+    var out: u8[>..] = ">";
+    loop {
+        let ok = c.next_line() { row =>
+            let a = if row.alignment == ktui::Alignment.Left { 0 } else if row.alignment == ktui::Alignment.Center { 1 } else { 2 };
+            format(out,row.width,":",a,":");
+            for g in row.graphemes {
+                for b in g.symbol { format(out,b as i64,","); }
+                format(out,"/",g.style.effective_modifiers(),";");
+            }
+            out.push('|');
+        };
+        if !ok { break; }
+    }
+    let extra = c.next_line() { row => assert(false); };
+    assert(!extra);
+    print(out);
+}
+fn main() {
+    let samples = %s;
+    for s,index in samples {
+        for styled in 2 {
+            for align in [ktui::Alignment.Left,ktui::Alignment.Center,ktui::Alignment.Right] {
+                let spans = [ktui::styled_span(s,ktui::style().italic()),ktui::span(" xy")];
+                let lines = [ktui::spanned_line(spans).patch_style(ktui::style().bold()),
+                    ktui::raw_line("foo 界").aligned_line(ktui::Alignment.Right),
+                    ktui::raw_line("abcdef").aligned_line(ktui::Alignment.Left)];
+                let source = if styled == 1 { ktui::text_from_lines(lines) } else { ktui::raw_text(s) };
+                let text = source.styled_text(ktui::style().dim()).aligned_text(align);
+                for width in %s {
+                    for mode in 5 {
+                        if index >= %d && (styled != 0 || align != ktui::Alignment.Left || width == 0 || width > 4 || mode >= 2) { continue; }
+                        if mode < 2 {
+                            var wrapper = ktui::word_wrapper(text,width,mode == 1);
+                            emit(wrapper);
+                        } else {
+                            var truncator = ktui::line_truncator(text,width);
+                            let offsets = [0,1,4];
+                            truncator.set_horizontal_offset(offsets[mode-2]);
+                            emit(truncator);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+""" % (strings,widths,len(samples))
+
+
 def text_display():
     samples = ["", "a", "\n", "\r", "\r\n", "a\r\nb", "a\n\n", "\r\r\n", "A\nB\n",
                "\n\nend", "a\tb", "\r\n\n", "e\u0301", "\u754c", "\U0001f469\u200d\U0001f4bb", "\u754c\nx\r\n", "\u200b", "a\n\rb"]
@@ -4106,7 +4218,7 @@ def main():
     def widget_container():
         return container_frames(upstream)
 
-    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, wide_ratios, fixed_ratios, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, owned_text, text_display, text_windows, paragraphs, paragraph_edges, paragraph_scroll,
+    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, wide_ratios, fixed_ratios, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, owned_text, line_composer, text_display, text_windows, paragraphs, paragraph_edges, paragraph_scroll,
               gauges, indicator_edges, bar_edges, widgets, block_titles, border_edges, chart_edges, chart_overlays, canvas_segments, canvas_fills, canvas_circles, calendars, calendar_events, applications, advanced_widget, color_explorer, release_header, github, widget_container, input_apps, custom_buttons, table_app, tea_app, scrollbars, todo, gauge_app, hyperlink, inline_app, inline_resizable, canvas_app, mouse_drawing, chart_app, error_apps, colors_rgb, constraint_explorer, constraints_app, demo_app, demo2_app, flex_app, surface_app, dense_layouts)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", action="append", choices=[s.__name__ for s in suites],
@@ -4174,6 +4286,11 @@ def main():
             manifest += 'crossterm = "0.29"\n'
         if not args.suite or "mouse_drawing" in args.suite:
             manifest += 'line_drawing = "=1.0.1"\n'
+        if not args.suite or "line_composer" in args.suite:
+            # The pinned implementation is private. Compile its exact source
+            # as a sibling module without changing the upstream checkout.
+            shutil.copy(upstream / "ratatui-widgets/src/reflow.rs", root / "src")
+            manifest += 'unicode-segmentation = "=1.13.3"\n'
         manifest += 'jiff = {version="1.0.0", default-features=false}\n'
         # Pairwise constraints exercise the upstream solver thousands of times.
         # Keep debug assertions and overflow checks in the reference program.

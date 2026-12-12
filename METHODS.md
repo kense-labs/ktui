@@ -7,7 +7,7 @@
 
 ## Trait 方法
 
-后端列以 TestBackend 展示，自定义后端通过 terminal_for 和 draw_to 对接，单帧数据见 BackendFrame。Styled 以 Span 的字段操作为例。ToLine、ToSpan、ToText 在回调内提供无样式视图，可传入自定义格式化函数。含可选边框组件的控件通过 inner_if_some 计算内容区域。LineComposer 返回的行范围由调用方迭代。
+后端列以 TestBackend 展示，自定义后端通过 terminal_for 和 draw_to 对接，单帧数据见 BackendFrame。Styled 以 Span 的字段操作为例。ToLine、ToSpan、ToText 在回调内提供无样式视图，可传入自定义格式化函数。含可选边框组件的控件通过 inner_if_some 计算内容区域。上游私有模块 reflow 中的逐行接口对应 K 领域层的 LineComposer，next_line 在回调中提供一行。
 
 | 上游源码 | 定位方式 | K 入口 |
 | --- | --- | --- |
@@ -57,7 +57,7 @@
 | [`CellEffect.apply`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block/shadow.rs#L92) | K 迁移示例 | [`render_shadow_with`](src/presentation/blocks.k) |
 | [`BlockExt.inner_if_some`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs#L1174) | K 迁移示例 | [`inner_if_some`](src/presentation/blocks.k) |
 | [`Shape.draw`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/canvas.rs#L57) | K 迁移示例 | [`draw`](src/infrastructure/terminal.k) |
-| [`LineComposer.next_line`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/reflow.rs#L16) | K 迁移示例 | [`wrap_glyphs`](src/presentation/paragraph.k) |
+| [`LineComposer.next_line`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/reflow.rs#L16) | K 迁移示例 | [`next_line`](src/domain/reflow.k) |
 
 ## ratatui
 
@@ -521,9 +521,9 @@
 | [`Paragraph.right_aligned`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/paragraph.rs#L339) | 迁移入口 | [`aligned_text`](src/domain/text.k) |
 | [`Paragraph.line_count`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/paragraph.rs#L405) | 接收者匹配 | [`line_count`](src/presentation/paragraph.k) |
 | [`Paragraph.line_width`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/paragraph.rs#L466) | 接收者匹配 | [`line_width`](src/presentation/paragraph.k) |
-| [`WordWrapper.new`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/reflow.rs#L71) | 迁移入口 | [`wrap_glyphs`](src/presentation/paragraph.k) |
-| [`LineTruncator.new`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/reflow.rs#L289) | 迁移入口 | [`render_glyph_range`](src/presentation/paragraph.k) |
-| [`LineTruncator.set_horizontal_offset`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/reflow.rs#L299) | 迁移入口 | [`with_scroll`](src/presentation/paragraph.k) |
+| [`WordWrapper.new`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/reflow.rs#L71) | 迁移入口 | [`word_wrapper`](src/domain/reflow.k) |
+| [`LineTruncator.new`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/reflow.rs#L289) | 迁移入口 | [`line_truncator`](src/domain/reflow.k) |
+| [`LineTruncator.set_horizontal_offset`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/reflow.rs#L299) | 迁移入口 | [`set_horizontal_offset`](src/domain/reflow.k) |
 | [`Scrollbar.new`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/scrollbar.rs#L189) | 结构构造 | [`Scrollbar`](src/presentation/scrollbar.k) |
 | [`Scrollbar.orientation`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/scrollbar.rs#L223) | 字段 | [`Scrollbar.orientation`](src/presentation/scrollbar.k) |
 | [`Scrollbar.orientation_and_symbol`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/scrollbar.rs#L240) | 迁移入口 | [`with_scrollbar_symbols`](src/presentation/scrollbar.k) |

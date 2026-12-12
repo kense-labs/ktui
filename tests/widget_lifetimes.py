@@ -50,6 +50,15 @@ fn build() -> ktui::Block {
 fn main() { let panel = build(); }
 """)
         reject_escape(probe, "title slice")
+        probe.write_text("""import ktui from "../..";
+fn main() {
+    var c = ktui::word_wrapper(ktui::raw_text("abc"),2);
+    var saved = ktui::WrappedLine { width: 0, alignment: ktui::Alignment.Left, .. };
+    let ok = c.next_line() { view => saved = view; };
+    assert(ok && saved.graphemes.len == 2);
+}
+""")
+        reject_escape(probe, "composed row", "saved = view")
         constructors = {"span": "span", "line": "raw_line", "text": "raw_text"}
         for target, constructor in constructors.items():
             probe.write_text(f"""import ktui from "../..";
@@ -60,7 +69,7 @@ fn main() {{
 }}
 """)
             reject_escape(probe, f"to_{target}", "saved = view")
-    print(f"{len(CASES)+2+len(constructors)} borrowed widget and text lifetime checks passed")
+    print(f"{len(CASES)+3+len(constructors)} borrowed widget and text lifetime checks passed")
 
 
 if __name__ == "__main__":

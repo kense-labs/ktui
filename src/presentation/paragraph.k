@@ -11,14 +11,6 @@ struct Paragraph {
     scroll:    Position = Position { .. },
 }
 
-struct Glyph {
-    symbol:        const u8[:] = "",
-    style:         Style                 = Style { .. },
-    width:         i64                   = 0,
-    is_whitespace: bool                  = false,
-}
-struct TextRange { start: i64, end: i64 }
-
 fn paragraph(content: const u8[:]) -> Paragraph {
     let text = raw_text(content);
     let out = Paragraph { text: text, .. };
@@ -51,131 +43,6 @@ fn with_paragraph_style(p: Paragraph, style: Style) -> Paragraph {
     return out;
 }
 
-fn is_breakable_whitespace(s: const u8[:]) -> bool {
-    if s.len == 0 { return false; }
-    let cp, len = utf8_decode(s, 0);
-    if len != s.len { return false; }
-    cp == ' ' || (cp >= 9 && cp <= 13) || cp == 0x85 || cp == 0x1680 || cp == 0x200B || cp == 0x202F ||
-    (cp >= 0x2000 && cp <= 0x200A) || cp == 0x2028 || cp == 0x2029 ||
-    cp == 0x205F || cp == 0x3000
-}
-
-fn push_slice_glyphs(out: Glyph[>..]&, s: const u8[:], style: Style, limit: i64 = 65535) {
-    var at = 0;
-    while at < s.len {
-        let end, width = next_grapheme(s, at);
-        let cluster = s[at..end];
-        let ws = is_breakable_whitespace(cluster);
-        // Controls are removed by Span::styled_graphemes upstream.
-        // Keep other zero-cell clusters: they affect word boundaries
-        // even though the painter emits no cells for them.
-        if width > limit || control_cluster(s,at) {
-            at = end;
-            continue;
-        }
-        var g = Glyph { style: style, width: width, is_whitespace: ws, .. };
-        g.symbol = cluster;
-        out.push(g);
-        at = end;
-    }
-}
-
-fn glyphs(line: Line, base: Style, limit: i64 = 65535) -> Glyph[>..] {
-    var out: Glyph[>..] = [];
-    let inherited = base.patch(line.style);
-    if line.spans.len == 0 {
-        push_slice_glyphs(out, line.content, inherited, limit);
-        return out;
-    }
-    for part in line.spans {
-        let part_style = inherited.patch(part.style);
-        push_slice_glyphs(out, part.content, part_style, limit);
-    }
-    return out;
-}
-
-fn glyph_width(items: const Glyph[:], range: TextRange) -> i64 {
-    var width = 0;
-    for i in range.start..range.end { width += items[i].width; }
-    return width;
-}
-
-// Adjacent ranges hold committed glyphs [start,end), pending whitespace
-// [end,word) and the unfinished word [word,i). Each input is scanned once.
-fn wrap_glyphs(items: const Glyph[:], width: i64, trim: bool, do_wrap: bool) -> TextRange[>..] {
-    var ranges: TextRange[>..] = [];
-    if !do_wrap || width <= 0 {
-        ranges.push(TextRange { 0,items.len });
-        return ranges;
-    }
-    // The count bounds the work of this check even for a very long word.
-    // A pending leading separator may still need trimming on short rows.
-    if items.len <= width && (!trim || items.len == 0 || !items[0].is_whitespace) {
-        let all = TextRange { 0,items.len };
-        if glyph_width(items,all) <= width {
-            ranges.push(all);
-            return ranges;
-        }
-    }
-    var start = 0;
-    var end = 0;
-    var word = 0;
-    var used = 0;
-    var spaces = 0;
-    var pending = 0;
-    var after_word = false;
-    for glyph,i in items {
-        let ws = glyph.is_whitespace;
-        let size = glyph.width;
-        let overflow = if trim { pending+size > width || spaces+size > width }
-                       else { pending+spaces+size > width };
-        if (after_word && ws) || (used == 0 && overflow) {
-            if used == 0 && trim { start = word; }
-            else { used += spaces; }
-            end = i;
-            word = i;
-            used += pending;
-            spaces = 0;
-            pending = 0;
-        }
-        if used >= width || (size > 0 && used+spaces+pending+size > width) {
-            ranges.push(TextRange { start,end });
-            // Consume only the separators that fit on the previous row.
-            while end < word && used+items[end].width <= width {
-                spaces -= items[end].width;
-                used += items[end].width;
-                end++;
-            }
-            start = end;
-            used = 0;
-            if ws && end == word {
-                start = i+1;
-                end = start;
-                word = start;
-                continue;
-            }
-            if pending > 0 && pending+size > width {
-                ranges.push(TextRange { word,i });
-                start = i;
-                end = i;
-                word = i;
-                spaces = 0;
-                pending = 0;
-            }
-        }
-        if ws { spaces += size; word = i+1; }
-        else { pending += size; }
-        after_word = !ws;
-    }
-    if start == end && trim {
-        if end < word && word == items.len { ranges.push(TextRange { word,word }); }
-        start = word;
-    }
-    if start < items.len { ranges.push(TextRange { start,items.len }); }
-    if ranges.len == 0 { ranges.push(TextRange { 0,0 }); }
-    return ranges;
-}
-
 fn paragraph_offset(alignment: Alignment, columns: i64, visible: i64) -> i64 {
     // Paragraph centers the two midpoints independently, unlike Line.
     return if alignment == Alignment.Center { columns/2 - visible/2 }
@@ -206,6 +73,20 @@ fn render_glyph_range(buf: Buffer&, target: Rect, y: i64, items: const Glyph[:],
         buf.set_grapheme(cursor,y,glyph.symbol,glyph.width,glyph.style);
         cursor += glyph.width;
     }
+}
+
+// A composed row has already consumed its horizontal offset. Re-clip
+// when a caller renders it into a narrower subregion.
+fn render_widget(buf: Buffer&, row: WrappedLine, target: Rect) {
+    let area = target.intersection(buf.area);
+    if area.is_empty() { return; }
+    render_glyph_range(buf,area,area.y,row.graphemes,TextRange { 0,row.graphemes.len },row.alignment,0);
+}
+fn render_widget(frame: Frame&, row: WrappedLine, target: Rect) {
+    frame.buffer.render_widget(row,target);
+}
+fn render_widget(frame: Frame&, row: WrappedLine) {
+    frame.render_widget(row,frame.area());
 }
 
 // Unwrapped lines only need their visible prefix. Left alignment paints

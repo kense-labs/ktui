@@ -51,6 +51,43 @@ def play(exe, args, marker, inputs=(), quit_key=b"q", after=None, env=None, cwd=
         os.close(master)
 
 
+def line_composer(exe):
+    # pyte.display indexes the empty continuation after erasing a wide lead.
+    # Inspect all 80 cells instead. Require both old leads to be blank before
+    # accepting stale stubs in the two cells they used to cover.
+    def frame(offset=None):
+        wrap = offset is None
+        title = "Wrap" if wrap else f"Clip {offset}"
+        word = "alpha beta" if wrap else "alpha beta gamma"[offset:offset+13]
+        expected = [(title+"  w toggle  h/l scroll")[:16], "1  "+word]
+        if wrap:
+            expected.append("2  gamma")
+        expected.extend([("3" if wrap else "2")+"  界面", ("4" if wrap else "3")+" "*12+"end"])
+        if not wrap:
+            expected.append("")
+
+        def matches(screen):
+            for y, text in enumerate(expected):
+                cells = []
+                for ch in text:
+                    cells.append(ch)
+                    if ch in "界面":
+                        cells.append("")
+                cells.extend([" "] * (16-len(cells)))
+                for x, value in enumerate(cells):
+                    actual = screen.buffer[y][x].data
+                    if not wrap and y == 3 and x in (4, 6) and actual == "":
+                        if screen.buffer[y][x-1].data == " ":
+                            continue
+                    if actual != value:
+                        return False
+            return screen.buffer[2 if wrap else 1][3 if wrap else 14-offset].bold
+        return matches
+
+    play(exe, [], frame(), [(b"w", frame(0)), (b"l", frame(1)),
+                            (b"h", frame(0)), (b"w", frame())], width=16, height=5)
+
+
 def block_titles(exe):
     def framed(row):
         def match(screen):
@@ -268,6 +305,7 @@ def main():
                      "nested-stateful-widget","component-trait","widget-with-mutable-ref","refcell"):
             initial = 0 if name.startswith("immutable") else 1
             play(state,[name],f"Counter: {initial}".encode(),[(b"n",f"Counter: {initial+1}")])
+        line_composer(build("line_composer"))
         block_titles(build("block_titles"))
         log_viewer(build("log_viewer"))
         editor = build("input")
