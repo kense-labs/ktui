@@ -3,6 +3,7 @@ import ktui from "..";
 
 fn main() {
     check_boundaries();
+    check_ascii_runs();
     let strings = ["        ","abcdefgh","界界界界","辑重重x","a界b界cd",
         "❤️bc❤️de","1️⃣2️⃣3️⃣4️⃣","x❤️y❤️ab"," ❤️❤️❤️ ","❤️❤️❤️❤️",
         "界 ❤️ab ","👩‍💻a👋🏽bc ","a界́́́́́́́́́́́́́́́́́́́́́́́́界abc","👩‍👩‍👩‍👩‍👩‍❤️ab👩‍👩‍👩‍👩‍👩‍❤️cd"];
@@ -65,4 +66,47 @@ fn check_boundaries() {
     ];
     assert(!backend.draw_updates(malformed));
     assert(backend.screen.render_to_string() == "   \n   ");
+}
+
+fn check_ascii_runs() {
+    let area = ktui::rect(3,5,95,2);
+    var old = ktui::buffer(area);
+    var next = ktui::buffer(area);
+    for i in 95 {
+        let byte = [(32+i) as u8];
+        old.set_string(3+i,5,byte,ktui::style());
+        next.set_string(3+i,5,byte,ktui::style());
+        old.set_string(3+i,6,byte,ktui::style());
+        next.set_string(3+i,6,byte,ktui::style());
+    }
+    assert(old.diff(next).len == 0);
+    // Distinct style descriptions can paint the same terminal attributes.
+    next.content[1].style = ktui::reset_style();
+    next.content[2].style = ktui::Style { add_modifier: ktui::BOLD, sub_modifier: ktui::BOLD, .. };
+    next.content[3].style = ktui::underline_color(ktui::style(),ktui::Color.Green);
+    next.content[94].symbol = "!";
+    next.content[95].symbol = "~";
+    next.content[96].set_diff_option(ktui::CellDiffOption.AlwaysUpdate);
+    next.content[97].symbol = "z";
+    next.content[97].set_diff_option(ktui::CellDiffOption.Skip);
+    next.content[189].style = ktui::style().bold();
+    let positions = [3,94,95,96,189];
+    let delta = old.diff(next);
+    assert(delta.len == positions.len);
+    for i in positions.len {
+        let p = next.pos_of(positions[i]);
+        assert(delta[i].x == p.x && delta[i].y == p.y);
+    }
+    // Every prefix must stop at the rejected update, even over row edges.
+    for limit in positions.len {
+        var calls = 0;
+        assert(!old.try_each_diff(next) { update =>
+            assert(update.x == delta[calls].x && update.y == delta[calls].y);
+            calls++;
+            calls <= limit
+        });
+        assert(calls == limit+1);
+    }
+    let all = next.all_updates();
+    assert(all.len == 189 && all[97].x == 6 && all[97].y == 6);
 }

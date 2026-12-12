@@ -430,3 +430,42 @@ crlf, lf, total = Ints("crlf lf total")
 prove("flattening a span cannot grow or underflow its byte count",
       [lf >= 0, crlf >= 0, crlf <= lf, 2*crlf <= total, lf-crlf <= total-2*crlf],
       And(total-lf-crlf >= 0, total-lf-crlf <= total))
+
+# The old-glyph scanner only extends force_until when it also covers
+# the remainder of a wide glyph. Thus a run past covered cannot hide
+# a forced repaint, even if the next cells have identical bytes.
+covered, forced, pos, old_end, write_end, total = Ints(
+    "covered forced pos old_end write_end grid_size")
+extends = old_end > write_end
+painted = Bool("visible_blank")
+next_covered = If(And(extends, old_end > covered), old_end, covered)
+next_forced = If(And(extends, painted, old_end > forced), old_end, forced)
+prove("tracking an overwritten glyph keeps forced repaint inside coverage",
+      [forced >= 0, covered >= forced, old_end >= 0, write_end >= 0],
+      next_forced <= next_covered)
+aligned = [0 <= forced, forced <= covered, covered <= pos, pos < total, total <= 65535**2]
+prove("an aligned single-byte comparison is past the forced repaint interval",
+      aligned, And(pos >= forced, pos+1 <= total))
+# A printable ASCII cell has width one. With the scans aligned, the
+# general track_write clips no tail and the next index stays aligned.
+old_width, new_width, cursor = Ints("old_width new_width old_cursor")
+prove("one-column replacement advances both scans without extending coverage",
+      aligned+[old_width == 1, new_width == 1, cursor == pos,
+               old_end == cursor+old_width, write_end == pos+new_width],
+      And(old_end == pos+1, old_end == write_end, next_covered == covered,
+          next_forced == forced, old_end >= next_covered))
+# The byte shortcut checks what a terminal sees. Style descriptions
+# may differ in reset flags and in modifiers cancelled by removal.
+old_add, old_remove = BitVecs("old_add old_remove",16)
+a, b = Ints("old_symbol new_symbol")
+channels = Bool("same_color_channels")
+raw = And(channels, add == old_add, remove == old_remove, Bool("same_reset_flags"))
+effective = And(channels, add & ~remove == old_add & ~old_remove)
+general_write = And(pos >= covered, If(pos < forced, True, ~And(a == b, effective)))
+fast_write = If(And(a == b, raw), False, ~And(a == b, effective))
+prove("ASCII early equality cannot suppress a visible style change",
+      aligned+[a >= 32, a < 127, b >= 32, b < 127], fast_write == general_write)
+# With an invalid baseline the previous grid may be empty. Only the
+# current index is used, including at the first column of the next row.
+prove("ASCII full repaint positions invert row-major addressing",
+      in_bounds, And(index % w == x, index / w == y))
