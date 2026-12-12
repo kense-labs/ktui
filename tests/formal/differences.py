@@ -151,7 +151,11 @@ def check_rational_frames(inputs, expected):
 def capture_current(upstream, name):
     """Collect the full native probe and upstream rules, including matching rows."""
     suite, origin, marker, emit = PROBES[name]
-    labels, rust, k = suite()
+    return capture_probe(upstream, name, suite(), origin, marker, emit)
+
+
+def capture_probe(upstream, name, probe, origin, marker, emit):
+    labels, rust, k = probe
     body = instrument(rust, [], marker, emit)
     program = ("#[allow(unused_variables,unused_imports)] mod probe { use super::emit; "
                + body + "} fn main() { probe::run(); }")

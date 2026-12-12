@@ -953,6 +953,18 @@ prove("the binary64 matrix fits in two MiB", bounds, 8*stride*stride <= 2**21)
 prove("the last symbol fits the allocated row-major matrix",
       bounds+[row >= 0, col >= 0, row < stride, col < stride],
       And(row*stride+col >= 0, row*stride+col < stride*stride))
+# Start fixes each interior gap, pins the leading edge and grows the tail.
+# Each Max adds two soft constraints. There are no Fill pair equations.
+caps, tie = Ints("start_caps start_tie")
+start_rules = (panes-1)+2+panes+caps+(panes-1)
+start_stride = 7*panes+2+2*(4*panes)+1
+fixed_bounds = [panes >= 2, panes <= 12, caps >= 0, caps <= panes]
+prove("fixed Start error pairs fit the compact tableau", fixed_bounds,
+      And(7*panes+2+2*start_rules < start_stride, start_stride <= 183))
+prove("fixed Start final tie reads only the pane end", fixed_bounds+[tie == panes-1],
+      And(2*tie+3 < 2*panes+2, 2*tie+4 == 2*panes+2))
+prove("interior Start ties have a successor pane", fixed_bounds+[tie >= 0, tie+1 < panes],
+      And(2*tie+4 < 2*panes+2, tie+1 >= 1, tie+1 <= panes-1))
 part, raw_coord = Reals("between_part between_raw")
 whole, selected = Ints("between_whole between_cell")
 prove("complementary floors detect an integral weighted prefix", [],

@@ -126,6 +126,38 @@ def start_projection(cs, gap, width):
     return frame(exact), frame(projected)
 
 
+def check_spaced_start(upstream):
+    import between_bits
+    import between_projection
+    import differences
+    from weighted_projection import project
+
+    # Include a consumed remainder, a zero-width terminal pane and a
+    # chain of caps reaching the maximum supported number of panes.
+    patterns = [
+        (7, ["Ratio(108,200)", "Ratio(49,200)", "Ratio(43,200)"]),
+        (7, ["Ratio(113,200)", "Ratio(44,200)", "Max(0)"]),
+        (19, ["Ratio(113,200)", "Ratio(4,200)", "Ratio(4,200)", "Max(0)"]),
+        (19, ["Ratio(113,200)", "Ratio(4,200)", "Ratio(4,200)"] + ["Max(0)"]*9),
+    ]
+    inputs = [(cs, "Start", gap, basis+gap*(len(cs)-1))
+              for basis, cs in patterns for gap in (1,2,7,31,1000)]
+    _, origin, marker, emit = differences.PROBES["fixed_ratios"]
+    cases, groups, frames = differences.capture_probe(
+        upstream, "spaced Start", parity.layout_frames(inputs), origin, marker, emit)
+    expected = []
+    for i, (cs, mode, gap, width) in enumerate(inputs):
+        if cases[i] != (len(cs), mode, gap, width):
+            raise ValueError(f"wrong Start constraint capture at {i}")
+        points = between_projection.coordinates(groups[i].splitlines()[1:], len(cs))
+        result = between_projection.frame([project(Fraction(x)) for x in points])
+        if result != frames[i]:
+            raise ValueError(f"Start case {i}: sparse {result} vs K {frames[i]}")
+        expected.append(points)
+    between_bits.check_coordinates(inputs, expected)
+    print(f"verified {len(inputs)} spaced Start frames from captured constraints")
+
+
 def main():
     import dense
     import decimal_witnesses
@@ -139,6 +171,7 @@ def main():
                         help="also require rational-only projection of every emitted frame")
     args = parser.parse_args()
     upstream = dense.pinned_upstream(args.upstream)
+    check_spaced_start(upstream)
     check_prefixes()
     cases, groups, frames = differences.capture_current(upstream, "fixed_ratios")
     expected = [(len(cs), mode, gap, width) for cs, mode, gap, width in parity.fixed_ratio_inputs()]

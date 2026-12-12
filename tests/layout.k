@@ -55,6 +55,22 @@ fn check_layout_ties() {
     assert(panes[2] == ktui::rect(3,46,3,28) && gaps[3].height == 1);
     assert(parts[2] == ktui::rect(3,46,3,29) && spaces[3].height == 0);
     assert(panes[3] == parts[3]);
+
+    // The start and end of a one-cell spacer can round to the same row.
+    let ratios = [ktui::ratio(108,200),ktui::ratio(49,200),ktui::ratio(43,200)];
+    let spaced = ktui::vertical(ratios).with_spacing(1).with_margin(1);
+    let frame = ktui::rect(4,7,5,11);
+    let rows,between = spaced.split_with_spacers(frame);
+    let rational = spaced.with_ties(ktui::LayoutTies.Rational);
+    assert(rows[1] == ktui::rect(5,13,3,2) && between[2].height == 0);
+    assert(rows[2] == ktui::rect(5,15,3,2));
+    assert(rational.split(frame)[2] == ktui::rect(5,16,3,1));
+
+    // Adjust both endpoints of the last zero-width pane at the tie.
+    let tail = [ktui::ratio(113,200),ktui::ratio(4,200),ktui::ratio(4,200),ktui::constraint_max(0)];
+    let fixed = ktui::horizontal(tail).with_spacing(1);
+    let columns,spaces2 = fixed.split_with_spacers(ktui::rect(7,4,22,2));
+    assert(columns[3] == ktui::rect(21,4,0,2) && spaces2[4] == ktui::rect(21,4,8,2));
 }
 
 fn check_cache() {
