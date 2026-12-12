@@ -96,3 +96,32 @@ prove("no suffix containing an oversized target can fit",
       [0 <= s, s < n, 0 <= cap, extra > cap, 0 <= prefix_before,
        prefix_before <= prefix_target],
       And(prefix_target + extra - prefix_before > cap, s+1 <= n))
+
+# A scrolled table reserves a cell for each visible column plus the
+# intervening gaps. Automatic tracking has a valid selected index.
+offset, gap, limit = Ints("column_offset column_gap column_limit")
+space = [width > 0, width <= 65535, gap >= 0, gap <= 65535]
+quotient = (width + gap) / (gap + 1)
+prove("a nonempty column viewport can hold at least one slot",
+      space, And(quotient >= 1, quotient <= width))
+prove("a column window fits and one more slot exceeds the viewport",
+      space + [limit >= 1, limit*(gap+1) <= width+gap, (limit+1)*(gap+1) > width+gap],
+      And(limit + (limit-1)*gap <= width, limit+1 + limit*gap > width))
+bounds = [n > 0, offset >= 0, offset < n, limit >= 1]
+origin = If(s < offset, s, If(s-offset >= limit, s-limit+1, offset))
+stop = If(n-origin > limit, origin+limit, n)
+tracking = bounds + [s >= 0, s < n]
+prove("automatic scrolling encloses selection in a bounded slice", tracking,
+      And(origin >= 0, origin <= s, s < stop, stop <= n, stop-origin <= limit))
+prove("an in-window selection preserves the column offset",
+      tracking + [offset <= s, s-offset < limit], origin == offset)
+manual_end = If(n-offset > limit, offset+limit, n)
+prove("manual scrolling keeps a nonempty in-bounds slice", bounds,
+      And(offset < manual_end, manual_end <= n, manual_end-offset <= limit))
+advance = offset + (s-offset+1)/2
+prove("each leading trim halves the distance without skipping the selection",
+      tracking + [offset < s, s-offset < limit],
+      And(offset < advance, advance <= s, s-advance == (s-offset)/2, s-advance < limit))
+prove("trimming the right side terminates with a nonempty selection slice",
+      [s >= 0, limit > 1, s+limit <= n],
+      And(1 <= limit/2, limit/2 < limit, s+limit/2 <= n))

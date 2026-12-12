@@ -64,6 +64,7 @@ struct Model {
     pull_count: i64 = 0,
     offline: bool = false,
     indexed: bool = false,
+    scroll_columns: bool = false,
     list: ktui::ListState = ktui::ListState { .. },
     table: ktui::TableState = ktui::TableState { selected: 0, .. },
     done: bool[6] = [false,true,false,false,true,true],
@@ -253,6 +254,7 @@ fn table_page(frame: ktui::Frame&, m: Model&) {
     var table = ktui::table(rows,widths).with_table_highlight(bar,accent.reversed())
         .with_column_highlight_style(accent).with_cell_highlight_style(ktui::styled(color.c600).reversed())
         .with_table_highlight_spacing(ktui::HighlightSpacing.Always);
+    table.auto_scroll_columns = m.scroll_columns;
     table.style = ktui::style().on(slate.c950);
     table.header = ktui::text_row(header);
     table.header.style = text.on(color.c900);
@@ -400,11 +402,15 @@ fn main() {
     var m = Model { app: 0, indexed: !terminal_theme::true_color(program,version), .. };
     for arg in args() {
         if arg == "--offline" { m.offline = true; }
+        if arg == "--scroll-columns" { m.scroll_columns = true; }
         if arg == "--snapshot" { snapshots(); return; }
         for name,i in APPS { if arg == name { m.app = i; } }
     }
     var page = pulls::Page { .. };
-    if m.app == 1 { make_contacts(m.contacts,m.offline); }
+    if m.app == 1 {
+        make_contacts(m.contacts,m.offline);
+        if m.scroll_columns { m.table.select_column(0); }
+    }
     var request = pulls::Request { .. };
     defer request.cancel();
     let ok = ktui::run() { t =>

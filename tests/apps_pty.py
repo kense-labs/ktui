@@ -5,12 +5,12 @@ from native_pty import (ROOT, fcntl, os, pathlib, pty, read_until, struct,
                         subprocess, tempfile, termios)
 
 
-def play(exe, args, marker, inputs=(), quit_key=b"q", after=None, env=None, cwd=None, height=28, expected_exit=0):
+def play(exe, args, marker, inputs=(), quit_key=b"q", after=None, env=None, cwd=None, height=28, expected_exit=0, width=88):
     master, slave = pty.openpty()
-    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", height, 88, 0, 0))
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", height, width, 0, 0))
     before = termios.tcgetattr(slave)
     proc = subprocess.Popen([str(exe), *args], stdin=slave, stdout=slave, stderr=slave, env=env, cwd=cwd)
-    screen = pyte.Screen(88,height)
+    screen = pyte.Screen(width,height)
     stream = pyte.ByteStream(screen)
 
     def wait(expected):
@@ -49,6 +49,15 @@ def play(exe, args, marker, inputs=(), quit_key=b"q", after=None, env=None, cwd=
             proc.wait()
         os.close(slave)
         os.close(master)
+
+
+def narrow_table(exe):
+    # The row marker leaves exactly one cell for the selected column.
+    def column(header):
+        return lambda screen: screen.display[0][3] == header
+    play(exe,["table","--offline","--scroll-columns"],column("N"),[
+        (b"l",column("A")),(b"l",column("E")),(b"h",column("A")),(b"h",column("N"))],
+        width=4, height=13)
 
 
 def github_cases(exe):
@@ -198,6 +207,7 @@ def main():
             (b"j","☐ TODO: I can't hold"),(b"\r","✓ DONE: I can't hold"),
             (b"t","clamp/wrap (wrap)"),(b"k","✓ DONE: If you see"),(b"h","Nothing selected...")])
         play(lists,["table"],"next color",[(b"k","Zoe "),(b"j","Ada ")])
+        narrow_table(lists)
         play(lists,["table","--offline"],"[no address or email address is available for this person]",[
             (b"j",lambda s:s.buffer[6][3].reverse and not s.buffer[2][3].reverse),
             (b"l",lambda s:s.buffer[6][3].fg=="2563eb"),

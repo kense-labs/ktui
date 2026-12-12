@@ -209,7 +209,9 @@ frame.render_widget(ktui::table(rows, widths).with_flex(ktui::Flex.Center));
 
 Lists display complete items by default. Enable `with_partial_items()` to show a clipped final item. Set `with_item_count` when navigating before the first draw. Lists and tables have no highlight symbol by default.
 
-Tables can clip the final row. An empty constraint array lets the table infer the column count. Set `TableState.column_offset` directly or enable `table.auto_scroll_columns` to follow selection. Use `Clear` first when drawing over existing content.
+Tables can clip the final row. An empty constraint array lets the table infer the column count. Use `Clear` first when drawing over existing content.
+
+For horizontal scrolling, set `TableState.column_offset` to the first column to show. A selection to its left now leaves the manual offset unchanged. To follow the selection instead, set `table.auto_scroll_columns = true`. This counts spanned columns individually and limits navigation to the supplied widths. An explicit zero-width column can remain hidden. Try `k run examples/lists.k -- table --offline --scroll-columns` in a narrow terminal and move with `h` and `l`.
 
 Braille sparklines combine two samples per cell. `with_max(0)` sets an explicit zero maximum. Omit it for automatic scaling. `horizontal_bar_chart` places values at the start of each bar.
 
@@ -347,9 +349,9 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 | --- | --- |
 | Independent layer builds | 4 passed |
 | Windows 11 x64 | 8 console tests, 15 regressions, 5 compile checks, 13 snapshots and 4 lifetime checks passed |
-| POSIX end-to-end | 67 scenarios each on macOS and Linux ARM64 |
+| POSIX end-to-end | 68 scenarios each on macOS and Linux ARM64 |
 | Layout fixtures | 760 matched |
-| Formal verification | 342 model obligations passed. Layout certificates cover 160,523 inputs cumulatively |
+| Formal verification | 349 model obligations passed. Layout certificates cover 160,523 inputs cumulatively |
 
 Across 67 regular suites, 165,186 of 165,503 inputs matched on the first run. All 317 differences matched on replay with identical inputs. Strict first-run equality remains open. Of the 315 layout differences, all 315 K outputs and 312 Ratatui outputs passed the independent optimality check. The joint audit failed on [three upstream frames](tests/audits/f711172-zero-runs/triples). The other two differences were full application frames.
 
