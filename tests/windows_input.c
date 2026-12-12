@@ -59,6 +59,36 @@ static int poll_record(void) {
     return ktui_native_read_event(&kind, &code, &value, &mods, &detail,
         &x, &y, &width, &height, (k_rref){0}, 0);
 }
+static int filtered(int mouse, int motion, int focus) {
+    return ktui_native_read_captured(&kind,&code,&value,&mods,&detail,
+        &x,&y,&width,&height,(k_rref){0},0,mouse,motion,focus);
+}
+
+static void capture_filters(void) {
+    front = back = 0;
+    push_key(0,0xD83D,0);
+    records[back++].EventType = FOCUS_EVENT;
+    push_mouse(RIGHTMOST_BUTTON_PRESSED,0);
+    push_mouse(0,MOUSE_MOVED);
+    assert(!filtered(0,0,0));
+    push_key(0,0xDE00,0);
+    assert(filtered(0,0,0) == 1 && kind == 0 && value == 0x1F600);
+    push_mouse(0,MOUSE_MOVED);
+    push_mouse(FROM_LEFT_1ST_BUTTON_PRESSED,MOUSE_MOVED);
+    push_mouse(0,0);
+    assert(filtered(1,0,0) == 1 && kind == 1 && detail == 2 && value == 0);
+    assert(filtered(1,0,0) == 1 && kind == 1 && detail == 1 && value == 0);
+    push_mouse(0,MOUSE_MOVED);
+    assert(filtered(1,1,0) == 1 && kind == 1 && detail == 3);
+    push_mouse((DWORD)WHEEL_DELTA << 16,MOUSE_WHEELED);
+    records[back].EventType = FOCUS_EVENT;
+    records[back++].Event.FocusEvent.bSetFocus = TRUE;
+    assert(filtered(0,0,1) == 1 && kind == 3);
+    push_mouse((DWORD)WHEEL_DELTA << 16,MOUSE_WHEELED);
+    assert(filtered(1,0,0) == 1 && kind == 1 && detail == 5);
+    assert(!filtered(1,1,1));
+}
+
 int main(void) {
     push_key('C', 3, LEFT_CTRL_PRESSED);
     assert(poll_record() && kind == 0 && code == 24 && value == 'c' && mods == 2);
@@ -159,6 +189,7 @@ int main(void) {
     records[back-1].Event.KeyEvent.wVirtualScanCode = 0x36;
     assert(poll_record() == 1 && code == 26 && value == 6 && mods == 1 && !detail);
     assert(!poll_record());
+    capture_filters();
     puts("Windows console record tests passed");
     return 0;
 }

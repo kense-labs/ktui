@@ -363,3 +363,28 @@ prove("mode switches preserve a single owned keyboard stack entry", [],
       If(owned,1,0)+push-pop == If(after,1,0))
 prove("a failed keyboard write cannot lose the outstanding pop", [Not(sent)],
       And(after == owned, push == 0, pop == 0))
+
+# Mouse capture, motion and focus subscriptions are published together
+# only for a successful transition of an active native terminal.
+mouse, motion, focus, enable, memory = Bools("mouse motion focus enable memory")
+change, event_kind, detail = Ints("capture_change input_kind mouse_detail")
+publish = And(active, accepted, Not(memory))
+old_valid = Implies(motion, mouse)
+new_mouse = If(publish, If(change == 0, enable, Or(mouse, And(change == 1, enable))), mouse)
+new_motion = If(publish, If(change == 1, enable, And(motion, Or(change != 0, enable))), motion)
+new_focus = If(And(publish, change == 2), enable, focus)
+prove("every motion subscription includes mouse capture", [old_valid],
+      Implies(new_motion,new_mouse))
+prove("disabling mouse capture also disables hover tracking", [publish, change == 0, Not(enable)],
+      And(Not(new_motion),Not(new_mouse),new_focus == focus))
+prove("unpublished controls preserve all native input subscriptions", [Not(publish)],
+      And(new_mouse == mouse,new_motion == motion,new_focus == focus))
+is_focus = Or(event_kind == 3,event_kind == 4)
+deliver = If(event_kind == 1, And(mouse,Or(detail != 3,motion)), If(is_focus,focus,True))
+prove("drag and wheel reports survive disabling hover alone",
+      [mouse, Not(motion), event_kind == 1, Or(detail == 2,And(detail >= 4,detail <= 7))], deliver)
+prove("mouse and focus filters preserve key, resize and paste events",
+      [Or(event_kind == 0,event_kind == 2,event_kind == 5)],deliver)
+prove("disabled reports cannot reach the next consumer",
+      [Or(And(is_focus,Not(focus)),And(event_kind == 1,Or(Not(mouse),And(detail == 3,Not(motion)))))],
+      Not(deliver))

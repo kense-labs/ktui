@@ -220,6 +220,16 @@ fn test_insert_before() {
 
 fn test_terminal_controls() {
     var terminal = ktui::Terminal { .. };
+    assert(!terminal.set_mouse_capture(true) && !terminal.set_mouse_motion(true));
+    assert(!terminal.set_paste_capture(true) && !terminal.set_focus_capture(true));
+    assert(terminal.output.len == 0);
+    terminal.terminal(4,2);
+    assert(terminal.set_mouse_motion(true) && terminal.set_focus_capture(true));
+    assert(terminal.set_paste_capture(true));
+    terminal.restore();
+    assert(!terminal.mouse_capture && !terminal.mouse_motion);
+    assert(!terminal.focus_capture && !terminal.paste_capture);
+    assert(!terminal.set_focus_capture(true) && !terminal.set_mouse_motion(true));
     ktui::terminal(terminal, 5, 2);
     defer ktui::restore(terminal);
     assert(terminal.set_mouse_capture(true));

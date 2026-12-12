@@ -45,6 +45,24 @@ fn await_repeats() {
                 assert(k.key.kind == ktui::KeyEventKind.Repeat && seen < 3);
                 seen++;
             },
+            Resize => {},
+            _ => { assert(false); },
+        }
+    }
+    assert(false);
+}
+
+fn await_capture() {
+    var focused = false;
+    for i in 100 {
+        let event, status = ktui::poll_event_checked(100);
+        assert(status != ktui::ReadStatus.InputError);
+        if status != ktui::ReadStatus.Received { continue; }
+        match event {
+            FocusGained => { focused = true; },
+            Mouse m => {
+                if focused && m.kind == ktui::MouseEventKind.Moved { return; }
+            },
             _ => {},
         }
     }
@@ -59,12 +77,17 @@ fn interactive_console(trace: bool) {
     else { assert(t.init()); }
     defer t.restore();
     assert(!t.set_extended_keyboard(true) && !t.extended_keyboard);
+    if trace { assert(t.set_mouse_capture(false) && t.set_focus_capture(false)); }
     assert(t.draw() { frame =>
         assert(frame.area() == ktui::rect(0,0,60,16));
         frame.render_widget("READY");
     });
     mirror_frame(t,trace);
-    if trace { await_repeats(); } else { await_input('k'); }
+    if trace {
+        await_repeats();
+        assert(t.set_focus_capture(true) && t.set_mouse_motion(true));
+        await_capture();
+    } else { await_input('k'); }
     assert(t.draw() { frame => frame.render_widget("INPUT-OK"); });
     mirror_frame(t,trace);
     var resized = false;

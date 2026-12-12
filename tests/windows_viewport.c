@@ -39,6 +39,17 @@ static BOOL send_key(WCHAR ch, WORD repeats, BOOL down) {
     return WriteConsoleInputW(GetStdHandle(STD_INPUT_HANDLE), &record, 1, &count) && count == 1;
 }
 
+static BOOL send_capture_reports(void) {
+    INPUT_RECORD records[2] = {0};
+    records[0].EventType = FOCUS_EVENT;
+    records[0].Event.FocusEvent.bSetFocus = TRUE;
+    records[1].EventType = MOUSE_EVENT;
+    records[1].Event.MouseEvent.dwMousePosition = (COORD){3,4};
+    records[1].Event.MouseEvent.dwEventFlags = MOUSE_MOVED;
+    DWORD count = 0;
+    return WriteConsoleInputW(GetStdHandle(STD_INPUT_HANDLE),records,2,&count) && count == 2;
+}
+
 static BOOL resize_view(SHORT w, SHORT h) {
     HANDLE out = CreateFileW(L"CONOUT$", GENERIC_READ | GENERIC_WRITE,
                              FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
@@ -79,8 +90,10 @@ int main(int argc, char **argv) {
     CHECK(resize_view(60,16));
     CHECK(CreateProcessW(child,command,NULL,NULL,TRUE,0,NULL,NULL,&startup,&process));
     CHECK(wait_for_frame(process.hProcess,trace,"READY"));
+    CHECK(send_capture_reports());
     CHECK(send_key(L'k',3,TRUE));
     CHECK(send_key(L'k',1,FALSE));
+    CHECK(send_capture_reports());
     CHECK(wait_for_frame(process.hProcess,trace,"INPUT-OK"));
     CHECK(resize_view(37,9));
     CHECK(wait_for_frame(process.hProcess,trace,"RESIZED"));

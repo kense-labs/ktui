@@ -159,6 +159,18 @@ static void poll_boundaries(void) {
     assert(pipe(ends) == 0);
     assert(dup2(ends[0],STDIN_FILENO) == STDIN_FILENO);
     if (ends[0] != STDIN_FILENO) close(ends[0]);
+    // Filtered reports cannot contaminate the next event or terminate
+    // a zero-timeout poll while a key is still buffered.
+    static const char burst[] = "\033[<28;7;9M\033[<35;1;1M\033[I\033[Oq";
+    uint16_t w,h;
+    for (size_t start=0; start<sizeof ktui_pending; start++) {
+        ktui_pending_head = start;
+        assert(ktui_pending_append((const uint8_t *)burst,sizeof burst-1));
+        assert(ktui_native_read_captured(&kind,&code,&value,&mods,&detail,&x,&y,
+            &w,&h,(k_rref){&header,&stack},0,0,0,0) == 1);
+        assert(kind == 0 && code == 24 && value == 'q' && !mods && !detail && !x && !y);
+        assert(!ktui_pending_len);
+    }
     // Move the disambiguation deadline, avoiding any scheduler assumptions.
     const char *prefixes[] = {"\033","\033[","\033O"};
     for (int i=0; i<3; i++) {

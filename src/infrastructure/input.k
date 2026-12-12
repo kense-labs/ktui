@@ -4,6 +4,20 @@ namespace ktui;
 extern fn native_read_event(kind: i32&, code: u32&, value: u32&, modifiers: u8&, detail: u8&,
     x: u16&, y: u16&, width: u16&, height: u16&, text: u8[>..]&, timeout_ms: i32) -> i32 = "ktui_native_read_event";
 
+// Standard input has a single consumer. Raw callers without a managed
+// terminal keep the full event stream. Memory terminals never publish here.
+var input_capture = InputCapture { .. };
+
+extern fn native_read_captured(kind: i32&, code: u32&, value: u32&, modifiers: u8&, detail: u8&,
+    x: u16&, y: u16&, width: u16&, height: u16&, text: u8[>..]&, timeout_ms: i32,
+    mouse: i32, motion: i32, focus: i32) -> i32 = "ktui_native_read_captured";
+
+fn publish_capture(t: const Terminal&) {
+    if !t.testing {
+        input_capture = InputCapture { true,t.mouse_capture,t.mouse_motion,t.focus_capture,t.paste_capture };
+    }
+}
+
 fn key_code_from_native(code: u32, value: u32) -> KeyCode {
     match code {
         0 => KeyCode.Backspace,
@@ -101,7 +115,9 @@ fn poll_event_checked(timeout_ms: i64 = -1) -> Event.., ReadStatus {
     var height:      u16     = 0;
     var paste:       u8[>..] = [];
     let timeout: i32 = if timeout_ms < 0 { -1 } else if timeout_ms > 2147483647 { 2147483647 } else { timeout_ms as i32 };
-    let status = native_read_event(native_kind, code, value, modifiers, detail, x, y, width, height, paste, timeout);
+    let status = native_read_captured(native_kind,code,value,modifiers,detail,x,y,width,height,paste,timeout,
+        if input_capture.mouse { 1 } else { 0 }, if input_capture.motion { 1 } else { 0 },
+        if input_capture.focus { 1 } else { 0 });
     if status == 0 { return Event.FocusLost, ReadStatus.Timeout; }
     if status < 0 { return Event.FocusLost, ReadStatus.InputError; }
     match native_kind {
