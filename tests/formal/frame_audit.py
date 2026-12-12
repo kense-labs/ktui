@@ -6,6 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from z3 import sat, unsat
+
 import differences
 import parity
 
@@ -48,7 +50,35 @@ def exercise(directory):
             check(True, False)
 
 
+def exercise_dual_reuse():
+    # Two panes share four cells. With unit targets and equal costs every
+    # split from 1+3 to 3+1 is optimal. A zero-width pane is suboptimal.
+    group = """2 Start 0 4
+Equal -1 0 0 1
+Equal -1 -400 5 1
+Equal -1 0 1 1 0 -1
+Equal -1 0 3 1 2 -1
+Equal -1 0 5 1 4 -1
+GreaterOrEqual -1 0 2 1 1 -1
+GreaterOrEqual -1 0 4 1 3 -1
+Equal 1 -100 2 1 1 -1
+Equal 1 -100 4 1 3 -1"""
+
+    def frame(x):
+        return f"0,{x}|{x},{4-x}|0,0|{x},0|4,0|"
+
+    for a in range(5):
+        for b in range(5):
+            row = {"ktui": frame(a), "upstream": frame(b)}
+            got = differences.check_entry("signed_minima", 0, row, group)
+            expected = {"ktui": sat if 0 < a < 4 else unsat,
+                        "upstream": sat if 0 < b < 4 else unsat}
+            if got != expected:
+                raise ValueError(f"incorrect dual reuse at {a}, {b}: {got}")
+
+
 if __name__ == "__main__":
+    exercise_dual_reuse()
     with TemporaryDirectory() as tmp:
         exercise(Path(tmp))
     print("full-frame replay and rejection checks passed")

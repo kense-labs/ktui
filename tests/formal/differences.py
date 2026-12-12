@@ -2,6 +2,7 @@
 import argparse
 import json
 import re
+import subprocess
 from pathlib import Path
 import tempfile
 
@@ -13,6 +14,8 @@ import ties
 # Reuse the live input loops, replacing just the solve with constraint
 # capture. Row indices come from the audit, never from formatted labels.
 PROBES = {
+    "signed_minima": (parity.signed_minima, 0, "let (panes,gaps) = layout.split_with_spacers",
+                      "emit(cs,mode,gap,width)"),
     "isolated_lengths": (parity.isolated_lengths, 1, "let r = spec.split(",
                          "emit(cs, mode, gap as i16, w+gaps*gap.max(0) as u16)"),
     "legacy_overlaps": (parity.legacy_overlaps, 1, "let r = spec.split(",
@@ -117,6 +120,28 @@ def complete_frame(row, n, width, origin):
     return "".join(f"{x},{size}|" for x,size in panes+gaps)
 
 
+def capture_current(upstream, name):
+    """Collect the full native probe and upstream rules, including matching rows."""
+    suite, origin, marker, emit = PROBES[name]
+    labels, rust, k = suite()
+    body = instrument(rust, [], marker, emit)
+    program = ("#[allow(unused_variables,unused_imports)] mod probe { use super::emit; "
+               + body + "} fn main() { probe::run(); }")
+    with tempfile.TemporaryDirectory(dir=parity.TESTS) as tmp:
+        root = Path(tmp)
+        groups = dense.capture_program(upstream, root, program).split("case ")[1:]
+        (root / "probe.k").write_text(k)
+        outputs = subprocess.check_output(["k", "run", "probe.k", "--debug"], cwd=root, text=True).splitlines()
+    if not labels or len(groups) != len(labels) or len(outputs) != len(labels):
+        raise ValueError(f"incomplete {name} capture")
+    cases, frames = [], []
+    for group, output in zip(groups, outputs):
+        n, mode, gap, width = group.splitlines()[0].split()
+        cases.append((int(n), mode, int(gap), int(width)))
+        frames.append(complete_frame(output, int(n), int(width), origin))
+    return cases, groups, frames
+
+
 def certify(upstream, directory, *, flex_replays=False):
     # Refuse to silently omit unsupported mismatches in a mixed report.
     first = {p.name.removesuffix(".first.json") for p in directory.glob("*.first.json")}
@@ -183,16 +208,21 @@ def check_pairs(upstream, directory, first):
     if len(groups) != len(items):
         raise ValueError("captured constraint count mismatch")
     for (name,origin,entry),group in zip(items,groups):
-        header,*rules = group.splitlines()
-        n,_,_,width = header.split()
-        n,width = int(n),int(width)
-        problem = ties.prepare(rules,n)
-        results = {}
-        for side in ("upstream","ktui"):
-            frame = (grid_frame(entry[side],entry["index"],width) if name == "grid"
-                     else complete_frame(entry[side],n,width,origin))
-            results[side] = ties.check(problem,width,frame)
-        yield name, entry, results
+        yield name, entry, check_entry(name, origin, entry, group)
+
+
+def check_entry(name, origin, entry, group):
+    header, *rules = group.splitlines()
+    n, _, _, width = header.split()
+    n, width = int(n), int(width)
+
+    def frame(side):
+        if name == "grid":
+            return grid_frame(entry[side], entry["index"], width)
+        return complete_frame(entry[side], n, width, origin)
+
+    native, reference = ties.check_pair(rules, n, width, frame("ktui"), frame("upstream"))
+    return {"ktui": native, "upstream": reference}
 
 
 if __name__ == "__main__":
