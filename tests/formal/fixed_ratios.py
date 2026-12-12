@@ -142,6 +142,12 @@ def check_spaced_start(upstream):
     ]
     inputs = [(cs, "Start", gap, basis+gap*(len(cs)-1))
               for basis, cs in patterns for gap in (1,2,7,31,1000)]
+    # Both sides of an overlap can round independently. Compare the
+    # last start with a fixed remainder and with a zero-width cap.
+    for basis, gap, a, b in [(7,-1,42,115), (17,-2,32,115), (27,-7,67,70), (103,-31,63,70)]:
+        for tail in (f"Ratio({200-a-b},200)", "Max(0)"):
+            cs = [f"Ratio({a},200)", f"Ratio({b},200)", tail]
+            inputs.append((cs, "Start", gap, basis+2*gap))
     _, origin, marker, emit = differences.PROBES["fixed_ratios"]
     cases, groups, frames = differences.capture_probe(
         upstream, "spaced Start", parity.layout_frames(inputs), origin, marker, emit)

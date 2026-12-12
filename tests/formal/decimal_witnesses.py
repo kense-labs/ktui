@@ -31,7 +31,11 @@ def check(name, rejected, frames):
 
 
 def replay(upstream, name, indices):
-    labels, rust, native = SUITES[name]()
+    return replay_probe(upstream, name, indices, SUITES[name]())
+
+
+def replay_probe(upstream, name, indices, probe):
+    labels, rust, native = probe
     with tempfile.TemporaryDirectory(dir=parity.TESTS) as tmp:
         root = Path(tmp)
         (root / "src").mkdir()

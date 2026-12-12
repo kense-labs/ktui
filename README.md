@@ -515,7 +515,7 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 | Windows 11 x64 | 8 console tests, 18 regressions, 5 compile checks, 16 snapshots and 13 lifetime checks passed |
 | POSIX end-to-end | 72 scenarios each on macOS and Linux ARM64 |
 | Layout fixtures | 760 matched |
-| Formal verification | 462 model obligations passed. Layout certificates cover 163,841 inputs cumulatively |
+| Formal verification | 465 model obligations passed. Layout certificates cover 222,643 inputs cumulatively |
 
 When the available width of a horizontal split or the height of a vertical split is zero, all panes and spacers share the same origin. The solver preserves the other dimension and skips constraint allocation. See the [benchmark](PARITY.md#分割方向长度为零).
 
@@ -527,11 +527,13 @@ An earlier targeted run matched all 42,580 inputs across 17 suites on the first 
 
 A separate layout and application run matched 40,771 of 40,880 inputs across 13 suites on the first run. All 109 differences matched on replay, including three full application frames. The joint optimality audit failed. All 106 K layouts and 104 upstream layouts passed. The [two upstream exceptions](tests/audits/f711172-zero-runs/mixed-fills) were zero-weight layouts.
 
-**81 suites covered 209,702 inputs.** The first run matched 209,301, including all 1,156 sparse frame checks. Another 401 matched on replay, including 4 flex application frames. The [title comparison](PARITY.md#标题位置与坐标上限) uses translated reference pixels at the coordinate limit. A separate original-coordinate run matched all 4,280 frames returned by Ratatui. The other 40 inputs triggered upstream panics. Strict first-run equality and [joint decimal optimality](PARITY.md#spacebetween-临界点) still fail.
+**82 suites covered 269,281 inputs.** The first run matched 268,865, including all 1,156 sparse frame checks. Another 416 matched on replay, including 5 flex application frames. The [title comparison](PARITY.md#标题位置与坐标上限) uses translated reference pixels at the coordinate limit. A separate original-coordinate run matched all 4,280 frames returned by Ratatui. The other 40 inputs triggered upstream panics. Strict first-run equality and [joint decimal optimality](PARITY.md#spacebetween-临界点) still fail.
 
-With `LayoutTies.Rational`, all [2,142 tested layouts](PARITY.md#分数临界值验证) passed the rational checks and produced identical panes and spacers on macOS, Linux ARM64 and Windows x64. Reading the upstream decimal approximations of 1/3 literally still rejects 18 of these frames.
+With `LayoutTies.Rational`, all [61,721 tested layouts](PARITY.md#分数临界值验证) passed the rational checks and produced identical panes and spacers on macOS, Linux ARM64 and Windows x64. Reading the upstream decimal approximations of 1/3 literally still rejects 18 of these frames.
 
-For fixed targets with positive spacing, `Flex.Start` can round the two ends of a gap independently. The default policy uses Ratatui’s binary64 arithmetic at exact rounding thresholds for 2–12 panes. `LayoutTies.Rational` keeps the fractional result. The [Start comparison](tests/fixed_ratio_edges.py) matched Ratatui on the first run for all 142,086 layouts across six spacings. Rational mode matched the integer model for every input. The two policies chose different cumulative endpoints in 2,653 cases.
+For fixed targets with spacing or overlap, `Flex.Start` can round the two ends of a gap independently. The default policy uses Ratatui’s binary64 arithmetic at exact rounding thresholds for 2–12 panes. `LayoutTies.Rational` keeps the fractional result. The [Start comparison](tests/fixed_ratio_edges.py) matched Ratatui on the first run for all 142,086 layouts across six nonnegative spacings. Rational mode matched the integer model for every input. The two policies chose different cumulative endpoints in 2,653 cases.
+
+The new [overlap comparison](PARITY.md#左对齐比例与重叠) covers 59,579 layouts. On the same Ratatui outputs, first-run differences fell from 796 to 17. All 17 matched on replay. The exact decimal model certified all 59,579 rational frames and 58,802 default frames. Ratatui also produced each of the 777 remaining default frames in a separate run.
 
 In a separate [fixed ratio run](tests/audits/f711172-fixed-ratios/anchored), 716 of 756 frames matched immediately and 40 on replay. The rational-only model accepted 752 of the 756 emitted frames. The four exceptions matched both the IEEE 754 model and Ratatui. See [verification details](PARITY.md#固定比例与间隔取整).
 
@@ -543,7 +545,7 @@ With 41 columns, `Fill(139)` and `Fill(61)` put the first boundary at 28.495. Ro
 
 The rational splits passed all 1,008 [weighted](tests/formal/weighted_boundaries.py) and 378 [wide-ratio](tests/formal/wide_ratios.py) checks before projection. The captured decimal model certified 986 and 360 emitted frames respectively. Only those count toward the cumulative total. The 40 exceptions include 18 cases involving one third and 22 affected by intermediate rounding.
 
-**Ratatui reproduced all 44 frames rejected by the decimal model.** In a [separate run](tests/audits/f711172-decimal-witnesses.json), 39 matched immediately and five matched on replay. The [Z3 binary64 model](tests/formal/ieee64.py) agreed numerically with all 1,254 native coordinates in 159 weighted layouts on macOS, Linux ARM64 and Windows x64. At 240 coordinates only the sign of zero differed, with no effect on the cells. The strict decimal checks still fail. See [verification details](PARITY.md#十进制反例与浮点验证).
+**Ratatui reproduced the 44 decimal exceptions in the three earlier suites.** In a [separate run](tests/audits/f711172-decimal-witnesses.json), 39 matched immediately and five matched on replay. The [Z3 binary64 model](tests/formal/ieee64.py) agreed numerically with all 1,254 native coordinates in 159 weighted layouts on macOS, Linux ARM64 and Windows x64. At 240 coordinates only the sign of zero differed, with no effect on the cells. The strict decimal checks still fail. See [verification details](PARITY.md#十进制反例与浮点验证).
 
 The [earlier projection](tests/formal/weighted_projection.py) converted only the final coordinates to binary64. The [coordinate trace](tests/audits/f711172-weighted-boundaries/coordinates.txt) shows why intermediate rounding matters. See the [benchmark and counterexamples](PARITY.md#权重分配与边界取整).
 

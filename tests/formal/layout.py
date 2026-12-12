@@ -965,6 +965,21 @@ prove("fixed Start final tie reads only the pane end", fixed_bounds+[tie == pane
       And(2*tie+3 < 2*panes+2, 2*tie+4 == 2*panes+2))
 prove("interior Start ties have a successor pane", fixed_bounds+[tie >= 0, tie+1 < panes],
       And(2*tie+4 < 2*panes+2, tie+1 >= 1, tie+1 <= panes-1))
+# At a shared fractional boundary each endpoint can move left by
+# one cell. A negative gap therefore never creates a visible spacer.
+end_cell, depth, end_shift, start_shift, extent = Ints(
+    "overlap_end overlap_depth overlap_end_shift overlap_start_shift overlap_extent")
+overlap_bounds = [depth >= 1, end_cell >= depth, end_cell <= extent,
+                  end_shift >= 0, end_shift <= 1, start_shift >= 0, start_shift <= 1,
+                  end_cell-depth >= start_shift]
+prior_end = end_cell-end_shift
+next_start = end_cell-depth-start_shift
+prove("independent overlap rounding preserves viewport bounds", overlap_bounds,
+      And(next_start >= 0, next_start <= prior_end, prior_end <= extent))
+prove("overlap depth changes by at most one cell", overlap_bounds,
+      And(prior_end-next_start >= depth-1, prior_end-next_start <= depth+1))
+prove("clipping a negative spacer preserves its previous end anchor", overlap_bounds,
+      And(If(next_start > prior_end, next_start-prior_end, 0) == 0, prior_end >= 0))
 part, raw_coord = Reals("between_part between_raw")
 whole, selected = Ints("between_whole between_cell")
 prove("complementary floors detect an integral weighted prefix", [],

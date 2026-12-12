@@ -14,6 +14,8 @@ import ties
 # Reuse the live input loops, replacing just the solve with constraint
 # capture. Row indices come from the audit, never from formatted labels.
 PROBES = {
+    "overlap_ratios": (parity.overlap_ratios, 0, "let (panes,gaps) = spec.split_with_spacers",
+                       "emit(&cs,Flex::Start,gap,extent as u16)"),
     "fixed_ratios": (parity.fixed_ratios, 0, "let (panes,gaps) = layout.split_with_spacers",
                      "emit(cs,mode,gap,width)"),
     "wide_ratios": (parity.wide_ratios, 0, "let (panes,gaps) = layout.split_with_spacers",
