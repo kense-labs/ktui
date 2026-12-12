@@ -14,6 +14,7 @@ import src.domain.navigation;
 import src.domain.palette;
 import src.domain.owned_text;
 import src.domain.pixels;
+import src.domain.reflow;
 import src.domain.scrolling;
 import src.domain.srgb_thresholds;
 import src.domain.style;

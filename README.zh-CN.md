@@ -323,6 +323,31 @@ fn main() {
 
 `display()` 返回独立的字节数组，`ktui::write_display(out, value)` 将内容追加到已有缓冲区。两者都会移除样式。片段和单行去掉 LF 和 CRLF，多行文本以 LF 连接逻辑行。掩码值只输出替代字符。
 
+### 逐行读取排版结果
+
+`word_wrapper(text, width, trim)` 按单词边界换行。每次成功调用 `next_line` 时，回调借用一个 `WrappedLine`，可读取字素列表 `graphemes`、终端列宽 `width` 和对齐方式 `alignment`。视图只在回调期间有效。空行也会触发回调，宽度为零或输入耗尽时返回 `false`。
+
+```k
+import ktui from "..";
+
+fn main() {
+    let text = ktui::raw_text("one two three");
+    var rows = ktui::word_wrapper(text, 7, true);
+    var buf = ktui::buffer(ktui::rect(0, 0, 7, 2));
+    for y in 2 {
+        let ok = rows.next_line() { row =>
+            buf.render_widget(row, ktui::rect(0, y, 7, 1));
+        };
+        assert(ok);
+    }
+    assert(buf.render_to_string() == "one two\nthree  ");
+}
+```
+
+要让每个逻辑行只输出一行，使用 `line_truncator(text, width)`。读取下一行前可调用 `rows.set_horizontal_offset(n)`，按列滚动左对齐的行。完全跳过的字素保留样式，符号为空。偏移落在宽字符内部时保留整个字符。两种模式都借用源文本，换行模式每次只规划一个逻辑行。
+
+运行 `k run examples/line_composer.k` 试用[带行号的文本示例](examples/line_composer.k)。按 `w` 切换换行和截断，截断模式下按 `h` 或 `l` 横向滚动，按 `q` 退出。
+
 ### 可选边框与标题位置
 
 用 `widget.inner_if_some(area)` 预留边框、内边距和标题所需的空间。组件没有配置 Block 时返回原区域。下例将默认位置改到底部后，Ready 随之移动，Build 仍在顶部。
@@ -492,10 +517,10 @@ git -C ../ratatui-reference checkout --detach f71117211185dc0116bbf69f1ae1fb3b2a
 | 检查 | 结果 |
 | --- | --- |
 | DDD 分层独立构建 | 4 层通过 |
-| Windows 11 x64 | 8 项控制台测试、17 组回归、5 项编译检查、15 个快照和 10 项生命周期检查通过 |
-| POSIX 端到端 | macOS 和 Linux ARM64 各 71 个场景通过 |
+| Windows 11 x64 | 8 项控制台测试、18 组回归、5 项编译检查、16 个快照和 11 项生命周期检查通过 |
+| POSIX 端到端 | macOS 和 Linux ARM64 各 72 个场景通过 |
 | 上游布局样例 | 760 项匹配 |
-| 形式化验证 | 430 项模型检查通过，布局证书累计覆盖 163,841 个输入 |
+| 形式化验证 | 439 项模型检查通过，布局证书累计覆盖 163,841 个输入 |
 
 两个窗格重叠时，分配器会在对齐后检查两端边界。如果窗格超出视口，求解器会一起调整窗格尺寸和间隔。双窗格重叠套件的 11,907 项用例与 Ratatui 首轮全部一致。
 
@@ -513,7 +538,7 @@ Ratatui 将 `Min` 的下界按 16 位有符号整数处理。在非 `Legacy` 模
 
 此前定向对照覆盖 13 组共 40,880 项。40,771 项首轮一致，109 项在相同输入下重放匹配。其中 3 项是 flex_app 整帧。106 项布局差异中，106 个 K 输出和 104 个上游输出通过独立最优性检查。上游 [zero_runs 编号 1603 和 1911](tests/audits/f711172-zero-runs/mixed-fills) 未通过，双方最优性审计失败。
 
-**77 组现场对照共 184,888 个输入。** 首轮一致 184,477 个，其余 411 个重放后匹配，包括 2 个应用整帧。[标题对照](PARITY.md#标题位置与坐标上限)在坐标上限处使用平移后的上游画面。另按原坐标直接比较，4,280 帧一致，40 个输入触发上游越界。严格首轮一致性和双方十进制最优性检查仍未通过。
+**78 组现场对照共 196,386 个输入。** 首轮一致 195,974 个，含全部 11,498 个逐行排版用例。其余 412 个重放后匹配，包括 4 个应用整帧。[标题对照](PARITY.md#标题位置与坐标上限)在坐标上限处使用平移后的上游画面。另按原坐标直接比较，4,280 帧一致，40 个输入触发上游越界。严格首轮一致性和双方十进制最优性检查仍未通过。
 
 固定目标和间隔按累计分数分配。左对齐的固定比例恰好落在单元格分界值时，还会考虑 Ratatui 的双精度运算。重新运行[固定比例套件](tests/audits/f711172-fixed-ratios/anchored)，756 帧中 716 帧首轮一致，40 帧重放匹配。独立的 [Start 扩展对照](tests/fixed_ratio_edges.py)共 23,681 帧，全部首轮一致。纯分数模型接受 752 个实际输出，另外 4 个与 IEEE 754 模型和上游一致。详见[验证细节](PARITY.md#固定比例与间隔取整)。
 

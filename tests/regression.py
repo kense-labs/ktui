@@ -9,12 +9,12 @@ import architecture
 from k_runner import run_program
 
 ROOT = Path(__file__).resolve().parents[1]
-TESTS = """core layout unicode_breaks owned_text text_display long_text wide_replay wide_retry style widgets
+TESTS = """core layout unicode_breaks owned_text text_display reflow long_text wide_replay wide_retry style widgets
 collection_windows widget_refs backend terminal viewport calendar symbols""".split()
 OPTIMIZED = {"core", "widgets", "backend", "calendar", "symbols"}
 CHECKS = ["examples/hello", "examples/dashboard", "examples/calendar",
           "tests/native_events", "tests/inline_cursor"]
-SNAPSHOTS = """inline block_titles log_viewer custom_widget widget_ref_container inline_resizable constraints
+SNAPSHOTS = """inline line_composer block_titles log_viewer custom_widget widget_ref_container inline_resizable constraints
 demo2 gallery state input lists explorer plot errors""".split()
 
 

@@ -22,6 +22,9 @@ fn main() {
     doc.push_line("A");
     doc.push_span("B");
     doc.with_text() { view => assert(view.text_height() == 1 && view.text_width() == 2); };
+    var rows = ktui::word_wrapper(ktui::raw_text("one two"),4,true);
+    let ok = rows.next_line() { row => assert(row.width == 3); };
+    assert(ok);
     let today = ktui::date(2024,2,28);
     assert(today.add_days(1).day == 29);
     assert(ktui::string_width("界") == 2);

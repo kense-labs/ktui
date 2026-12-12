@@ -134,3 +134,40 @@ idx = row*stride+column
 prove("title continuation has an addressable predecessor in its own row",
       [row >= 0, column > 0, column < stride, stride <= 65535],
       And(idx-1 >= row*stride, idx < (row+1)*stride))
+
+# Reflow retains only the active prefix of the break table for each source row.
+slot, capacity, read, glyph, lo, hi, total = Ints("slot capacity read glyph lo hi total")
+plan_bounds = [slot >= 0, slot <= capacity, capacity < 2**63-1]
+new_capacity = If(slot == capacity, capacity+1, capacity)
+prove("storing a line break overwrites or appends an addressable slot", plan_bounds,
+      And(slot+1 <= new_capacity, new_capacity < 2**63))
+# Mark every written slot with its source row. Assuming the previous
+# prefix was refreshed, the extended prefix contains only the current row.
+generation = Array("break_generation", IntSort(), IntSort())
+refreshed = Store(generation, slot, row)
+prove("reusing the break table cannot emit a stale entry",
+      plan_bounds+[read >= 0, read < slot+1, If(read < slot, Select(generation, read) == row, True)],
+      Select(refreshed, read) == row)
+cursor_bounds = [0 <= glyph, glyph <= lo, lo <= hi, hi <= total, total < 2**63]
+prove("scanning to the next break consumes at most the remaining input",
+      cursor_bounds, And(hi-glyph >= 0, hi-glyph <= total-glyph))
+prove("the emitted suffix has exactly the selected glyph count",
+      cursor_bounds, hi-glyph-(lo-glyph) == hi-lo)
+used, limit, skip, cells = Ints("reflow_used reflow_limit reflow_skip reflow_cells")
+fits = [0 <= used, used <= limit, 0 < limit, limit <= 65535, skip >= 0,
+        cells >= 0, cells <= limit, used+cells <= limit]
+hidden = And(skip > 0, skip >= cells)
+remaining = If(hidden, skip-cells, 0)
+drawn = If(hidden, 0, cells)
+prove("a partial offset keeps the entire wide grapheme",
+      fits+[skip > 0, cells > skip], And(remaining == 0, drawn == cells))
+prove("clipping never underflows the offset or exceeds the row width",
+      fits, And(remaining >= 0, remaining <= skip, used+drawn <= limit))
+prove("skipped columns are conserved across a grapheme",
+      fits, skip-remaining == If(skip >= cells, cells, skip))
+prefix_cells, suffix_cells = Ints("reflow_prefix_cells reflow_suffix_cells")
+fast = [limit > 0, prefix_cells >= 0, suffix_cells >= 0, prefix_cells+suffix_cells <= limit]
+prove("a strictly fitting row has no full prefix", fast+[prefix_cells+suffix_cells < limit],
+      prefix_cells < limit)
+prove("a positive final cell rules out an earlier full prefix", fast+[suffix_cells > 0],
+      prefix_cells < limit)

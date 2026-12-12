@@ -275,6 +275,31 @@ fn main() {
 
 `display()` returns owned bytes. `ktui::write_display(out, value)` appends to an existing buffer. Both omit styling. Spans and lines drop LF and CRLF. Text joins logical rows with LF. A masked value emits only its replacement characters.
 
+### Reading one visual row at a time
+
+Use `word_wrapper(text, width, trim)` to break text at word boundaries. Each successful `next_line` call lends a `WrappedLine` to the callback. Its `graphemes`, `width` in terminal cells and `alignment` are available until the callback returns. Empty rows still count. Zero width or exhausted input returns `false`.
+
+```k
+import ktui from "..";
+
+fn main() {
+    let text = ktui::raw_text("one two three");
+    var rows = ktui::word_wrapper(text, 7, true);
+    var buf = ktui::buffer(ktui::rect(0, 0, 7, 2));
+    for y in 2 {
+        let ok = rows.next_line() { row =>
+            buf.render_widget(row, ktui::rect(0, y, 7, 1));
+        };
+        assert(ok);
+    }
+    assert(buf.render_to_string() == "one two\nthree  ");
+}
+```
+
+For one row per logical line, use `line_truncator(text, width)`. Call `rows.set_horizontal_offset(n)` before the next row to skip columns on left-aligned lines. Fully skipped graphemes keep their styles with an empty symbol. An offset inside a wide glyph keeps the whole glyph. Both composers borrow the source. Wrapping plans one logical line at a time.
+
+Run [the numbered text example](examples/line_composer.k) with `k run examples/line_composer.k`. Press `w` to switch between wrapping and clipping, `h` or `l` to scroll in clipping mode and `q` to quit.
+
 ### Optional blocks and title positions
 
 Call `widget.inner_if_some(area)` to reserve space for borders, padding and titles. A widget without a block returns the original area. In this example, changing the default position moves “Ready” to the bottom. “Build” stays at the top.
@@ -436,10 +461,10 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 | Check | Result |
 | --- | --- |
 | Independent layer builds | 4 passed |
-| Windows 11 x64 | 8 console tests, 17 regressions, 5 compile checks, 15 snapshots and 10 lifetime checks passed |
-| POSIX end-to-end | 71 scenarios each on macOS and Linux ARM64 |
+| Windows 11 x64 | 8 console tests, 18 regressions, 5 compile checks, 16 snapshots and 11 lifetime checks passed |
+| POSIX end-to-end | 72 scenarios each on macOS and Linux ARM64 |
 | Layout fixtures | 760 matched |
-| Formal verification | 430 model obligations passed. Layout certificates cover 163,841 inputs cumulatively |
+| Formal verification | 439 model obligations passed. Layout certificates cover 163,841 inputs cumulatively |
 
 When the available width of a horizontal split or the height of a vertical split is zero, all panes and spacers share the same origin. The solver preserves the other dimension and skips constraint allocation. See the [benchmark](PARITY.md#分割方向长度为零).
 
@@ -451,7 +476,7 @@ An earlier targeted run matched all 42,580 inputs across 17 suites on the first 
 
 A separate layout and application run matched 40,771 of 40,880 inputs across 13 suites on the first run. All 109 differences matched on replay, including three full application frames. The joint optimality audit failed. All 106 K layouts and 104 upstream layouts passed. The [two upstream exceptions](tests/audits/f711172-zero-runs/mixed-fills) were zero-weight layouts.
 
-**77 suites covered 184,888 inputs.** The first run matched 184,477. The other 411 matched complete Ratatui outputs on replay, including two application frames. The [title comparison](PARITY.md#标题位置与坐标上限) uses translated reference pixels at the coordinate limit. A separate original-coordinate run matched all 4,280 frames returned by Ratatui. The other 40 inputs triggered upstream panics. Strict first-run equality and [joint decimal optimality](PARITY.md#spacebetween-临界点) still fail.
+**78 suites covered 196,386 inputs.** The first run matched 195,974, including all 11,498 line composition cases. The other 412 matched complete Ratatui outputs on replay, including 4 application frames. The [title comparison](PARITY.md#标题位置与坐标上限) uses translated reference pixels at the coordinate limit. A separate original-coordinate run matched all 4,280 frames returned by Ratatui. The other 40 inputs triggered upstream panics. Strict first-run equality and [joint decimal optimality](PARITY.md#spacebetween-临界点) still fail.
 
 Fixed targets and distributed gaps use cumulative fractions. At exact cell transitions, left-aligned fixed ratios also account for Ratatui’s binary64 arithmetic. A fresh [fixed ratio run](tests/audits/f711172-fixed-ratios/anchored) matched 716 of 756 frames immediately and the other 40 on replay. A separate [Start comparison](tests/fixed_ratio_edges.py) matched all 23,681 frames on the first run. The rational-only model accepted 752 of 756 emitted frames. The four exceptions matched both the IEEE 754 model and Ratatui. See [verification details](PARITY.md#固定比例与间隔取整).
 
