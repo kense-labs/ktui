@@ -55,16 +55,23 @@ fn flush_encoded<Encode,F>(t: Terminal&) -> bool {
     let plan = t.frame_plan();
     t.output.clear();
     Encode(t.output,plan,updates);
-    if !F(plan,updates,t.output[..]) {
+    var last = t.cursor_position;
+    if updates.len > 0 {
+        let update = updates[updates.len-1];
+        last = Position { update.x,update.y };
+    }
+    let accepted = F(plan,updates,t.output[..]);
+    return t.finish_submission(accepted,last);
+}
+
+fn finish_submission(t: Terminal&, accepted: bool, last: Position) -> bool {
+    if !accepted {
         // A writer can fail after partial output. Retry with a full repaint.
         t.previous.valid = false;
         t.cursor_known = false;
         return false;
     }
-    if !t.cursor_visible && updates.len > 0 {
-        let last = updates[updates.len-1];
-        t.cursor_position = Position { last.x,last.y };
-    }
+    if !t.cursor_visible { t.cursor_position = last; }
     t.cursor_known = true;
     t.last_visible = t.cursor_visible;
     t.clear_requested = false;
@@ -81,12 +88,19 @@ fn apply_encoded<Encode,F>(t: Terminal&) -> bool {
 // Commit a proposed cursor and the buffer together. A failed write
 // invalidates the diff baseline but preserves the last committed cursor.
 fn commit_frame<Encode,Write>(t: Terminal&, position: Position, visible: bool) -> bool {
+    return t.commit_with(position,visible) { session => session.flush_encoded(Encode,Write) };
+}
+
+fn commit_with<Flush>(t: Terminal&, position: Position, visible: bool) -> bool {
     if !t.active { return false; }
     let previous_position = t.cursor_position;
     let previous_visible = t.cursor_visible;
     t.cursor_position = position;
     t.cursor_visible = visible;
-    if t.apply_encoded(Encode,Write) { return true; }
+    if Flush(t) {
+        t.swap_buffers();
+        return true;
+    }
     t.cursor_position = previous_position;
     t.cursor_visible = previous_visible;
     return false;
@@ -105,10 +119,70 @@ fn terminal_for<B,Measure>(t: Terminal&, b: B&, options: TerminalOptions = Termi
 }
 
 fn try_submit<B,Measure,Encode,Present,F>(t: Terminal&, b: B&) -> bool {
+    if !t.prepare_submission(b,Measure,F) { return false; }
+    return t.submit_frame(b,Encode,Present);
+}
+
+fn prepare_submission<B,Measure,F>(t: Terminal&, b: B&) -> bool {
     if !t.active { return false; }
     if !t.is_fixed() { t.resize_for_screen(Measure(b)); }
     var frame = t.get_frame();
     frame.cursor_visible = false;
-    if !F(frame) { return false; }
-    return t.submit_frame(b,Encode,Present);
+    return F(frame);
+}
+
+// A cell backend consumes a single ordered diff directly from the two buffers.
+// The stream and each update (including long grapheme tails) are borrowed.
+enum StreamState { Fresh, Reading, Complete, Failed }
+struct CellStream {
+    previous: const Buffer&,
+    current: const Buffer&,
+    last: Position&,
+    state: StreamState&,
+}
+
+fn try_each_update<Write>(stream: CellStream&) -> bool {
+    if stream.state != StreamState.Fresh {
+        stream.state = StreamState.Failed;
+        return false;
+    }
+    stream.state = StreamState.Reading;
+    var last = stream.last;
+    let ok = stream.previous.try_each_diff(stream.current) { update =>
+        last = Position { update.x,update.y };
+        Write(update)
+    };
+    if !ok || stream.state != StreamState.Reading {
+        stream.state = StreamState.Failed;
+        return false;
+    }
+    stream.last = last;
+    stream.state = StreamState.Complete;
+    return true;
+}
+
+fn flush_stream<Present>(t: Terminal&) -> bool {
+    if !t.active { return false; }
+    t.output.clear();
+    let plan = t.frame_plan();
+    var last = plan.cursor;
+    var state = StreamState.Fresh;
+    var stream = CellStream { t.previous,t.current,last,state };
+    let accepted = Present(t.output,plan,stream) && stream.state == StreamState.Complete;
+    return t.finish_submission(accepted,last);
+}
+
+fn apply_cells_to<B,Present>(t: Terminal&, b: B&) -> bool {
+    return t.commit_with(t.pending_position,t.pending_visible) { session =>
+        session.flush_stream() { out,plan,stream => Present(b,plan,stream) }
+    };
+}
+
+fn try_draw_cells_to<B,Measure,Present,F>(t: Terminal&, b: B&) -> bool {
+    if !t.prepare_submission(b,Measure,F) { return false; }
+    return t.apply_cells_to(b,Present);
+}
+
+fn draw_cells_to<B,Measure,Present,F>(t: Terminal&, b: B&) -> bool {
+    return t.try_draw_cells_to(b,Measure,Present) { frame => F(frame); true };
 }

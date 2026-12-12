@@ -125,37 +125,43 @@ fn push_sgr(out: u8[>..]&, style: Style) {
     out.push('m');
 }
 
-fn flush_updates(out: u8[>..]&, updates: const CellUpdate[:]) {
-    var has_position = false;
-    var has_style = false;
-    var cursor_x = 0;
-    var last_y = 0;
-    var current_style = Style { .. };
-    for update in updates {
-        if update.cell.skip_update() { continue; }
-        let x = update.x as i64;
-        let y = update.y as i64;
-        if !has_position || y != last_y || x != cursor_x {
-            out.move_to(x, y);
-            has_position = true;
-        }
-        if !has_style || update.cell.style != current_style {
-            out.push_sgr(update.cell.style);
-            current_style = update.cell.style;
-            has_style = true;
-        }
-        if update.cell.symbol.len == 0 { out.push(' '); } else { out.append(update.cell.symbol); }
-        for chunk in update.tail { out.append(chunk.symbol); }
-        let sym_w = update.cell.cell_width();
-        // Terminals disagree on VS16 advance. Reposition the next write.
-        if sym_w > 0 && !(sym_w > 1 && uncertain_advance(update.cell,update.tail)) {
-            cursor_x = x + sym_w;
-        } else {
-            has_position = false;
-        }
-        last_y = y;
+struct AnsiState {
+    has_position: bool = false,
+    has_style: bool = false,
+    cursor_x: i64 = 0,
+    last_y: i64 = 0,
+    current_style: Style = Style { .. },
+}
+
+fn push_update(out: u8[>..]&, state: AnsiState&, update: CellUpdate) {
+    if update.cell.skip_update() { return; }
+    let x = update.x as i64;
+    let y = update.y as i64;
+    if !state.has_position || y != state.last_y || x != state.cursor_x {
+        out.move_to(x, y);
+        state.has_position = true;
     }
-    if has_style { out.append("\x1b[0m"); }
+    if !state.has_style || update.cell.style != state.current_style {
+        out.push_sgr(update.cell.style);
+        state.current_style = update.cell.style;
+        state.has_style = true;
+    }
+    if update.cell.symbol.len == 0 { out.push(' '); } else { out.append(update.cell.symbol); }
+    for chunk in update.tail { out.append(chunk.symbol); }
+    let sym_w = update.cell.cell_width();
+    // Terminals disagree on VS16 advance. Reposition the next write.
+    if sym_w > 0 && !(sym_w > 1 && uncertain_advance(update.cell,update.tail)) {
+        state.cursor_x = x + sym_w;
+    } else {
+        state.has_position = false;
+    }
+    state.last_y = y;
+}
+
+fn flush_updates(out: u8[>..]&, updates: const CellUpdate[:]) {
+    var state = AnsiState { .. };
+    for update in updates { out.push_update(state,update); }
+    if state.has_style { out.append("\x1b[0m"); }
 }
 
 fn clear_region(out: u8[>..]&, kind: ClearType) {
@@ -168,7 +174,7 @@ fn clear_region(out: u8[>..]&, kind: ClearType) {
     }
 }
 
-fn encode_ansi(out: u8[>..]&, plan: FramePlan, updates: const CellUpdate[:]) {
+fn begin_ansi(out: u8[>..]&, plan: FramePlan) {
     if plan.clear_requested {
         match plan.viewport {
             Fullscreen => out.clear_all(),
@@ -184,11 +190,32 @@ fn encode_ansi(out: u8[>..]&, plan: FramePlan, updates: const CellUpdate[:]) {
             },
         }
     }
-    out.flush_updates(updates);
+}
+
+fn end_ansi(out: u8[>..]&, plan: FramePlan) {
     if plan.visible {
         out.move_to(plan.cursor.x,plan.cursor.y);
         if plan.change_visibility { out.show_cursor(); }
     } else if plan.change_visibility { out.hide_cursor(); }
+}
+
+fn encode_ansi(out: u8[>..]&, plan: FramePlan, updates: const CellUpdate[:]) {
+    out.begin_ansi(plan);
+    out.flush_updates(updates);
+    out.end_ansi(plan);
+}
+
+fn encode_ansi_stream(out: u8[>..]&, plan: FramePlan, stream: CellStream&) -> bool {
+    out.begin_ansi(plan);
+    var state = AnsiState { .. };
+    let ok = stream.try_each_update() { update =>
+        out.push_update(state,update);
+        true
+    };
+    if !ok { return false; }
+    if state.has_style { out.append("\x1b[0m"); }
+    out.end_ansi(plan);
+    return true;
 }
 
 fn encode_frame(t: Terminal&, updates: const CellUpdate[:]) {

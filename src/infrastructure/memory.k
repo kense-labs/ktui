@@ -1,18 +1,48 @@
 // Session operations on the in-memory backend.
 namespace ktui;
 
-fn present(b: TestBackend&, frame: BackendFrame) -> bool {
+fn begin_present<F>(b: TestBackend&, frame: F) -> bool {
     if !frame.area.is_empty() && frame.area.intersection(b.screen.area) != frame.area {
         return false;
     }
     render_clear(b.screen,frame.clear_previous);
     render_clear(b.screen,frame.clear_current);
-    if !b.draw_updates(frame.updates) { return false; }
+    return true;
+}
+
+fn end_present<F>(b: TestBackend&, frame: F) -> bool {
     if frame.visible { b.set_cursor_position(frame.cursor); }
     // Ratatui hides on every cursorless submission, and coalesces shows.
     if !frame.visible { b.hide_cursor(); }
     else if frame.change_visibility { b.show_cursor(); }
     return b.flush();
+}
+
+fn present(b: TestBackend&, frame: BackendFrame) -> bool {
+    return b.begin_present(frame) && b.draw_updates(frame.updates) && b.end_present(frame);
+}
+
+fn present_cells(b: TestBackend&, plan: FramePlan, stream: CellStream&) -> bool {
+    if !b.begin_present(plan) { return false; }
+    let ok = stream.try_each_update() { update =>
+        let valid = b.screen.in_bounds(update.x,update.y) && update.cell.chunks == update.tail.len;
+        if valid { b.screen.install_glyph(update.x,update.y,update.cell,update.tail); }
+        valid
+    };
+    return ok && b.end_present(plan);
+}
+
+fn apply_cells_to(t: Terminal&, b: TestBackend&) -> bool {
+    return t.apply_cells_to(b,present_cells);
+}
+
+fn try_draw_cells_to<F>(t: Terminal&, b: TestBackend&) -> bool {
+    if !t.prepare_memory_frame(b,F) { return false; }
+    return t.apply_cells_to(b);
+}
+
+fn draw_cells_to<F>(t: Terminal&, b: TestBackend&) -> bool {
+    return t.try_draw_cells_to(b) { frame => F(frame); true };
 }
 
 fn apply_buffer_to(t: Terminal&, b: TestBackend&) -> bool {
@@ -30,12 +60,15 @@ fn terminal_for(t: Terminal&, b: TestBackend&, options: TerminalOptions = Termin
     }
 }
 fn try_draw_to<F>(t: Terminal&, b: TestBackend&) -> bool {
+    if !t.prepare_memory_frame(b,F) { return false; }
+    return t.apply_buffer_to(b);
+}
+fn prepare_memory_frame<F>(t: Terminal&, b: TestBackend&) -> bool {
     if !t.active { return false; }
     t.autoresize_to(b);
     var frame = t.get_frame();
     frame.cursor_visible = false;
-    if !F(frame) { return false; }
-    return t.apply_buffer_to(b);
+    return F(frame);
 }
 fn draw_to<F>(t: Terminal&, b: TestBackend&) -> bool {
     return t.try_draw_to(b) { frame => F(frame); true };

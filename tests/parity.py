@@ -3711,7 +3711,7 @@ fn main() {
 """ % (len(cases),"\n".join(f"{i} => {{ {k} }}," for i,(_,_,k) in enumerate(cases)))
 
 
-def viewports():
+def viewports(*, stream=False):
     """Trace inline lifecycle against a real Terminal<TestBackend>."""
     stages = ("open","draw","insert","redraw","height","paint","clear","restore","resize")
     labels = [f"height={h} y={y} known={known} insert={n} next={new} {stage}"
@@ -3803,7 +3803,7 @@ fn paint(b: ktui::Buffer&, text: const u8[:]) {
     for y in (b.area.y as i64)..(b.area.bottom() as i64) { b.set_string(0,y,text,ktui::style()); }
 }
 fn draw_frame(t: ktui::Terminal&, b: ktui::TestBackend&, show: bool) {
-    assert(t.draw_to(b) { f =>
+    assert(t.%s(b) { f =>
         let area = f.area();
         paint(f.buffer,"UI..");
         if show && area.height>0 { f.set_cursor_position(ktui::Position { 1,area.y }); }
@@ -3842,12 +3842,16 @@ fn main() {
             report(t,b);
             draw_frame(t,b,false);
             b.resize(5,5);
-            assert(t.draw_to(b) { f => paint(f.buffer,"final"); });
+            assert(t.%s(b) { f => paint(f.buffer,"final"); });
             report(t,b);
         }}
     }}}
 }
-"""
+""" % (("draw_cells_to" if stream else "draw_to",)*2)
+
+
+def streamed_viewports():
+    return viewports(stream=True)
 
 
 def inserted_rows():
@@ -4219,7 +4223,7 @@ def main():
     def widget_container():
         return container_frames(upstream)
 
-    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, wide_ratios, fixed_ratios, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, owned_text, line_composer, text_display, text_windows, paragraphs, paragraph_edges, paragraph_scroll,
+    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, wide_ratios, fixed_ratios, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, streamed_viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, owned_text, line_composer, text_display, text_windows, paragraphs, paragraph_edges, paragraph_scroll,
               gauges, indicator_edges, bar_edges, widgets, block_titles, border_edges, chart_edges, chart_overlays, canvas_segments, canvas_fills, canvas_circles, calendars, calendar_events, applications, advanced_widget, color_explorer, release_header, github, widget_container, input_apps, custom_buttons, table_app, tea_app, scrollbars, todo, gauge_app, hyperlink, inline_app, inline_resizable, canvas_app, mouse_drawing, chart_app, error_apps, colors_rgb, constraint_explorer, constraints_app, demo_app, demo2_app, flex_app, surface_app, dense_layouts)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", action="append", choices=[s.__name__ for s in suites],

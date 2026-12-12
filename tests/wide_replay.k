@@ -29,6 +29,14 @@ fn main() {
                         assert(false);
                     }
                     backend.assert_buffer(b);
+                    var t = ktui::Terminal { .. };
+                    t.terminal(8,2);
+                    t.previous.copy_buffer(a);
+                    t.current.copy_buffer(b);
+                    var expected: u8[>..] = [];
+                    ktui::encode_ansi(expected,t.frame_plan(),a.diff(b));
+                    assert(t.flush() && t.output == expected);
+                    t.restore();
                     count++;
                 }
             }

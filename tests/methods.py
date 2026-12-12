@@ -198,7 +198,7 @@ def generate(repo):
         f"按源码定位，另列出 {len(traits)} 处 trait 显式方法。未展开宏或重导出。表中列出可用于迁移的入口，未验证签名、参数和行为完全一致。字段读写需遵守 K 的借用规则。部分名称使用 K 的类型名以区分同名类型。", "",
         "更新命令为 `python3 tests/methods.py RATATUI --write`。行为验证见 [PARITY.md](PARITY.md)。",""]
     doc.extend(["## Trait 方法", "",
-                "后端列以 TestBackend 展示，自定义后端通过 terminal_for 和 draw_to 对接，单帧数据见 BackendFrame。Styled 以 Span 的字段操作为例。ToLine、ToSpan、ToText 在回调内提供无样式视图，可传入自定义格式化函数。含可选边框组件的控件通过 inner_if_some 计算内容区域。上游私有模块 reflow 中的逐行接口对应 K 领域层的 LineComposer，next_line 在回调中提供一行。", "",
+                "后端列以 TestBackend 展示，自定义后端通过 terminal_for 初始化。draw_to 交付 BackendFrame，draw_cells_to 通过 CellStream 逐格提交。Styled 以 Span 的字段操作为例。ToLine、ToSpan、ToText 在回调内提供无样式视图，可传入自定义格式化函数。含可选边框组件的控件通过 inner_if_some 计算内容区域。上游私有模块 reflow 中的逐行接口对应 K 领域层的 LineComposer，next_line 在回调中提供一行。", "",
                 "| 上游源码 | 定位方式 | K 入口 |", "| --- | --- | --- |",*traits,""])
     for crate,rows in groups.items():
         doc.extend(["## "+crate,"","| 上游源码 | 定位方式 | K 入口 |","| --- | --- | --- |",*rows,""])

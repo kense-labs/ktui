@@ -19,6 +19,14 @@ fn draw(frame: ktui::Frame&) -> bool {
     frame.buffer.set_string(0,0,"x",ktui::Style { .. });
     return true;
 }
+fn stream_cells(s: Sink&, plan: ktui::FramePlan, stream: ktui::CellStream&) -> bool {
+    assert(plan.count == 1 && !plan.visible);
+    var writes = 0;
+    assert(stream.try_each_update() { update => writes++; true });
+    assert(writes == 0);
+    s.attempts++;
+    return true;
+}
 fn main() {
     var store = ktui::CalendarEventStore { .. };
     assert(!store.add_today_with(ktui::Style { .. },unavailable) && store.entries.len == 0);
@@ -31,4 +39,8 @@ fn main() {
     assert(t.frame_count == 0 && !t.previous.valid);
     assert(t.try_submit(sink,measure,encode,accept,draw));
     assert(t.frame_count == 1 && sink.attempts == 2);
+    assert(!t.try_draw_cells_to(sink,measure,stream_cells) { frame => false });
+    assert(t.frame_count == 1 && sink.attempts == 2);
+    assert(t.try_draw_cells_to(sink,measure,stream_cells,draw));
+    assert(t.output.len == 0 && t.frame_count == 2 && sink.attempts == 3);
 }

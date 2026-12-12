@@ -14,6 +14,7 @@ fn main() {
     assert(!keyboard.set_extended_keyboard(true));
     check_test_backend();
     check_capture();
+    check_stream();
     check_backend_viewports();
     var t = ktui::Terminal { .. };
     ktui::terminal(t, 5, 2);
@@ -190,4 +191,39 @@ fn check_backend_viewports() {
     b.resize(4,2);
     assert(t.draw_to(b) { frame => frame.render_widget("new"); });
     b.assert_buffer_lines([ktui::raw_line("new "),ktui::raw_line("    ")]);
+}
+
+fn check_stream() {
+    var b = ktui::TestBackend { .. };
+    b.test_backend(10,2);
+    var t = ktui::Terminal { .. };
+    t.terminal_for(b);
+    defer t.restore();
+    let glyph = "👩‍👩‍👩‍👩‍👩‍❤️";
+    assert(t.draw_cells_to(b) { frame => frame.render_widget(glyph); });
+    assert(b.screen.symbol_at(0,0) == glyph && t.output.len == 0);
+    assert(t.draw_cells_to(b) { frame => frame.render_widget("changed"); });
+    assert(b.screen.cell(0,0).symbol == "c");
+    assert(t.cursor_position == ktui::Position { 6,0 });
+    var next = t.get_frame();
+    next.render_widget("changed");
+    next.set_cursor_position(ktui::Position { 3,1 });
+    // Omitting or repeating traversal invalidates even an empty delta.
+    assert(!t.apply_cells_to(b) { screen,plan,stream => true });
+    assert(t.frame_count == 2 && !t.cursor_visible && !t.previous.valid);
+    assert(t.apply_cells_to(b) && t.cursor_visible && t.cursor_known);
+    assert(t.cursor_position == ktui::Position { 3,1 });
+    assert(!t.apply_cells_to(b) { screen,plan,stream =>
+        assert(stream.try_each_update() { update => false });
+        assert(!stream.try_each_update() { update => true });
+        true
+    });
+    assert(!t.previous.valid && t.frame_count == 3 && t.cursor_visible);
+    assert(t.apply_cells_to(b) && t.frame_count == 4);
+    assert(t.draw_to(b) { frame => frame.render_widget("ansi"); });
+    assert(t.output.len > 0);
+    assert(t.draw_cells_to(b) { frame => frame.render_widget("ansi"); });
+    assert(t.output.len == 0 && t.frame_count == 6);
+    t.restore();
+    assert(!t.apply_cells_to(b));
 }

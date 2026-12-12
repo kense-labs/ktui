@@ -443,6 +443,38 @@ fn main() {
 - `try_draw_to` 允许绘制闭包取消提交。提交函数返回 `false` 时帧计数保持不变，下次会重绘并重发光标状态。手动构造帧后可调用 `apply_buffer_to(b,submit)`。
 - `terminal_for` 不会改变设备模式。接入真实终端时可使用 `init` 和 `restore` 管理设备，再用 `draw_to` 自定义输出。可运行的例子见 [镜像后端](tests/custom_backend.k) 和 [失败重试](tests/terminal.k)。
 
+### 逐格提交
+
+只需要单元格的后端可用 `draw_cells_to`，省去整帧更新数组和 ANSI 编码。下面的计数器和上例一样收到 12 次更新。第二帧没有差异，仍会调用 `present`。
+
+```k
+import ktui from "..";
+
+struct Sink { writes: i64 = 0 }
+fn size(b: const Sink&) -> ktui::Size { ktui::Size { 12,1 } }
+fn present(b: Sink&, plan: ktui::FramePlan, stream: ktui::CellStream&) -> bool {
+    return stream.try_each_update() { update =>
+        b.writes++;
+        true
+    };
+}
+
+fn main() {
+    var t = ktui::Terminal { .. };
+    var sink = Sink { .. };
+    t.terminal_for(sink,ktui::fullscreen_options(),size);
+    defer t.restore();
+    for i in 2 {
+        assert(t.draw_cells_to(sink,size,present) { frame => frame.render_widget("steady"); });
+    }
+    assert(sink.writes == 12 && t.output_bytes().len == 0);
+}
+```
+
+每帧都要调用一次 `stream.try_each_update`，包括没有差异的帧。每个借用的更新只在回调期间有效。显示设备先按 `plan` 清理区域，再顺序写入单元格，最后设置光标并刷新。任何一步失败都应返回 `false`。某个单元格被拒绝时遍历立即停止。提交失败会保留上一帧，重试时完整重绘。允许取消绘制时用 `try_draw_cells_to`，手动准备帧后用 `apply_cells_to`。
+
+[640 × 240 基准](PARITY.md#逐格提交与原生-ansi-编码)中，逐格生成 ANSI 的进程峰值常驻内存中位数下降了 36%。同轮测试中，120 × 40 静态帧的耗时比上一版增加约 7%。
+
 ## 仪表盘和布局示例
 
 ```sh
@@ -521,10 +553,10 @@ git -C ../ratatui-reference checkout --detach f71117211185dc0116bbf69f1ae1fb3b2a
 | 检查 | 结果 |
 | --- | --- |
 | DDD 分层独立构建 | 4 层通过 |
-| Windows 11 x64 | 8 项控制台测试、18 组回归、5 项编译检查、16 个快照和 11 项生命周期检查通过 |
+| Windows 11 x64 | 8 项控制台测试、18 组回归、5 项编译检查、16 个快照和 12 项生命周期检查通过 |
 | POSIX 端到端 | macOS 和 Linux ARM64 各 72 个场景通过 |
 | 上游布局样例 | 760 项匹配 |
-| 形式化验证 | 439 项模型检查通过，布局证书累计覆盖 163,841 个输入 |
+| 形式化验证 | 444 项模型检查通过，布局证书累计覆盖 163,841 个输入 |
 
 两个窗格重叠时，分配器会在对齐后检查两端边界。如果窗格超出视口，求解器会一起调整窗格尺寸和间隔。双窗格重叠套件的 11,907 项用例与 Ratatui 首轮全部一致。
 
@@ -542,7 +574,7 @@ Ratatui 将 `Min` 的下界按 16 位有符号整数处理。在非 `Legacy` 模
 
 此前定向对照覆盖 13 组共 40,880 项。40,771 项首轮一致，109 项在相同输入下重放匹配。其中 3 项是 flex_app 整帧。106 项布局差异中，106 个 K 输出和 104 个上游输出通过独立最优性检查。上游 [zero_runs 编号 1603 和 1911](tests/audits/f711172-zero-runs/mixed-fills) 未通过，双方最优性审计失败。
 
-**78 组现场对照共 196,386 个输入。** 首轮一致 195,966 个，含全部 11,498 个逐行排版用例。其余 420 个重放后匹配，包括 3 个应用整帧。[标题对照](PARITY.md#标题位置与坐标上限)在坐标上限处使用平移后的上游画面。另按原坐标直接比较，4,280 帧一致，40 个输入触发上游越界。严格首轮一致性和双方十进制最优性检查仍未通过。
+**79 组现场对照共 202,146 个输入。** 首轮一致 201,739 个，含全部 11,498 个逐行排版用例。其余 407 个重放后匹配，包括 5 个应用整帧。[标题对照](PARITY.md#标题位置与坐标上限)在坐标上限处使用平移后的上游画面。另按原坐标直接比较，4,280 帧一致，40 个输入触发上游越界。严格首轮一致性和双方十进制最优性检查仍未通过。
 
 启用 `LayoutTies.Rational` 后，[2,142 个布局](PARITY.md#分数临界值验证)全部通过分数模型检查。macOS、Linux ARM64 和 Windows x64 上的窗格和间隔输出一致。把上游对 1/3 的十进制近似值当作精确系数时，仍有 18 帧未通过。
 
