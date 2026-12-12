@@ -1,0 +1,30 @@
+[package]
+name = "ktui-style"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Exchange terminal styles with K applications using ktui"
+
+[features]
+palette = ["dep:palette"]
+default = []
+serde = ["dep:serde", "bitflags/serde"]
+anstyle = ["dep:anstyle"]
+crossterm = ["dep:crossterm"]
+crossterm-0-28 = ["dep:crossterm_028"]
+termina = ["dep:termina"]
+termwiz = ["dep:termwiz"]
+termion = ["dep:termion"]
+
+[dependencies]
+palette = { version = "0.7.7", optional = true, default-features = false, features = ["libm"] }
+serde = { version = "1", features = ["derive"], optional = true }
+anstyle = { version = "1.0.3", optional = true }
+bitflags = "2"
+crossterm = { version = "0.29", optional = true }
+crossterm_028 = { package = "crossterm", version = "0.28", optional = true }
+termina = { version = "0.4", optional = true }
+termwiz = { version = "0.23", optional = true }
+
+[target.'cfg(unix)'.dependencies]
+termion = { version = "4", optional = true }

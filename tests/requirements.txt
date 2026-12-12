@@ -1,0 +1,3 @@
+-r formal/requirements.txt
+pyte==0.8.2
+wcwidth==0.9.6

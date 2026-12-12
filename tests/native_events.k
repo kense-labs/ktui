@@ -4,6 +4,7 @@ fn main() {
     var terminal = ktui::Terminal { .. };
     if !ktui::init(terminal) { return; }
     defer ktui::restore(terminal);
+    assert(terminal.draw() { frame => frame.render_widget("❤️bc👩‍👩‍👩‍👩‍👩‍❤️de"); });
     let cpos, cok = ktui::cursor_position();
     assert(cok && cpos.x == 0 && cpos.y == 19);
     var pre_cpr_char = false;
@@ -22,6 +23,7 @@ fn main() {
     var wheel_left = false;
     var moved = false;
     var released = false;
+    var before_reply = false;
     var pasted = false;
     var utf8 = false;
     var f6 = false;
@@ -82,13 +84,15 @@ fn main() {
                 if mouse.kind == ktui::MouseEventKind.Up && mouse.button == ktui::MouseButton.None &&
                     mouse.x == 0 && mouse.y == 0 { x10_up = true; }
             },
-            Paste paste => { if paste.text == "hello\n" { pasted = true; } },
+            Paste paste => {
+                if paste.text == "a\x1b[2;3Rb" { before_reply = true; }
+                if paste.text == "hello\n" { pasted = true; } },
             _ => {},
         }
     }
     assert(pre_cpr_char && pre_cpr_up && mouse_middle && mouse_right && alt_o_count >= 2 && alt_lb_count >= 2 &&
         fast_right && fast_left && interrupted_down && kitty_ctrl_a && xterm_ctrl_x && ctrl_up_repeat &&
-        wheel_up && wheel_left && moved && released && pasted && utf8 && f6 && f12 && alt_enter &&
+        wheel_up && wheel_left && moved && released && before_reply && pasted && utf8 && f6 && f12 && alt_enter &&
         alt_bs && alt_ctrl_a && ctrl_space && kitty_slash_shift_press && x10_up);
     ktui::restore(terminal);
     print("native event probe passed");

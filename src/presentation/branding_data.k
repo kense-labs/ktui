@@ -1,0 +1,38 @@
+// Static designs from ratatui-widgets, see RATATUI-LICENSE.txt.
+namespace ktui;
+let TINY_LOGO = "▛▚▗▀▖▜▘▞▚▝▛▐ ▌▌\n▛▚▐▀▌▐ ▛▜ ▌▝▄▘▌";
+let SMALL_LOGO = "█▀▀▄ ▄▀▀▄▝▜▛▘▄▀▀▄▝▜▛▘█  █ █\n█▀▀▄ █▀▀█ ▐▌ █▀▀█ ▐▌ ▀▄▄▀ █";
+let MASCOT_ROWS: const u8[:][32] = [
+    "               hhh",
+    "             hhhhhh",
+    "            hhhhhhh",
+    "           hhhhhhhh",
+    "          hhhhhhhhh",
+    "         hhhhhhhhhh",
+    "        hhhhhhhhhhhh",
+    "        hhhhhhhhhhhhh",
+    "        hhhhhhhhhhhhh     rrrrrr",
+    "         hhhhhhhhhhh    rrrrrrrr",
+    "              hhhhh rrrrrrrrrrr",
+    "               hhh rreerrrrrrrr",
+    "                h rrrrrrrrrrrrr",
+    "            rrrr rrrrrrrrrrrrr",
+    "           rrrrrrrrrrrrrrrrr",
+    "           rrrrrrrrrrrrrrrr",
+    "           rrrrrrrrrrrrrrrr",
+    "            rrr rrrrrrrrrr",
+    "          bb    rrrrrrrrr",
+    "         bttb   rrrrrrrrr",
+    "        bttttb rrrrrrrrrr",
+    "       bttctttb rrrrrrrrr",
+    "      bttccttttb rrrrrrrr",
+    "     bttttttttttb rrrrrrrrrr",
+    "    bttttttttttttb rrrrrrrrrr",
+    "   btttttttcctttttb rrrrrrrrr",
+    "  btttttttttcctttttb rrrr  rrr",
+    " bttttttttttttttttttb rr   rrr",
+    "bttttttttttttttttttttb r   rrr",
+    "btttttttttttttttttttttb   rrr",
+    " btttttttttttttttttttttb rrr",
+    "  btttttttttttttttttttttb r",
+];

@@ -1,0 +1,51 @@
+import ktui from "..";
+
+fn main() {
+    let items = [ktui::list_item("a\nb"),ktui::list_item("c\nd")];
+    var buf = ktui::buffer(ktui::rect(0,0,4,3));
+    var state = ktui::ListState { selected: 0, .. };
+    let list = ktui::list(items).with_list_direction(ktui::ListDirection.BottomToTop);
+    ktui::render_list(buf,buf.area,list,state);
+    assert(buf.render_to_string() == "    \na   \nb   ");
+    let marker = ktui::styled_line(">",ktui::styled(ktui::Color.Green));
+    let styled = list.with_highlight(marker,ktui::styled(ktui::Color.Blue)).with_repeat_highlight();
+    ktui::render_list(buf,buf.area,styled.with_partial_items(),state);
+    assert(buf.render_to_string() == " d  \n>a  \n>b  ");
+    assert(buf.cell(0,2).style.fg == ktui::Color.Green && buf.cell(1,2).style.fg == ktui::Color.Blue);
+    state.offset = 7;
+    state.select_none();
+    assert(state.offset == 0);
+    state.selection_mode = ktui::SelectionMode.Wrap;
+    state.scroll_up_by(65535);
+    assert(state.selected == 1);
+    state.scroll_down_by(65535);
+    assert(state.selected == 0);
+    state.select(99);
+    state.select_next();
+    assert(state.selected == 0);
+    state.item_count = 0;
+    state.select_first();
+    assert(state.selected == -1);
+    state.follow_last();
+    ktui::render_list(buf,buf.area,list,state);
+    assert(state.selected == 1 && state.offset == 1 && state.following_last);
+    let cells = [ktui::raw_text("A\nB"),ktui::raw_text("z")];
+    let rows = [ktui::Row { cells: cells, height: 2, .. }];
+    let widths: ktui::Constraint[0] = [];
+    let t = ktui::table(rows,widths).with_table_highlight(ktui::raw_text(">\n+"),ktui::style())
+        .with_column_highlight_style(ktui::style().bold());
+    var table_state = ktui::TableState { selected: 0, selected_column: 99, .. };
+    var grid = ktui::buffer(ktui::rect(0,0,8,3));
+    ktui::render_table(grid,grid.area,t,table_state);
+    assert(table_state.column_count == 2 && table_state.selected_column == 1);
+    assert(grid.cell(0,0).symbol == ">" && grid.cell(0,1).symbol == "+");
+    assert(grid.cell(1,0).symbol == "A" && grid.cell(1,1).symbol == "B");
+    assert(grid.cell(7,2).style.effective_modifiers() == ktui::BOLD);
+    table_state.offset = 2;
+    table_state.select_none();
+    assert(table_state.offset == 0 && table_state.selected_column == -1);
+    let empty = [ktui::Row { .. }];
+    ktui::render_table(grid,grid.area,ktui::table(empty,widths),table_state);
+    assert(table_state.column_count == 0);
+    print("collection windows passed");
+}

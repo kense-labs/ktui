@@ -1,0 +1,32 @@
+"""Ensure borrowed widget trees cannot escape their descriptions or backing slices."""
+from pathlib import Path
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parent.parent
+CASES = {
+    "description": 'let local = ktui::paragraph("x"); return ktui::widget_ref(local);',
+    "children": 'let local = [ktui::widget_ref("x")]; return ktui::widget_layers(local);',
+    "layout": 'let local = [ktui::length(1)]; return ktui::widget_stack(children,ktui::vertical(local));',
+    "text": 'let local: u8[1] = [120]; return ktui::widget_ref(local);',
+}
+
+
+def main():
+    with tempfile.TemporaryDirectory(dir=ROOT / "tests") as directory:
+        probe = Path(directory) / "borrow.k"
+        for name, body in CASES.items():
+            probe.write_text('import ktui from "../..";\n'
+                             'fn build(children: const ktui::WidgetRef[:]) -> ktui::WidgetRef {\n'
+                             + body + '\n}\n'
+                             'fn main() { let children = [ktui::widget_ref("ok")]; let value = build(children); }\n')
+            result = subprocess.run(["k", "check", str(probe), "--color", "never"],
+                                    cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if (result.returncode == 0 or "local" not in result.stdout
+                    or not any(word in result.stdout for word in ("dies", "outlive", "escape"))):
+                raise RuntimeError(f"{name}: expected a local lifetime error, got {result.stdout!r}")
+    print(f"{len(CASES)} borrowed widget lifetime checks passed")
+
+
+if __name__ == "__main__":
+    main()

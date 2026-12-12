@@ -1,23 +1,5 @@
-// ktui: a K terminal user-interface library modeled after ratatui.
+// Composition root. Both outer layers share the same application and domain.
 namespace ktui;
 
-import std;
-import geometry;
-import style;
-import unicode;
-import text;
-import buffer;
-import symbol_merge;
-import layout;
-import symbols;
-import event;
-import backend;
-import terminal;
-import blocks;
-import paragraph;
-import collections;
-import indicators;
-import charts;
-import canvas;
-import barchart;
-import calendar;
+import src.presentation;
+import src.infrastructure;

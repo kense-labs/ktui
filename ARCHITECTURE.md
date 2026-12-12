@@ -1,0 +1,59 @@
+# ktui 的领域模型和依赖边界
+
+应用通过 `import ktui` 使用统一的 `ktui::` 接口。[包入口](ktui.k) 只组装模块。K 按命名空间解析符号，各层共用同一个命名空间。目录体现职责，独立构建测试检查依赖方向。内部文件路径不作为应用的导入接口。
+
+## 依赖方向
+
+箭头表示源码依赖。表现层与基础设施层可以分别构建。
+
+```text
+                  ktui.k
+                 /      \
+                v        v
+          presentation  infrastructure
+                 \      /
+                  v    v
+                application
+                     |
+                     v
+                   domain
+```
+
+| 层 | 负责的决策 | 不应承担的职责 |
+| --- | --- | --- |
+| [领域](src/domain.k) | 约束分配、文本列宽、单元格差异、视口几何、日期、选择和滚动规则 | 读取系统时钟、终端协议、共享缓存、组件外观 |
+| [应用](src/application.k) | 布局缓存、会话状态、提交与重试、通过时钟取得当天日期 | 读取控制台、拼接 ANSI、识别具体组件和后端 |
+| [表现](src/presentation.k) | 组件、样式组合、内容测量、绘制到 Frame 或 Buffer | 控制终端模式、调用系统时钟、写标准输出 |
+| [基础设施](src/infrastructure.k) | 原生终端、输入翻译、ANSI 编码、内存后端、系统日期、样式记录格式 | 决定约束优先级、选择规则和帧提交是否推进历史 |
+
+`examples/` 是使用这些接口的应用。`compat/` 和 `interop/` 是可选外部适配项目，原生 K 包可以独立构建。
+
+## 领域边界
+
+- **布局**。给定 Layout 和 Rect，[solve_layout](src/domain/layout.k) 根据约束、间距和 Flex 计算分区。[冲突求解器](src/domain/layout_solver.k) 负责不足空间的分配。调用 [split](src/application/layout_cache.k) 可以复用同一输入的结果。关闭缓存不应改变布局。缓存拥有约束和矩形副本，不能保留调用方切片。
+- **文本与屏幕**。[Buffer](src/domain/buffer.k) 持有单元格和长字素尾部数据，负责跨缓冲区复制与差异计算。组件只通过缓冲区操作写入内容。宽字符的后续单元格、样式与尾部数据必须随同一字素更新。
+- **集合导航**。[ListState 和 TableState](src/domain/navigation.k) 管理选择、偏移和跟随末项。列表与表格从实际内容计算维度后调用 `reconcile`。领域中的 [measured_bounds](src/domain/scrolling.k) 通过测量回调获取内容高度和实际占用高度，无需了解行、边距或具体组件。表格的数据列数和布局列数可以不同，分别约束所选列与水平偏移。
+- **日历**。[Date 与 CalendarEventStore](src/domain/calendar.k) 表达日期运算与事件样式。[add_today_with](src/application/calendar.k) 从传入的时钟取得日期，失败时保持事件集合不变。默认 [add_today](src/infrastructure/clock.k) 绑定本地时钟。[Monthly](src/presentation/calendar.k) 只使用传入的日期和事件。
+- **终端会话**。[Terminal](src/application/terminal.k) 管理当前缓冲区、已提交缓冲区、待提交光标和帧编号。[Frame](src/domain/frame.k) 借用当前绘制数据。提交成功后才能推进已完成帧，后端拒绝时保留上次提交的内容和光标，下一次提交重绘。
+
+## 帧提交与后端扩展
+
+1. 应用在 [try_submit](src/application/submission.k) 中通过 `Measure` 获取屏幕尺寸，再将 Frame 交给绘制回调。绘制失败就结束本次尝试。
+2. 应用层生成 FramePlan，确定视口、清理范围和光标可见性。编码回调 `Encode` 只取得输出缓冲区、计划值和只读差异切片。
+3. `Present` 同步接收 BackendFrame。后端在回调返回前消耗借用数据，只有完整接收后才返回成功。已有公开接口保留 `BackendFrame.ansi` 字段，默认由 [ANSI 编码器](src/infrastructure/ansi.k) 填充。
+4. `commit_frame` 统一处理失败回滚。写入失败可能已经改变物理屏幕，因此旧帧内容仍可查询，但不再作为有效的差异基线。单独使用 `flush_with` 只提交输出，不交换缓冲区。使用 `apply_buffer_with` 或绘制接口才会推进帧编号。
+
+[应用层测试](tests/layer_application.k) 使用固定时钟、单字节编码器和第一次拒绝写入的接收器，无需终端。接入现有 ANSI 兼容设备可参照 [自定义后端示例](tests/custom_backend.k)。内存后端见 [memory.k](src/infrastructure/memory.k)。
+
+## 修改与验证
+
+新增模块时将其列入所属层的入口文件。叶模块只按需引用标准数学库。领域规则变化先添加不依赖外设的测试，再补充组件快照或真实终端交互。修改生成数据时同步检查 `tools/` 中的输出位置。
+
+```sh
+python3 tests/architecture.py
+./tests/run.sh
+python3 tests/native_pty.py
+python3 tests/apps_pty.py
+```
+
+[架构检查](tests/architecture.py) 已接入 `tests/run.sh`。它检查模块归属、导入方向、原生接口位置、领域层全局可变状态及部分跨层符号引用，并按依赖闭包创建四个独立临时包。前三个包不复制 C 驱动，基础设施包不包含表现层。每个包编译并运行独立场景。直接调用检查基于源码扫描，无法穷举所有泛型实例或动态回调。完整行为对照和形式化验证见 [PARITY.md](PARITY.md)。

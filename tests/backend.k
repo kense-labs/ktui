@@ -32,8 +32,8 @@ fn test_ansi_diff() {
     assert(out == "\x1b[1;1H\x1b[0m界a\x1b[0m");
 
     let non_skip_updates = [
-        ktui::CellUpdate { x: 0, y: 0, cell: ktui::Cell { symbol: "界", .. } },
-        ktui::CellUpdate { x: 1, y: 0, cell: ktui::Cell { symbol: "x", .. } },
+        ktui::CellUpdate { x: 0, y: 0, cell: ktui::Cell { symbol: "界", .. }, .. },
+        ktui::CellUpdate { x: 1, y: 0, cell: ktui::Cell { symbol: "x", .. }, .. },
     ];
     out.clear();
     ktui::flush_updates(out, non_skip_updates);
@@ -116,7 +116,7 @@ fn test_insert_before() {
     assert(ktui::contains_bytes(inline.output, "\x1b[1;4r"));
     assert(ktui::contains_bytes(inline.output, "first"));
     assert(inline.draw() { frame => frame.render_widget("ui"); });
-    assert(inline.output == "\x1b[?25l");
+    assert(inline.output.len == 0);
 
     var fullscreen = ktui::Terminal { .. };
     ktui::terminal_with_options(fullscreen, 10, 8, ktui::fullscreen_options());
@@ -127,13 +127,13 @@ fn test_insert_before() {
     var full_inline = ktui::Terminal { .. };
     ktui::terminal_with_options(full_inline, 10, 2, ktui::inline_options(2));
     defer ktui::restore(full_inline);
-    assert(full_inline.draw() { frame => frame.render_widget("top\nbottom"); });
+    assert(full_inline.draw() { frame => frame.render_widget(ktui::paragraph("top\nbottom")); });
     assert(full_inline.insert_before_lines([ktui::raw_line("log")]));
     assert(full_inline.viewport_area() == ktui::rect(0, 0, 10, 2));
     assert(ktui::contains_bytes(full_inline.output, "log"));
     assert(ktui::contains_bytes(full_inline.output, "top"));
-    assert(full_inline.draw() { frame => frame.render_widget("top\nbottom"); });
-    assert(full_inline.output == "\x1b[?25l");
+    assert(full_inline.draw() { frame => frame.render_widget(ktui::paragraph("top\nbottom")); });
+    assert(full_inline.output.len == 0);
 
     // Fullscreen inline never emits invalid \x1b[1;1r, and restores all viewport rows.
     assert(full_inline.insert_before_lines([ktui::raw_line("log2")]));
@@ -154,7 +154,7 @@ fn test_insert_before() {
     var top1 = ktui::Terminal { .. };
     ktui::terminal_with_options(top1, 8, 3, ktui::inline_options(2));
     defer ktui::restore(top1);
-    assert(top1.draw() { frame => frame.render_widget("rowA\nrowB"); });
+    assert(top1.draw() { frame => frame.render_widget(ktui::paragraph("rowA\nrowB")); });
     assert(top1.insert_before_lines([ktui::raw_line("a"), ktui::raw_line("b"), ktui::raw_line("c")]));
     assert(!ktui::contains_bytes(top1.output, "\x1b[1;1r"));
     assert(ktui::contains_bytes(top1.output, "\x1b[1;2r"));
@@ -226,6 +226,13 @@ fn test_terminal_controls() {
     terminal.consume_output();
     assert(terminal.set_mouse_capture(false));
     assert(terminal.output == "\x1b[?1006l\x1b[?1002l\x1b[?1000l");
+    assert(terminal.set_mouse_motion(true));
+    assert(terminal.mouse_capture && terminal.mouse_motion && terminal.output == "\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b[?1003h");
+    assert(terminal.set_mouse_motion(false));
+    assert(terminal.mouse_capture && !terminal.mouse_motion && terminal.output == "\x1b[?1003l\x1b[?1002h");
+    assert(terminal.set_mouse_motion(true));
+    assert(terminal.set_mouse_capture(false));
+    assert(!terminal.mouse_motion && terminal.output == "\x1b[?1003l\x1b[?1006l\x1b[?1002l\x1b[?1000l");
     assert(terminal.set_paste_capture(true));
     terminal.consume_output();
     assert(terminal.set_paste_capture(false));
@@ -258,10 +265,42 @@ fn test_manual_render() {
     next.render_widget("manual");
     terminal.cursor_visible = next.cursor_visible;
     assert(terminal.flush());
-    assert(terminal.output == "\x1b[1;4H\x1b[?25h");
+    assert(terminal.output == "\x1b[1;4H");
+}
+
+fn test_cell_options() {
+    var a = ktui::buffer(ktui::rect(2, 3, 4, 1));
+    var b = ktui::buffer(a.area);
+    b.set_string(2, 3, "abcd", ktui::style());
+    b.content[0].set_diff_option(ktui::CellDiffOption.Skip);
+    assert(a.diff(b).len == 3 && b.all_updates().len == 3);
+    b.content[0].set_diff_option(ktui::CellDiffOption.AlwaysUpdate);
+    a.copy_buffer(b);
+    assert(a.diff(b).len == 1 && a.diff(b)[0].x == 2);
+    b.content[0].set_diff_option(ktui::CellDiffOption.ForcedWidth { width: 3 });
+    b.set_symbol(5, 3, "x");
+    let changes = a.diff(b);
+    assert(changes.len == 2 && changes[0].x == 2 && changes[1].x == 5);
+    var output: u8[>..] = [];
+    ktui::flush_updates(output, changes);
+    assert(output == "\x1b[4;3H\x1b[0max\x1b[0m");
+    a.reset();
+    b.reset();
+    a.set_string(2, 3, "abcd", ktui::style());
+    b.set_string(2, 3, "❤️cd", ktui::style());
+    let emoji = a.diff(b);
+    assert(emoji.len == 2 && emoji[0].x == 3 && emoji[1].x == 2);
+    let mask = ktui::masked("中é😊", 0x2022);
+    assert(mask.value() == "••••");
+    var t = ktui::Terminal { .. };
+    ktui::terminal(t, 4, 1);
+    defer ktui::restore(t);
+    assert(t.draw() { frame => frame.render_widget(mask); });
+    assert(t.current.render_to_string() == "••••");
 }
 
 fn main() {
+    test_cell_options();
     test_ansi_diff();
     test_events();
     test_resize_and_fill();

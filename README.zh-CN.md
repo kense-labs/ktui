@@ -1,0 +1,408 @@
+# ktui
+
+[English](README.md) · 简体中文
+
+`ktui` 是用 [K](https://github.com/kense-labs/klang) 编写的终端 UI 库，编程模型对标 [ratatui](https://github.com/ratatui/ratatui)：应用把组件绘制到双缓冲 `Buffer`，`Terminal` 计算差异，ANSI 后端只向终端发送变化的单元格。
+
+应用运行时不依赖 Rust 或 crossterm。与 Rust 程序交换颜色、修饰符和样式可使用[可选后端适配库](interop/README.md)。绘制、文本、布局、组件和事件模型由 K 提供。`src/infrastructure/native.c` 封装操作系统终端、输入输出和本地日期。迁移前可查阅[行为对照](PARITY.md)、[类型与宏索引](API.md)、[方法索引](METHODS.md)和[示例清单](EXAMPLES.md)。
+
+[K 构建配置](ktui.build) 排除了 `compat`。使用 K 开发应用时无需安装 Rust。行为对照测试用 Rust 编译上游参考程序，单独的兼容性测试才会编译本地 Cargo 包。
+
+已有 Rust 项目可通过[本地 Cargo 兼容包](compat/README.md) 调用 ktui 的布局求解器、Unicode 文本测量和缓冲区差异计算，保留 `ratatui::layout`、`style`、`text`、`buffer` 及部分 `widgets` 的导入。已支持自定义组件、文本、段落、边框、列表、表格、标签页、滚动条、进度条和迷你图。终端、后端和其余组件仍需移植。
+
+## 架构
+
+[DDD 分层与依赖边界](ARCHITECTURE.md) 说明领域规则、应用流程、组件表现和基础设施的职责。应用继续通过 `import ktui` 使用同一套接口。运行 `python3 tests/architecture.py` 可独立构建四层，并检查跨层依赖。
+
+## 功能
+
+| 模块 | 内容 |
+| --- | --- |
+| `geometry` | `Position`、`Size`、`Rect`、`Margin`、`Padding`，裁剪/交集/并集/对齐、`clamp_position`、`rect_rows`、`rect_columns` |
+| `style` | 16 色、亮色、256 色、RGB、下划线颜色、13 种修饰符、Material 与 Tailwind 调色板、HSL/HSLuv/Okhsv、样式合成 |
+| `unicode` / `text` | UTF-8 解码、终端列宽、组合字符、ZWJ emoji/旗帜/Hangul 聚合、`Span` / `Line` / `Text` |
+| `buffer` | 定宽单元格、宽字符占位、局部样式、缓冲区合并（`merge_buffer`）、结构差异、测试文本快照 |
+| `layout` / `symbols` | `Length`、`Percentage`、`Ratio`、`Min`、`Max`、`Fill`，七种 `Flex`、`split_with_spacers`、默认 500 项的 LRU 缓存、负间距重叠（`with_overlap`）、`centered` 居中辅助、Normal/Rounded/Double/Thick、边框合并和滚动条符号集 |
+| `terminal` / `backend` | 双缓冲、增量刷新、自动缩放、光标查询、Fullscreen/Inline/Fixed viewport、鼠标/焦点/粘贴控制 |
+| `event` | kitty/xterm 键盘协议、修饰键、Press/Repeat/Release、SGR/X10 鼠标、Resize、Focus、Bracketed Paste |
+| 组件组合 | `WidgetRef`、`widget_stack`、`widget_layers`、`widget_slot`、`render_stateful_stack`，支持借用和离屏绘制 |
+| 基础组件 | `Block`（支持独立 `title_style` 与多组上下标题）、`Clear`、`Fill`、`Paragraph`（滚动、对齐、自动/单词换行、`line_count`、`line_width`）、`Shadow`、`RatatuiLogo`、`RatatuiMascot` |
+| 集合组件 | 有状态 `List`、`Table`，选择项可见性滚动、滚动留白、`select_none`/`scroll_*_by`、表头/表尾、`Row.top_margin`、`HighlightSpacing`、2D 行/列/单元格选中与横向列滚动（`column_offset`）、列约束、Clamp/Wrap/跟随末项导航 |
+| 指示组件 | `Tabs`（支持左右内边距、分隔符与样式构造器）、多行 `Gauge`（`gauge_percent` 与默认百分比）、`LineGauge`、多行/反向 `Sparkline`、`Scrollbar`（符号集与独立箭头样式）、`ScrollbarState` |
+| 图形组件 | 垂直/水平及分组（`BarGroup`）`BarChart`、`Chart` 支持 Scatter、Line、Area、Bar、八向图例和九种标记。`Canvas` 支持点、线、折线、矩形、圆、多边形、地图、网格、图层、标签和自定义形状 |
+| 日历组件 | `Monthly`、`CalendarEventStore`、公历日期运算、ISO 周数、相邻月份、周起点、月/星期表头、本地日期和样式回调 |
+
+## 快速开始
+
+安装 K 工具链和 C 编译器，并将 `k` 加入 `PATH`。将以下内容保存为与 `ktui` 目录同级的 `main.k`，在该目录的上一级执行 `k run main.k`。按 q 退出。
+
+```k
+import ktui from "./ktui";
+
+fn main() {
+    var terminal = ktui::Terminal { .. };
+    if !ktui::init(terminal) { return; }
+    defer ktui::restore(terminal);
+
+    var running = true;
+    while running {
+        let drawn = terminal.draw() { frame =>
+            frame.render_widget("hello world");
+        };
+        if !drawn { break; }
+
+        let event, ok = ktui::poll_event(100);
+        if !ok { continue; }
+        match event {
+            Key key_event => {
+                if ktui::is_char(key_event.key.code, 'q') { running = false; }
+            },
+            _ => {},
+        }
+    }
+}
+```
+
+在本目录运行：
+
+```sh
+k run examples/hello.k
+k run examples/dashboard.k
+k build examples/inline.k -o /tmp/ktui-inline
+/tmp/ktui-inline
+k run examples/calendar.k
+k run examples/custom_widget.k
+k run examples/widget_ref_container.k
+k run examples/explorer.k -- constraint-explorer
+k run examples/gallery.k -- colors-rgb
+k run examples/constraints.k
+k run examples/plot.k -- mouse-drawing
+k run examples/errors.k -- tracing
+k run examples/errors.k -- panic
+```
+
+`color_from_okhsv(hue, saturation, value)` 接收以度为单位的色相，饱和度和明度取 0 到 1。固定色相和饱和度时，可复用 `okhsv_gradient(hue, saturation)` 并调用 `at_value(value)`。实现参考 [palette 的 MIT 许可](PALETTE-LICENSE.txt)，[sRGB 分界值生成器](tools/srgb_thresholds.rs) 仅用于维护数据表。
+
+鼠标绘图支持拖动和线段插值。画圆时取半径的绝对值，只扫描可见行。非有限坐标和超过整数计算范围的圆会跳过。
+
+`tracing` 默认只显示最近十条事件。加上 `--log` 会在当前目录追加写入 `tracing.log`，其中包含按键字符，请勿键入敏感内容。粘贴事件只记录字节数。`panic` 示例中，按 p 调用 `ktui::panic`，终端恢复后由 K 运行时报告致命错误。按 h 禁用此路径后，p 通过可捕获的 K 异常退出，仍会恢复终端。e 返回普通错误。这三种退出状态均为 1，q 正常退出。
+
+构建独立程序：
+
+```sh
+k build examples/dashboard.k -o dashboard
+./dashboard
+```
+
+手动调用 `init` 时用 `defer ktui::restore(terminal)` 在正常返回和 K 异常展开时恢复 termios、光标和普通屏幕。`init`/`restore` 支持嵌套原生模式计数，但应用仍应在每个退出路径调用 `restore`。
+
+在 `ktui::run` 或 `ktui::run_with_options` 的回调及其调用的函数中，可用 `ktui::panic(message)` 终止应用。它保留错误消息，先展开回调并执行其中的 `defer`，再尝试恢复当前终端，最后调用 K 的 `abort`。在绘制回调内触发时，本帧不会提交。手动管理的会话应在直接调用 `abort` 前显式恢复。`ktui::panic` 需要外层有受管会话。它无法拦截其他地方直接触发的 `abort`、断言失败或进程被强制终止。
+
+## Viewport
+
+默认 `init` 使用 Fullscreen。Inline 会查询当前光标位置、预留指定行数且不进入 alternate screen；Fixed 使用调用方给出的非零原点：
+
+```k
+var terminal = ktui::Terminal { .. };
+if !ktui::init_with_options(terminal, ktui::inline_options(5)) { return; }
+defer ktui::restore(terminal);
+```
+
+测试环境不查询真实光标，Inline 测试视口从 `(0,0)` 开始。`terminal_with_options` 可分别构造三种视口，`resize_viewport` 支持显式修改区域。
+
+Inline 应用可在视口上方插入日志而不清空或重绘 UI。`insert_before` 接收行数和绘制缓冲的闭包，`insert_before_lines` 是直接插入 `Line[]` 的快捷方式：
+
+```k
+assert(terminal.insert_before_lines([
+    ktui::raw_line("job completed"),
+]));
+```
+
+该操作使用 DECSTBM 局部滚动区。非 Inline 视口或插入行数为零时是无操作（`Inline(0)` 仅输出插入日志而不绘制底部 UI）。鼠标、焦点、粘贴捕获和光标可通过 `set_mouse_capture`、`set_paste_capture`、`set_focus_capture`、`show_terminal_cursor`、`set_terminal_cursor_position` 在运行时修改。
+
+## 绘制模型
+
+K 没有 trait；`render_widget` 和 `render_stateful_widget` 用静态重载达到相同调度效果：
+
+```k
+let panel = ktui::bordered()
+    .with_border_type(ktui::BorderType.Rounded)
+    .with_title(ktui::raw_line("Status"));
+let p = ktui::paragraph("ready")
+    .with_paragraph_block(panel)
+    .with_wrap(true);
+frame.render_widget(p, frame.area());
+```
+
+`Terminal` 是 K `root struct`，必须在局部或全局直接构造，再通过引用使用。除 `draw` 闭包外，也可手动获取帧并提交：
+
+```k
+var frame = terminal.get_frame();
+frame.render_widget("manual", frame.area());
+assert(terminal.flush());
+terminal.swap_buffers();
+```
+
+`flush` 只写出差异，`swap_buffers` 才将当前帧设为下一次比较的基线；手动调用时光标字段需按帧状态同步。每次 `draw`：
+
+1. 非测试终端检查尺寸；
+2. 重置当前缓冲并执行绘制闭包；
+3. 与上一帧比较，串行化 ANSI 移动、SGR 和符号；
+4. 设置光标并原子写出本帧字节；
+5. 保存当前缓冲作为下一帧基线。
+
+测试终端不写 stdout，可读取 `terminal.output`，或通过 `terminal.current.render_to_string()` 检查快照：
+
+```k
+var terminal = ktui::Terminal { .. };
+ktui::terminal(terminal, 20, 4);
+defer ktui::restore(terminal);
+assert(terminal.draw() { frame => frame.render_widget("test"); });
+assert(terminal.current.render_to_string() == "test                \n                    \n                    \n                    ");
+```
+
+使用 `TestBackend` 可以检查提交后的单元格、滚动记录和光标。提交失败时不会推进帧计数。
+
+```k
+var b = ktui::TestBackend { .. };
+b.test_backend(4, 1);
+var t = ktui::Terminal { .. };
+ktui::terminal(t, 4, 1);
+defer t.restore();
+var frame = t.get_frame();
+frame.render_widget("test");
+frame.set_cursor_position(ktui::Position { x: 3, y: 0 });
+assert(t.apply_buffer_to(b));
+b.assert_buffer_lines([ktui::raw_line("test")]);
+b.assert_cursor_position(ktui::Position { x: 3, y: 0 });
+assert(b.show_cursor_count == 1);
+```
+
+### 内联视口和滚动历史
+
+原生终端用 `t.init_with_options(ktui::inline_options(2))` 查询光标。调用方已有位置时，可以调用 `t.init_with_cursor_position(ktui::inline_options(2), position)`，省去查询。两条路径都从光标所在行的第 0 列开始，可能覆盖该行已有的文字。屏幕下方空间不足时会先滚动。
+
+内存后端对应的初始化方法为 `terminal_for` 和 `terminal_for_with_cursor`。下面的例子把三行日志插到界面上方。屏幕只剩两行可用，最早的一行进入历史记录。
+
+```k
+var b = ktui::TestBackend { .. };
+b.test_backend(4,3);
+var t = ktui::Terminal { .. };
+t.terminal_for(b,ktui::inline_options(1));
+defer t.restore();
+assert(t.draw_to(b) { frame => frame.render_widget("UI"); });
+assert(t.insert_before_to(b,3) { rows =>
+    rows.set_string(0,0,"one",ktui::style());
+    rows.set_string(0,1,"two",ktui::style());
+    rows.set_string(0,2,"last",ktui::style());
+});
+assert(b.scrollback.render_to_string() == "one ");
+assert(b.screen.render_to_string() == "two \nlast\nUI  ");
+```
+
+用 `t.set_viewport_height_to(b, height)` 更改内联高度，`t.clear_to(b)` 保留光标并清空视口，`t.autoresize_to(b)` 立即同步后端尺寸。`draw_to` 和 `try_draw_to` 对全屏及内联视口自动同步。内存后端的历史记录最多保留最近 65,535 行。
+
+## 文本与生命周期
+
+`Paragraph.with_scroll(x, y)` 的水平偏移只作用于未换行且左对齐的行。偏移落在双列字素中间时会保留整个字素。单列视口会跳过放不下的宽字符，后续字符仍可显示。居中段落分别取视口宽度和可见内容宽度的一半再相减，两者先取整。这与 `Line` 直接平分剩余空间的方式在部分宽度下相差一列。
+
+`Block` 的标题沿用所在位置的边框颜色。用 `with_title_style` 指定标题样式，或给标题中的各个 `Span` 设置颜色。
+
+`Span`、`Line`、`Text` 借用 UTF-8 字节切片。字符串字面量可直接使用；动态文本由应用状态持有，在绘制调用期间传入即可。切片数组也遵循 K 的生命周期规则：如果数组会被保存到后续语句，先单独绑定数组，再构造借用它的组件。
+
+```k
+let cells = [ktui::raw_text("name"), ktui::raw_text("value")];
+let row = ktui::text_row(cells);
+```
+
+需要合并列时用 `cell_row`。跨度为零会跳过该单元格，跨度超过剩余列数时只占用剩余列。
+
+```k
+let heading = [ktui::table_cell(ktui::raw_text("总计")).with_column_span(2)];
+let rows = [ktui::cell_row(heading)];
+let widths = [ktui::length(8), ktui::length(8)];
+frame.render_widget(ktui::table(rows, widths).with_flex(ktui::Flex.Center));
+```
+
+`sparkline(data).with_marker(ktui::Marker.Braille)` 每格合并两个样本。反向绘制时同时反转格子顺序和格内样本顺序。横向柱状图用 `horizontal_bar_chart(bars)` 让数值从柱子左端开始。已有的 `bar_chart(bars).with_barchart_direction(ktui::Direction.Horizontal)` 保留末端数值和分数格效果。
+
+分段器使用 [Unicode 17.0 UAX #29](https://www.unicode.org/reports/tr29/tr29-47.html) 的扩展字素边界规则。列宽使用 unicode-width 0.2.3 的单码点宽度和序列规则，终端字体及特殊序列的宽度仍可能有差异。运行 `python3 tools/unicode_tables.py` 可再生数据和官方测试用例。
+
+`Cell.symbol` 内联存放不超过 32 字节的 UTF-8 前缀，剩余字节由所属 Buffer 保存。用 `buf.symbol_at(x, y)` 读取完整内容。区域大小以 `buf.area` 为准，`content` 还包含复用空间和扩展存储。用 `dst.copy_glyph(src, origin, target)` 在两个缓冲区之间复制完整字素及样式，两个位置均为 `Position`。读到占位格、位置越界或目标行空间不足时返回 false 并保持目标不变。`transfer_cell` 只复制同坐标原始单元格，区域合并与整帧复制分别用 `merge_buffer` 和 `copy_buffer`。手写 `CellUpdate` 时用 `..` 初始化新增的 `tail` 字段。更新序列借用当前帧，请在下一次绘制前消费。
+
+## 缓冲区与绘制接口
+
+- 用 `buffer_with_lines` 从行构造缓冲区，`filled_buffer` 用内联单元格初始化。通过 `pos_of` 和 `index_of` 转换位置和下标，`try_cell` 返回单元格和成功标志。
+- `each_position` 按行遍历区域，`each_styled_grapheme` 遍历 Span 或 Line，`each_diff` 逐个传递相邻帧的更新。回调期间请保持源缓冲区不变。宽表情包含 VS16 时，可能先收到尾部清理，再收到主字符。请保留更新顺序。
+- `try_append_codepoint` 在追加变体选择符等使单个字素变宽时重新分配占位格。空间不足、码点无效或目标是占位格时返回 false。
+- `with_shadow` 设置有偏移的样式、符号或变暗效果。使用 `render_shadow_with` 传入自定义回调。`CanvasArea` 接收顶点切片和填充选项，`CanvasFilledLine` 接收基线。
+
+- 单线程 LRU 布局缓存默认保留 500 项，与上游 ratatui 默认配置一致。用 `init_layout_cache(n)` 清空并调整容量，`init_layout_cache(0)` 关闭。键包含区域、方向、边距、间距、Flex 和约束值。命中时仍返回独立的矩形数组。
+- `try_draw` 的绘制闭包返回布尔值，失败时不提交。`apply_buffer` 提交手动绘制的帧并隐藏光标，`apply_buffer_with_cursor` 接受光标位置。`completed_frame()` 借用最近成功提交的缓冲区，新帧从 0 开始计数。应在下一次修改终端前消费借用值。缩放后取消绘制或提交失败，可以重新调用它读取上次成功提交的内容。内联模式下 `area` 表示提交时的屏幕范围，`buffer.area` 表示视口。
+- `flush_with` 把更新序列和 ANSI 字节交给自定义同步写入闭包。`apply_buffer_with` 在写出成功后更新基线。`apply_buffer_to` 可写入内存 `TestBackend`，支持滚动区、历史记录和光标测试。
+- `set_viewport_height` 改变 Inline 高度。`window_size` 返回字符和像素尺寸。`poll_event_checked` 区分事件、超时和输入错误。
+- POSIX 轮询保留未收完的 UTF-8、带参数的 CSI、X10 鼠标和括号粘贴。零超时只处理当前可读的数据。单独的 Esc、Alt+[、Alt+O 需要最多 30 ms 区分后续字节，短轮询可在下一次调用时取得结果。粘贴只在完整结束标记后交付，等待期间可以接收缩放事件。未结束的粘贴按内容增长占用内存，在输入出错或退出最外层原始模式时释放。
+- `run` 和 `run_with_options` 管理终端初始化和恢复。参考 [自定义组件](examples/custom_widget.k) 和 [异构容器](examples/widget_ref_container.k) 的借用、状态和回调写法。
+
+## 列表、表格与指示组件
+
+列表和表格默认不画选中符号。旧界面要保留箭头，可在列表上调用 `.with_highlight("> ", ktui::style())`，在表格上调用 `.with_table_highlight("> ", ktui::style())`。两个方法还分别接受带样式的 `Line` 和多行 `Text`。表格的表头、表尾和未选中的行会保留符号区域的原有内容，叠绘时可先用 `Clear` 清空区域。
+
+- 列表默认只画完整条目。单个条目比视口高时，默认可能整屏留空。调用 `.with_partial_items()` 可显示最后一个条目的可见部分，反向排列时保留底部几行。
+- 表格允许最后一行被裁切。传入空的 `Constraint` 数组可根据表头、正文和表尾的最大单元格数自动分配列。手动横向偏移使用 `TableState.column_offset`，需要自动跟随选中列时设置 `table.auto_scroll_columns = true`。
+- `ListState` 从最近一次绘制获取条目数。首次绘制前可用 `with_item_count` 指定数量。选择末项时若数量未知，选择值暂为最大有符号整数，绘制后再读取实际索引。表格的默认导航在绘制时校正越界选择，如需立即限制范围，可向导航方法传入行数或列数。
+- 标签栏可用两个 `Line` 设置左右留白，用 `Span` 设置分隔符。宽字放不下时，后续片段仍可使用剩余空间。
+- 横向柱状图默认从柱首显示值。调用 `.with_value_at_start(false)` 可恢复柱尾数值和分数刻度。柱状图和迷你图使用 `.with_max(0)` 显式设置零上限，省略时自动计算。用 `bar(value)` 创建无标签柱，`bar(value, "")` 会保留标签行，`.with_text_value("")` 隐藏数值。
+
+## 借用组件与组合
+
+`Frame` 和独立的 `Buffer` 都可以调用 `render_widget(widget, area)` 和 `render_stateful_widget(widget, state, area)`。字符串组件在目标与缓冲区的交集内写一行，换行符不会移动到下一行。旧代码如果依赖字符串的多行显示，请改成 `frame.render_widget(ktui::paragraph("one\ntwo"))` 或 `frame.render_widget(ktui::raw_text("one\ntwo"))`。
+
+`widget_ref` 借用字符串或内置组件。可以把不同类型的引用放进同一个数组。`widget_stack` 按布局分配区域，约束数应与子组件数相同。`widget_layers` 按数组顺序在同一区域叠绘，可传入第二个参数 `Margin`。`WidgetRef.Empty` 保留原画面，在布局中仍占用对应的区域。
+
+以下两个完整示例使用与 examples 目录相同的相对导入路径，分别保存在仓库的子目录中即可运行。下面的例子把同一份列表画两次。两个槽位各自使用一份选择和滚动状态。组件、子数组和布局约束的存储都要覆盖整次渲染。
+
+```k
+import ktui from "..";
+
+fn main() {
+    var t = ktui::Terminal { .. };
+    t.terminal(8,2);
+    defer t.restore();
+    let items = [ktui::list_item("a"),ktui::list_item("b"),ktui::list_item("c")];
+    let list = ktui::List { items: items,highlight_symbol: ">",.. };
+    var states = [ktui::ListState { selected: 0,.. },ktui::ListState { selected: 2,.. }];
+    let children = [ktui::widget_slot(0),ktui::widget_slot(1)];
+    let widths = [ktui::fill(),ktui::fill()];
+    let tree = ktui::widget_stack(children,ktui::horizontal(widths));
+    assert(t.draw() { frame =>
+        frame.render_widget_tree(tree,frame.area()) { id,area,f =>
+            f.render_stateful_widget_ref(list,states[id],area);
+        };
+    });
+    assert(t.current.render_to_string() == ">a   b  \n b  >c  ");
+}
+```
+
+`widget_slot(id)` 的编号由应用分配，渲染回调可调用自定义组件、画布或带状态的组件。直接用 `render_widget` 绘制整棵树时，未绑定的槽位留空。同类型组件各自配一份状态时，可用 `render_stateful_stack(widgets, states, layout, area)`。自定义绘制函数可作为最后一个参数传入，依次接收组件、区域、缓冲区和对应的可变状态。
+
+参考 [混合组件示例](examples/widget_ref_container.k) 和 [组件回归](tests/widget_refs.k)。K 使用带类型的借用和静态回调，Rust 的 `Box<dyn WidgetRef>` 需要改写。
+
+## 自定义后端
+
+`Terminal` 计算相邻帧的差异，应用持有后端并提供两个函数。尺寸函数返回列数和行数。提交函数接收借用的 `BackendFrame`，返回本帧是否完整写入。下面的后端统计两帧需要发送的单元格总数。
+
+```k
+import ktui from "..";
+
+struct Counter { updates: i64 = 0 }
+fn measure(b: const Counter&) -> ktui::Size { ktui::Size { 12,1 } }
+fn submit(b: Counter&, packet: ktui::BackendFrame) -> bool {
+    b.updates += packet.updates.len;
+    return true;
+}
+
+fn main() {
+    var t = ktui::Terminal { .. };
+    var b = Counter { .. };
+    t.terminal_for(b,ktui::fullscreen_options(),measure);
+    defer t.restore();
+    for i in 2 {
+        assert(t.draw_to(b,measure,submit) { frame => frame.render_widget("steady"); });
+    }
+    assert(b.updates == 12);
+}
+```
+
+- ANSI 后端同步写出 `packet.ansi`。按格绘制的后端依次清理 `clear_previous` 与 `clear_current`，写入 `updates`，再应用光标位置与可见性。借用数据只在提交函数执行期间有效。
+- `try_draw_to` 允许绘制闭包取消提交。提交函数返回 `false` 时帧计数保持不变，下次会重绘并重发光标状态。手动构造帧后可调用 `apply_buffer_to(b,submit)`。
+- `terminal_for` 不会改变设备模式。接入真实终端时可使用 `init` 和 `restore` 管理设备，再用 `draw_to` 自定义输出。可运行的例子见 [镜像后端](tests/custom_backend.k) 和 [失败重试](tests/terminal.k)。
+
+## 仪表盘和布局示例
+
+```sh
+k run examples/plot.k -- demo --unicode false --tick-rate 100
+k run examples/demo2.k
+k run examples/explorer.k -- flex
+```
+
+`demo` 默认每 250 毫秒更新，可用 t 切换图形模式。`demo2` 使用 81×18 视口，按 d 启动销毁动画。`flex` 支持滚动和间距调整。在空间不足时，SpaceAround 可能有多个最优布局，同一输入在 Ratatui 各次运行中的分割位置也可能不同。
+
+[Inline 示例](examples/inline.k) 在六行视口中显示十次模拟下载。四个 K 工作线程各有一个任务通道，共用一个有界的进度通道。主线程独占终端，在收到完成消息后插入日志并分配下一项任务。退出时先关闭通道，再等待线程结束，最后释放通道。K 的 TinyCC 即时执行模式不支持工作线程，需先用 `k build examples/inline.k -o /tmp/ktui-inline` 编译，再运行 `/tmp/ktui-inline`。Windows 可用 `k build examples/inline.k -o inline.exe` 和 `.\inline.exe`。按 q 或 Ctrl+C 取消，使用 `--quick` 可快速走完队列。`--basic` 和 `--insert` 保留简单面板和插入日志演示。
+
+## 表格与三维曲面
+
+- `k run examples/lists.k -- table` 显示 20 名联系人。方向键选择行列，Shift 加左右键切换配色。加 `--offline` 可固定数据。
+- `k run examples/lists.k -- table-detail-tea` 加载茶单，按 j/k 选择，按 r 重新加载。加载期间重复按 r 不会重启计时。
+- `k run examples/plot.k -- volatility-surface` 显示带透视的 25×20 模拟曲面。方向键或 hjkl 旋转，z/x 缩放，p 换色，空格暂停，Ctrl+R 重置模拟。目标更新间隔为 20 毫秒。
+
+## GitHub 列表示例
+
+运行 `k run examples/lists.k -- async-github` 会调用系统 `curl` 读取 Ratatui 仓库的公开 PR 列表。按 `j` 和 `k` 移动，按 `r` 重新加载，按 `q` 退出并取消未完成的请求。请求无需令牌，可能受 GitHub 匿名访问频率限制。使用 `k run examples/lists.k -- async-github --offline` 可直接查看内置样例。常规测试使用本地响应，无需访问 GitHub API。
+
+## 测试
+
+```sh
+# 在 Python 虚拟环境中执行
+python3 -m pip install -r tests/requirements.txt
+./tests/run.sh
+python3 tests/widget_lifetimes.py
+python3 tests/native_pty.py
+python3 tests/apps_pty.py
+```
+
+Windows 上将 K 工具链和标准库安装在项目目录之外，避免编译器扫描包内的外部声明。安装 Python 和 clang 后，可在仓库根目录运行以下命令。使用 Zig 编译 C 测试时，给第三条命令加上 `--cc zig`。
+
+```powershell
+python tests/regression.py
+python tests/widget_lifetimes.py
+python tests/windows.py --include "<klang.h 所在目录>"
+```
+
+[通用回归](tests/regression.py) 在 Windows 默认使用 `k build`，在 macOS 和 Linux 默认使用 `k run`。两种执行方式运行同一组分层测试、K 回归、编译检查和示例快照。可用 `--engine build` 或 `--engine run` 指定执行方式。带工作线程的 inline 快照在两种模式下都使用独立可执行文件。
+
+[Windows 专测](tests/windows.py) 对每项测试创建独立控制台，避免干扰当前会话的输入队列和代码页。第四项在主屏幕检查 K 子进程依次收到三个 Repeat 和一个 Release、响应 60×16 到 37×9 的窗口变化并正常退出，通过独立管道核对已提交的帧。第五项通过 ConPTY 在全屏模式直接读取子进程的输出，依次检查 READY、INPUT-OK、RESIZED 和正常退出。主机未实现 ResizePseudoConsole 时第五项会报错。第六、七项通过 ConPTY 运行 inline 示例，分别等待下载完成和发送 q 取消，检查终端输出与子进程退出。第八项验证 panic 的退出状态、主屏幕内容、光标、输入输出模式和代码页。使用 `--prebuilt` 在 Windows 运行时，需在测试目录中同时提供 inline.exe 和 errors.exe。
+
+测试覆盖几何、布局、样式、grapheme/宽字符、边框合并、精确组件输出、有状态选择、图表/画布、日期与日历、三种 viewport、Inline 局部滚动插入、手动渲染、ANSI 后端和第二帧零差异。PTY 测试实际启动 Inline 示例及事件探针，模拟光标响应、插入日志，并发送 kitty/xterm 键、鼠标、粘贴和 UTF-8 输入。原生层在 macOS/Linux POSIX 路径使用 `termios`/`poll`/`ioctl`，Windows 路径使用 Console API；Windows 仍应在目标平台 CI 再验证。
+
+交互式按钮示例通过 `set_mouse_motion(true)` 接收未按键的鼠标移动。关闭该选项会恢复拖动跟踪。关闭鼠标捕获或退出终端会一并关闭移动跟踪。按左右键或 h/l 选择，空格切换，q 退出。原计数器通过 `k run examples/custom_widget.k -- --counter` 启动。
+
+`k run examples/input.k -- --form` 提交后按上游格式输出嵌套 JSON，取消时输出 `Canceled`。之前读取单行姓名和年龄的脚本需要更新。
+
+### 与上游对照
+
+在已安装测试依赖的 Python 虚拟环境中执行以下命令。需要 Rust 工具链和固定版本的干净上游仓库。
+
+```sh
+git clone https://github.com/ratatui/ratatui.git ../ratatui-reference
+git -C ../ratatui-reference checkout --detach f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a
+./tests/verify.sh ../ratatui-reference --jobs 3
+```
+
+默认对照允许同一输入在上游重放得到完整匹配。`--strict` 遇到首轮差异即判失败，并包含密集布局现场压力测试。单独添加 `--live-dense` 可在默认对照后追加压力测试。
+
+## 与 ratatui 的兼容进度
+
+目标是在 K 中全面覆盖 ratatui 的应用能力。参见[上游基线、行为对照与验收清单](PARITY.md)。以下为当前已知差异。
+
+- K API 使用构造器、UFCS 和静态重载。Rust 源码兼容范围见 [Cargo 兼容包](compat/README.md)。
+- Fullscreen、Inline、Fixed 及 Inline `insert_before` 已可用；Rust 第三方 backend trait 的通用对象接口未复刻。
+- 布局以解析分配为主，对识别出的冲突使用加权单纯形求解。矩阵空间上限为 8 MiB。对于部分 Min 和 Length 组合，完整矩阵超限或 SpaceAround 在 11 段以上使用正间距时，可用线性扫描分配并校验最优性。其他长布局先精简成对约束，按未取整的坐标检查省略项，有偏差时尝试完整求解。所需矩阵超限或求解未收敛时回退到解析分配。复杂约束与多解场景可能与上游单次输出不同。
+- 事件是同步轮询，不含异步 event stream；Windows 粘贴由控制台键盘事件表达。Windows 按下记录的 `wRepeatCount` 大于 1 时，每次轮询交付一个 Repeat，共交付指定次数。应用需要支持长按时应处理 Press 和 Repeat。嵌套的原始模式共享剩余次数，最外层恢复时清除未交付的重复缓存。
+- Calendar 使用 K 的 `Date`，年份范围为 -9999 到 9999。引用组件使用静态回调。Logo、Mascot 和地图的数据来源及许可见 [PARITY.md](PARITY.md)。
+
+### 验证概况
+
+| 检查 | 结果 |
+| --- | --- |
+| DDD 分层独立构建 | 4 层通过 |
+| Windows 11 x64 | 8 项控制台测试、15 组回归、5 项编译检查、13 个快照和 4 项生命周期检查通过 |
+| POSIX 端到端 | macOS 和 Linux ARM64 各 67 个场景通过 |
+| 上游布局样例 | 760 项匹配 |
+| 形式化验证 | 327 项模型检查通过，布局证书累计覆盖 41,453 个输入 |
+
+大规模 `SpaceAround` 混合布局会分别计算 `Min` 窗格数量和固定 `Length` 邻居的影响。回归覆盖正间距、重叠、分数宽度取整和最多 65,535 个窗格。
+
+最近一次常规对照覆盖 65 组共 138,287 个输入。137,995 项首轮一致，其余 292 项均在相同输入下重放匹配。上游两次超时后重试完成。严格首轮一致性仍未通过。独立复核 287 项布局差异时，K 的 287 个结果都符合最优性条件，上游有 [1 个结果](tests/audits/f711172-zero-runs/mixed-min) 未通过，双方最优性审计因此失败。
+
+全面替代仍在进行。最近一次密集布局现场对照中，24 组有 13 组直接匹配，10 组上游超时，1 组上游报告 `ObjectiveUnbounded`。24 个 K 输出均已通过独立唯一最优性验证。证书只覆盖所测输入和捕获的约束，无法证明首轮一致性或所有 K 和 C 执行路径。
