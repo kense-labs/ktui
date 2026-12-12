@@ -73,6 +73,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("upstream", type=Path)
     suites = {"weighted_boundaries": (parity.weighted_boundaries, parity.weighted_inputs),
+              "fixed_ratios": (parity.fixed_ratios, parity.fixed_ratio_inputs),
               "wide_ratios": (parity.wide_ratios, parity.wide_ratio_inputs)}
     parser.add_argument("--suite", choices=suites, default="weighted_boundaries")
     parser.add_argument("--audit-dir", type=Path, help="directory with a saved replay for this suite")
@@ -105,13 +106,16 @@ def main():
                 raise ValueError("incomplete replay")
             for i, line in zip(pending, rows):
                 coordinates, frame = verify(line, len(cases[i][0]))
-                # A fixed prefix can precede the first Fill boundary.
+                # The fixed suite checks the cumulative end of the two
+                # Ratio panes. Weighted suites may have a fixed prefix.
                 cs = cases[i][0]
-                weighted = next(k for k,c in enumerate(cs) if str(c).startswith("Fill("))
-                counts[i][coordinates[weighted][1], coordinates[weighted+1][0], frame] += 1
+                edge = 1 if args.suite == "fixed_ratios" else next(
+                    k for k,c in enumerate(cs) if str(c).startswith("Fill("))
+                counts[i][coordinates[edge][1], coordinates[edge+1][0], frame] += 1
+        field = "ratio_pair_end" if args.suite == "fixed_ratios" else "first_fill_end"
         for i, variants in counts.items():
             for (end, start, frame), count in variants.items():
-                print(f"case {i} count={count} first_fill_end={end!r} next_start={start!r} frame={frame}")
+                print(f"case {i} count={count} {field}={end!r} next_start={start!r} frame={frame}")
 
 
 if __name__ == "__main__":

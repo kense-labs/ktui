@@ -361,6 +361,62 @@ fn weighted_prefix(scale: i64, prefix: i64, total: i64) -> i64 {
     return value;
 }
 
+// Fixed targets can leave a fractional amount for alignment or gaps.
+// Keep one cumulative share of that surplus for both endpoints of each
+// pane, so no rounding error from a previous pane can propagate.
+fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit: i64,
+    surplus: i64, edge: i64, gap: i64) -> Rect[>..] {
+    var panes: Rect[>..] = [];
+    let n = spec.constraints.len;
+    var grow = -1;
+    var before = 0;
+    var stride = 0;
+    var total = 1;
+    match spec.flex {
+        Start => {},
+        End => { before = 1; },
+        Center => { before = 1; total = 2; },
+        SpaceBetween => { stride = 1; total = n-1; },
+        SpaceEvenly => { before = 1; stride = 1; total = n+1; },
+        SpaceAround => { before = 1; stride = 2; total = 2*n; },
+        // Legacy pins the outer gaps. Prefer the latest weakest
+        // target. Exceeding Max costs more than growing Length.
+        Legacy => {
+            if surplus > 0 {
+                var best = -1;
+                for c,i in spec.constraints {
+                    let rank = match c {
+                        Ratio => 3, Percentage => 2, Length => 1, Max => 0, _ => -1,
+                    };
+                    if rank >= best { grow = i; best = rank; }
+                }
+            }
+        },
+    }
+    let axis = spec.direction == Direction.Horizontal;
+    var offset = edge*unit;
+    for c,i in spec.constraints {
+        let prefix = before+i*stride;
+        let scaled = weighted_prefix(200*surplus,prefix,total);
+        if gap < 0 && offset+scaled/200 < 0 {
+            panes.clear();
+            return panes;
+        }
+        let start = (200*offset+scaled+101*unit)/(200*unit);
+        let num,den = target_fraction(c,basis);
+        offset += num*(unit/den);
+        if i == grow { offset += surplus; }
+        if gap < 0 && offset+surplus-weighted_prefix(surplus,total-prefix,total) > extent*unit {
+            panes.clear();
+            return panes;
+        }
+        let end = (200*offset+scaled+101*unit)/(200*unit);
+        panes.push(layout_rect(area,axis,start,end));
+        offset += gap*unit;
+    }
+    return panes;
+}
+
 // If every fixed target fits and the proportional sizes meet every Min,
 // no priority competes for space. Keep targets in a common integer unit
 // and project cumulative weights only at the final cell boundary.
@@ -402,10 +458,14 @@ fn solve_fitting_fills(spec: Layout, area: Rect, extent: i64, spacing: i64) -> R
                     unit *= multiple;
                 }
                 fixed = fixed*multiple + num*(unit/den);
-                if fixed >= budget*unit { return panes; }
+                if fixed > budget*unit { return panes; }
             },
         }
     }
+    if weight == 0 && zeros == 0 {
+        return project_fixed_targets(spec,area,extent,basis,unit,budget*unit-fixed,edge,gap);
+    }
+    if fixed == budget*unit { return panes; }
     // A pool consisting only of Fill(0) next to fixed anchors can
     // trade proportionality for lower variation across the anchors.
     if weight == 0 && zeros != n { return panes; }

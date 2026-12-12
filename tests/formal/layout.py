@@ -892,3 +892,23 @@ prove("split weighted quotient has the same product and remainder", division,
       (whole*p+extra)*t+tail == (whole*t+r)*p)
 prove("split weighted quotient is bounded by the input scale", division,
       whole*p+extra <= whole*t+r)
+
+# Fixed pane targets leave an exact surplus for the gaps. A single
+# cumulative fraction translates both ends of each pane.
+count, pane_index = Ints("fixed_count fixed_pane_index")
+fixed_domain = [count >= 2, count <= 65535, pane_index >= 0, pane_index < count]
+for flex, first, stride, slots in [
+        ("SpaceBetween", 0, 1, count-1),
+        ("SpaceEvenly", 1, 1, count+1),
+        ("SpaceAround", 1, 2, 2*count)]:
+    part = first + stride*pane_index
+    prove(f"{flex} cumulative gap shares partition the fixed layout surplus", fixed_domain,
+          And(slots > 0, part >= 0, part <= slots, 2*first+(count-1)*stride == slots))
+origin, pane_size, move = Reals("fixed_origin fixed_pane_size fixed_translation")
+prove("cumulative gap projection preserves exact pane sizes",
+      [pane_size >= 0, move >= 0], (origin+pane_size+move)-(origin+move) == pane_size)
+prove("negative fixed starts are rejected before rounding",
+      [shift <= 0, move >= 0], (shift+ToInt(200*move)/200 < 0) == (shift+move < 0))
+prove("fixed overlap end test detects subcell overruns",
+      [shift >= 0, pool >= 0, move >= 0, move <= pool, scale > 0],
+      (shift+pool-ToInt(pool-move) > scale) == (shift+move > scale))
