@@ -2,6 +2,7 @@
 """Exercise the real POSIX TTY adapter through a pseudo-terminal."""
 import os
 import pathlib
+import re
 import select
 import struct
 import subprocess
@@ -26,9 +27,12 @@ def read_until(master, process, predicate, timeout=10.0):
     while time.monotonic() < deadline:
         if predicate(data):
             return bytes(data)
-        if process.poll() is not None:
-            break
+        # A process can exit with multiple PTY chunks still in the kernel.
         ready, _, _ = select.select([master], [], [], 0.1)
+        if not ready and process.poll() is not None:
+            ready, _, _ = select.select([master], [], [], 0)
+            if not ready:
+                break
         if ready:
             try:
                 chunk = os.read(master, 65536)
@@ -37,14 +41,93 @@ def read_until(master, process, predicate, timeout=10.0):
             if not chunk:
                 break
             data.extend(chunk)
-    raise AssertionError(f"terminal output did not satisfy predicate: {bytes(data)!r}")
+    raise AssertionError(f"terminal output did not satisfy predicate ({len(data)} bytes), tail {bytes(data[-512:])!r}")
+
+
+def fragmented_events(directory):
+    exe = pathlib.Path(directory) / "fragments"
+    subprocess.run(["k","build","--debug",str(ROOT / "tests/fragmented_events.k"),
+                    "--color","never","-o",str(exe)],check=True)
+    master,slave = pty.openpty()
+    fcntl.ioctl(slave,termios.TIOCSWINSZ,struct.pack("HHHH",24,80,0,0))
+    original = termios.tcgetattr(slave)
+    process = subprocess.Popen([str(exe)],stdin=slave,stdout=slave,stderr=slave)
+    try:
+        read_until(master,process,lambda data: b"READY" in data)
+        for fragment,ack in [
+            (b"s\xe7",b"UTF8"),
+            (b"\x95\x8c\x1b\xf0\x9f",b"ALT"),
+            (b"\x98\x80\x1b[1;",b"CSI"),
+            (b"5A\x1b[M #",b"MOUSE"),
+            (b"$\x1b[200~hello\x1b[201!\x1b[20",b"PASTE"),
+            ("\x1b世界".encode()+b"\x1b[20",b"TAIL"),
+            (b"1~z\xe2a\x1b[200~cancelled",b"RESET"),
+            (b"q\x1b[200~ab",b"PARTIAL"),
+        ]:
+            assert os.write(master,fragment) == len(fragment)
+            read_until(master,process,lambda data: ack in data,timeout=3)
+        fcntl.ioctl(slave,termios.TIOCSWINSZ,struct.pack("HHHH",11,42,0,0))
+        read_until(master,process,lambda data: b"RESIZED" in data)
+        pending = memoryview(b"ab"*8191+b"\x1b[201~\x1b[200~\x1b[201~x")
+        os.set_blocking(master,False)
+        deadline = time.monotonic()+3
+        while pending:
+            _,ready,_ = select.select([], [master], [], max(0,deadline-time.monotonic()))
+            assert ready and time.monotonic() < deadline
+            pending = pending[os.write(master,pending):]
+        read_until(master,process,lambda data: b"DONE" in data)
+        assert process.wait(timeout=2) == 0
+        assert termios.tcgetattr(slave) == original
+        print("fragmented input PTY passed")
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+        os.close(master)
+        os.close(slave)
+
+
+def session_panics(exe):
+    for inline in (False, True):
+        master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 12, 40, 0, 0))
+        original = termios.tcgetattr(slave)
+        command = [str(exe)] + (["--inline"] if inline else [])
+        process = subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave)
+        try:
+            output = b""
+            if inline:
+                output = read_until(master, process, lambda data: b"\x1b[6n" in data)
+                os.write(master, b"\x1b[3;1R")
+            diagnostic = b"klang runtime error: nested failure at width 40"
+            output += read_until(master, process, lambda data: diagnostic in data)
+            assert process.wait(timeout=5) == 1 and termios.tcgetattr(slave) == original
+            assert b"uncommitted frame" not in output and b"unexpected return" not in output
+            assert output.count(b"\x1b[?1049l") == int(not inline)
+            markers = [b"helper scope released", b"session callback released",
+                       b"\x1b[?1004l", b"\x1b[?2004l", b"\x1b[?1000l", b"\x1b[?25h",
+                       b"\x1b[4;1H\n" if inline else b"\x1b[?1049l", diagnostic]
+            start = 0
+            for marker in markers:
+                assert output.count(marker) == 1 and marker in output[start:], output
+                start = output.index(marker, start) + len(marker)
+            print("nested panic PTY passed", "inline" if inline else "fullscreen")
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            os.close(master)
+            os.close(slave)
 
 
 def main():
     with tempfile.TemporaryDirectory(prefix="ktui-pty-") as directory:
+        panic = pathlib.Path(directory) / "session_panic"
+        subprocess.run(["k","build",str(ROOT/"tests/session_panic.k"),"-o",str(panic)],check=True)
+        session_panics(panic)
         executable = pathlib.Path(directory) / "inline"
         subprocess.run(
-            ["k", "build", str(ROOT / "examples" / "inline.k"), "--color", "never", "-o", str(executable)],
+            ["k", "build", "--debug", str(ROOT / "examples" / "inline.k"), "--color", "never", "-o", str(executable)],
             check=True,
         )
         master, slave = pty.openpty()
@@ -83,7 +166,7 @@ def main():
         master, slave = pty.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
         process = subprocess.Popen(
-            [str(executable)], stdin=slave, stdout=slave, stderr=slave, close_fds=True
+            [str(executable), "--basic"], stdin=slave, stdout=slave, stderr=slave, close_fds=True
         )
         os.close(slave)
         try:
@@ -101,9 +184,180 @@ def main():
                 process.wait()
             os.close(master)
 
+        for cancel in (b"q", b"\x03", None):
+            master, slave = pty.openpty()
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+            original = termios.tcgetattr(slave)
+            process = subprocess.Popen([str(executable), "--quick"], stdin=slave, stdout=slave, stderr=slave)
+            try:
+                read_until(master, process, lambda data: b"\x1b[6n" in data)
+                os.write(master, b"\x1b[8;1R")
+                output = read_until(master, process, lambda data: b"worker 3" in data)
+                assert b"0/10" in output and b"\x1b[?1049h" not in output
+                if cancel:
+                    os.write(master, cancel)
+                output += read_until(master, process, lambda data: b"\x1b[?1000l" in data)
+                assert process.wait(timeout=5) == 0
+                assert termios.tcgetattr(slave) == original
+                # Inline insertions skip blank cells using absolute cursor moves.
+                output = re.sub(rb"\x1b\[[0-9;]*m", b"", output)
+                output = re.sub(rb"\x1b\[[0-9]+;[0-9]+H", b" ", output)
+                if cancel:
+                    assert b"Cancelled" in output and b" with 0/10 finished and 4 running" in output
+                else:
+                    assert b"Done!" in output and output.count(b" finished ") == 10
+                    for i in range(10):
+                        assert output.count(f"download {i}".encode()) == 1
+                print("inline downloads PTY passed", cancel or "complete")
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+                os.close(slave)
+                os.close(master)
+
+        dynamic = pathlib.Path(directory) / "inline_resizable"
+        subprocess.run(["k", "build", "--debug", str(ROOT / "examples/inline_resizable.k"), "-o", str(dynamic)], check=True)
+        master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 16, 80, 0, 0))
+        original = termios.tcgetattr(slave)
+        process = subprocess.Popen([str(dynamic)], stdin=slave, stdout=slave, stderr=slave)
+        try:
+            read_until(master, process, lambda data: b"\x1b[6n" in data)
+            os.write(master, b"\x1b[13;1R")
+            first = read_until(master, process, lambda data: b"Viewport (Height: 6)" in data)
+            assert b"\x1b[?1049h" not in first
+            for key, expected in [(b"+", b"Viewport (Height: 7)"), (b"i", b"Inserted line #1"),
+                                  (b"-", b"Viewport (Height: 6)"), (b"-", b"Viewport (Height: 5)"),
+                                  (b"r", b"Viewport (Height: 6)")]:
+                os.write(master, key)
+                response = read_until(master, process, lambda data: expected in data)
+                if key != b"i":
+                    # Both clears around a height change save and restore the cursor.
+                    assert response.count(b"\x1b7") >= 2 and response.count(b"\x1b8") >= 2, response
+                    assert b"\x1b[0m\x1b[J\x1b8" in response, response
+            os.write(master, b"q")
+            read_until(master, process, lambda data: b"\x1b[?25h" in data)
+            assert process.wait(timeout=3) == 0
+            assert termios.tcgetattr(slave) == original
+            print("dynamic inline resize, insertion and reset passed")
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            os.close(slave)
+            os.close(master)
+
+        cursor = pathlib.Path(directory) / "inline_cursor"
+        subprocess.run(["k", "build", "--debug", str(ROOT / "tests/inline_cursor.k"), "-o", str(cursor)], check=True)
+        for known in (False, True):
+            master, slave = pty.openpty()
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 6, 20, 0, 0))
+            original = termios.tcgetattr(slave)
+            command = [str(cursor)] + (["--known"] if known else [])
+            process = subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave)
+            try:
+                output = b""
+                if not known:
+                    output = read_until(master, process, lambda data: b"\x1b[6n" in data)
+                    os.write(master, b"\x1b[3;8R")
+                output += read_until(master, process, lambda data: b"inline cursor restored" in data)
+                assert process.wait(timeout=3) == 0
+                assert output.count(b"\x1b[6n") == int(not known), output
+                assert b"\x1b[?1049h" not in output
+                assert b"\x1b[3;1H\x1b[0mfirst frame" in output
+                assert b"\x1b7\x1b[3;1H\x1b[0m\x1b[J\x1b8" in output
+                assert b"\x1b[3;1H\x1b[0msecond frame" in output
+                assert "界a".encode() in output and b"!" not in output
+                assert "界\x1b[4;1Hb".encode() in output, output
+                assert termios.tcgetattr(slave) == original
+                print("inline cursor PTY passed", "known" if known else "queried")
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+                os.close(slave)
+                os.close(master)
+
+        blocking = pathlib.Path(directory) / "blocking"
+        subprocess.run(["k", "build", "--debug", str(ROOT / "tests/blocking_resize.k"), "-o", str(blocking)], check=True)
+        master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 640, 480))
+        original = termios.tcgetattr(slave)
+        process = subprocess.Popen([str(blocking)], stdin=slave, stdout=slave, stderr=slave)
+        try:
+            read_until(master, process, lambda data: b"ready for resize" in data)
+            time.sleep(0.12)
+            fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", 12, 42, 336, 240))
+            resized = read_until(master, process, lambda data: b"\x1b[?1049l" in data, timeout=2)
+            assert b"resize delivered" in resized
+            assert process.wait(timeout=2) == 0
+            assert termios.tcgetattr(slave) == original
+            print("blocking resize, pixel size and termios restoration passed")
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            os.close(slave)
+            os.close(master)
+
+        for name, marker, key in [("custom_widget", b"Space: toggle", b"q"),
+                                  ("widget_ref_container", b"Goodbye", b"q"),
+                                  ("constraints", b"Percentage(100)", b"q"),
+                                  ("demo2", b"cooking up", b"q")]:
+            app = pathlib.Path(directory) / name
+            subprocess.run(["k", "build", "--debug", str(ROOT / "examples" / (name + ".k")), "-o", str(app)], check=True)
+            master, slave = pty.openpty()
+            size = (30, 90) if name == "demo2" else (12, 40)
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", *size, 0, 0))
+            original = termios.tcgetattr(slave)
+            process = subprocess.Popen([str(app)], stdin=slave, stdout=slave, stderr=slave)
+            try:
+                first = read_until(master, process, lambda data: marker in data)
+                assert b"\x1b[?1049h" in first
+                if name == "custom_widget":
+                    assert b"\x1b[?1003h" in first and b"48;2;192;64;64" in first
+                    # Select green, depress it, hover blue, then click.
+                    for action, color in [(b"\x1b[C", b"48;2;64;192;64"),
+                                          (b" ", b"48;2;48;144;48"),
+                                          (b"\x1b[<35;34;3M", b"48;2;64;96;192"),
+                                          (b"\x1b[<0;34;3M", b"48;2;48;72;144")]:
+                        os.write(master, action)
+                        read_until(master, process, lambda data: color in data)
+                if name == "demo2":
+                    for page in (b"Ingredient", b"Inbox", b"bad.horse", b"Downloading:"):
+                        os.write(master, b"l")
+                        read_until(master, process, lambda data: page in data)
+                    os.write(master, b"j")
+                    read_until(master, process, lambda data: b"H3" in data or b"m3" in data)
+                if name == "constraints":
+                    os.write(master, b"lGgl")
+                    read_until(master, process, lambda data: b"Length(20)" in data)
+                os.write(master, key)
+                # demo2 manually leaves the alternate screen before its fixed
+                # viewport restores terminal modes. Drain both writes so that
+                # tcsetattr(TCSAFLUSH) can finish even on a slow PTY host.
+                finish = b"\x1b[?1049l"
+                if name == "demo2":
+                    finish += (b"\x1b[?1004l\x1b[?2004l\x1b[?1006l\x1b[?1002l"
+                               b"\x1b[?1000l\x1b[0m\x1b[?25h")
+                restored = read_until(master, process, lambda data: finish in data)
+                if name == "custom_widget":
+                    assert b"\x1b[?1003l" in restored
+                assert process.wait(timeout=2) == 0
+                assert termios.tcgetattr(slave) == original
+                print(name, "PTY passed")
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+                os.close(slave)
+                os.close(master)
+
+        fragmented_events(directory)
         events = pathlib.Path(directory) / "events"
         subprocess.run(
-            ["k", "build", str(ROOT / "tests" / "native_events.k"), "--color", "never", "-o", str(events)],
+            ["k", "build", "--debug", str(ROOT / "tests" / "native_events.k"), "--color", "never", "-o", str(events)],
             check=True,
         )
         master, slave = pty.openpty()
@@ -111,10 +365,12 @@ def main():
         process = subprocess.Popen([str(events)], stdin=slave, stdout=slave, stderr=slave, close_fds=True)
         os.close(slave)
         try:
-            read_until(master, process, lambda data: b"\x1b[6n" in data)
+            output = read_until(master, process, lambda data: b"\x1b[6n" in data)
+            assert "❤️\x1b[1;3Hbc".encode() in output, output
+            assert "👩‍👩‍👩‍👩‍👩‍❤️\x1b[1;7Hde".encode() in output, output
             os.write(
                 master,
-                b"p\x1b[A\x1b[20;1R"
+                b"p\x1b[A\x1b[200~a\x1b[2;3Rb\x1b[201~\x1b[20;1R"
                 b"\x1b[97;5u"  # kitty: Ctrl+A
                 b"\x1b[27;5;120~"  # xterm modifyOtherKeys: Ctrl+X
                 b"\x1b[1;5:2A"  # kitty event type: repeated Ctrl+Up

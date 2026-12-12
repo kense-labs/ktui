@@ -42,7 +42,7 @@ fn test_block_and_paragraph() {
 
     var wrap_one_col = ktui::buffer(ktui::rect(0, 0, 1, 2));
     ktui::render_paragraph(wrap_one_col, wrap_one_col.area, ktui::paragraph("👩‍💻a").with_wrap(true));
-    assert(wrap_one_col.cell(0, 1).symbol == "a");
+    assert(wrap_one_col.cell(0, 0).symbol == "a");
 
     var scroll_emoji = ktui::buffer(ktui::rect(0, 0, 5, 1));
     ktui::render_paragraph(scroll_emoji, scroll_emoji.area, ktui::paragraph("a 👩‍💻").with_scroll(1, 0));
@@ -51,13 +51,13 @@ fn test_block_and_paragraph() {
 
     var scroll_wide = ktui::buffer(ktui::rect(0, 0, 4, 1));
     ktui::render_paragraph(scroll_wide, scroll_wide.area, ktui::paragraph("界ab").with_scroll(1, 0));
-    assert(scroll_wide.render_to_string() == " ab ");
+    assert(scroll_wide.render_to_string() == "界ab");
 
     var crlf_buf = ktui::buffer(ktui::rect(0, 0, 4, 2));
     ktui::render_paragraph(crlf_buf, crlf_buf.area, ktui::paragraph("a\r\nb"));
     assert(crlf_buf.render_to_string() == "a   \nb   ");
 
-    // Paragraph with wrap ignores horizontal scroll; Line styles full row while Span styles only its width.
+    // Paragraph with wrap ignores horizontal scroll; line styles inside Paragraph apply to glyphs only.
     var wrap_hscroll = ktui::buffer(ktui::rect(0, 0, 5, 2));
     ktui::render_paragraph(wrap_hscroll, wrap_hscroll.area,
         ktui::paragraph("hello world").with_wrap(true).with_scroll(3, 0));
@@ -66,25 +66,32 @@ fn test_block_and_paragraph() {
     var line_bg = ktui::buffer(ktui::rect(0, 0, 6, 1));
     let bg_lines = [ktui::styled_line("hi", ktui::style().on(ktui::Color.Blue))];
     ktui::render_paragraph(line_bg, line_bg.area, ktui::paragraph_from_text(ktui::text_from_lines(bg_lines)));
+    assert(line_bg.cell(1, 0).style.bg == ktui::Color.Blue);
+    assert(line_bg.cell(5, 0).style.bg == ktui::Color.Reset);
+    ktui::render_line_widget(line_bg,line_bg.area,bg_lines[0]);
     assert(line_bg.cell(5, 0).style.bg == ktui::Color.Blue);
 
-    // Paragraph horizontal_scroll adjusts Right/Center alignment width.
+    // Only left-aligned lines use the horizontal scroll offset.
     var rscroll = ktui::buffer(ktui::rect(0, 0, 6, 1));
     let rscroll_lines = [ktui::raw_line("hello").aligned_line(ktui::Alignment.Right)];
     ktui::render_paragraph(rscroll, rscroll.area,
         ktui::paragraph_from_text(ktui::text_from_lines(rscroll_lines)).with_scroll(2, 0));
-    assert(rscroll.render_to_string() == "   llo");
+    assert(rscroll.render_to_string() == " hello");
     var cscroll = ktui::buffer(ktui::rect(0, 0, 6, 1));
     let cscroll_lines = [ktui::raw_line("hello").aligned_line(ktui::Alignment.Center)];
     ktui::render_paragraph(cscroll, cscroll.area,
         ktui::paragraph_from_text(ktui::text_from_lines(cscroll_lines)).with_scroll(2, 0));
-    assert(cscroll.render_to_string() == " llo  ");
+    assert(cscroll.render_to_string() == " hello");
 
     // Paragraph::line_count with wrap, block borders, and zero/narrow widths.
     let wrapped_p = ktui::paragraph("hello world").with_wrap(true);
     assert(wrapped_p.line_count(5) == 2);
     assert(wrapped_p.with_paragraph_block(ktui::bordered()).line_count(7) == 4);
-    assert(ktui::paragraph("hi").with_paragraph_block(ktui::bordered()).line_count(2) == 0);
+    assert(ktui::paragraph("hi").with_paragraph_block(ktui::bordered()).line_count(2) == 2);
+    let titles = ktui::new_block().with_title(ktui::raw_line("top")).with_bottom_title(ktui::raw_line("bottom"));
+    let titled = ktui::paragraph("hi\r\nbye\n").with_paragraph_block(titles);
+    assert(titled.line_count(10) == 4 && titled.line_width() == 3);
+    assert(titles.inner(ktui::rect(1,2,6,1)) == ktui::rect(1,3,6,0));
     assert(ktui::paragraph("hi").line_count(0) == 0);
 }
 
@@ -92,7 +99,7 @@ fn test_list_and_table() {
     var buf = ktui::buffer(ktui::rect(0, 0, 8, 2));
     let items = [ktui::list_item("zero"), ktui::list_item("one"), ktui::list_item("two")];
     var state = ktui::ListState { selected: 2, .. };
-    ktui::render_list(buf, buf.area, ktui::list(items), state);
+    ktui::render_list(buf, buf.area, ktui::list(items).with_highlight("> ", ktui::style()), state);
     assert(state.offset == 1);
     assert(buf.render_to_string() == "  one   \n> two   ");
 
@@ -107,6 +114,10 @@ fn test_list_and_table() {
     ktui::render_table(table_buf, table_buf.area, t, table_state);
     assert(table_buf.render_to_string() == "name  value \na     42    ");
 
+    var tiny = ktui::buffer(ktui::rect(2,1,12,1));
+    ktui::render_table(tiny,tiny.area,t.with_footer(ktui::text_row(row_cells)),table_state);
+    assert(tiny.render_to_string() == "a     42    ");
+
     var navigation = ktui::ListState { .. };
     navigation.select_first();
     navigation.select_next(items.len);
@@ -117,17 +128,17 @@ fn test_list_and_table() {
     navigation.select_previous(items.len);
     assert(navigation.selected == 2);
     navigation.follow_last();
-    assert(navigation.following_last && navigation.selected == 2);
+    assert(navigation.following_last && navigation.selected == 9223372036854775807);
     var reverse_buf = ktui::buffer(ktui::rect(0, 0, 8, 3));
     ktui::render_list(reverse_buf, reverse_buf.area,
-        ktui::list(items).with_list_direction(ktui::ListDirection.BottomToTop), navigation);
+        ktui::list(items).with_highlight("> ", ktui::style()).with_list_direction(ktui::ListDirection.BottomToTop), navigation);
     assert(reverse_buf.cell(2, 2).symbol == "z");
     assert(reverse_buf.cell(2, 0).symbol == "t");
     navigation.stop_following_last();
     navigation.select(1);
     var padded_buf = ktui::buffer(ktui::rect(0, 0, 8, 2));
     ktui::render_list(padded_buf, padded_buf.area, ktui::list(items).with_scroll_padding(1), navigation);
-    assert(navigation.offset == 1);
+    assert(navigation.offset == 0 && navigation.selected == 1);
 
     // Unselected list does not reserve highlight prefix columns.
     var unselected_buf = ktui::buffer(ktui::rect(0, 0, 6, 2));
@@ -225,10 +236,10 @@ fn test_list_and_table() {
     var btt_state = ktui::ListState { selected: 0, .. };
     var btt_buf = ktui::buffer(ktui::rect(0, 0, 6, 3));
     ktui::render_list(btt_buf, btt_buf.area,
-        ktui::list(multi_items).with_list_direction(ktui::ListDirection.BottomToTop), btt_state);
+        ktui::list(multi_items).with_highlight("> ", ktui::style()).with_partial_items().with_list_direction(ktui::ListDirection.BottomToTop), btt_state);
     assert(btt_buf.render_to_string() == "  b1  \n> a0  \n  a1  ");
 
-    // Table clears highlight prefix columns on header, unselected rows, and multi-line row continuations.
+    // Table preserves background in unused highlight columns on header, unselected rows, and multi-line row continuations.
     var tbl_clr = ktui::buffer(ktui::rect(0, 0, 8, 4));
     ktui::render_fill(tbl_clr, tbl_clr.area, ktui::Fill { symbol: ".", .. });
     let clr_hdr_cells = [ktui::raw_text("H")];
@@ -241,16 +252,16 @@ fn test_list_and_table() {
     let clr_w = [ktui::fill()];
     var clr_st = ktui::TableState { selected: 0, .. };
     ktui::render_table(tbl_clr, tbl_clr.area,
-        ktui::table(clr_rows, clr_w).with_header(ktui::text_row(clr_hdr_cells)), clr_st);
-    assert(tbl_clr.cell(0, 0).symbol == " " && tbl_clr.cell(1, 0).symbol == " ");
-    assert(tbl_clr.cell(0, 1).symbol == ">" && tbl_clr.cell(0, 2).symbol == " " && tbl_clr.cell(1, 2).symbol == " ");
-    assert(tbl_clr.cell(0, 3).symbol == " " && tbl_clr.cell(1, 3).symbol == " ");
+        ktui::table(clr_rows, clr_w).with_table_highlight("> ", ktui::style()).with_header(ktui::text_row(clr_hdr_cells)), clr_st);
+    assert(tbl_clr.cell(0, 0).symbol == "." && tbl_clr.cell(1, 0).symbol == ".");
+    assert(tbl_clr.cell(0, 1).symbol == ">" && tbl_clr.cell(0, 2).symbol == "." && tbl_clr.cell(1, 2).symbol == ".");
+    assert(tbl_clr.cell(0, 3).symbol == "." && tbl_clr.cell(1, 3).symbol == ".");
 
     // List HighlightSpacing Always / Never.
     var hs_always_buf = ktui::buffer(ktui::rect(0, 0, 6, 2));
     var hs_unselected = ktui::ListState { .. };
     ktui::render_list(hs_always_buf, hs_always_buf.area,
-        ktui::list(items).with_highlight_spacing(ktui::HighlightSpacing.Always), hs_unselected);
+        ktui::list(items).with_highlight("> ", ktui::style()).with_highlight_spacing(ktui::HighlightSpacing.Always), hs_unselected);
     assert(hs_always_buf.render_to_string() == "  zero\n  one ");
 
     var hs_never_buf = ktui::buffer(ktui::rect(0, 0, 6, 2));
@@ -271,7 +282,7 @@ fn test_list_and_table() {
     var f_state = ktui::TableState { selected: 2, .. };
     var f_buf = ktui::buffer(ktui::rect(0, 0, 6, 4));
     ktui::render_table(f_buf, f_buf.area,
-        ktui::table(f_rows, f_widths).with_header(ktui::text_row(f_hdr_cells)).with_footer(ktui::text_row(f_foot_cells)),
+        ktui::table(f_rows, f_widths).with_table_highlight("> ", ktui::style()).with_header(ktui::text_row(f_hdr_cells)).with_footer(ktui::text_row(f_foot_cells)),
         f_state);
     assert(f_state.offset == 1 && f_buf.cell(2, 1).symbol == "r" && f_buf.cell(3, 1).symbol == "1");
     assert(f_buf.cell(2, 2).symbol == "r" && f_buf.cell(3, 2).symbol == "2");
@@ -331,7 +342,7 @@ fn test_list_and_table() {
     let hs_w = [ktui::length(6), ktui::length(6), ktui::fill()];
     var hs_manual_st = ktui::TableState { column_offset: 1, .. };
     var hs_buf = ktui::buffer(ktui::rect(0, 0, 8, 3));
-    let hs_tbl = ktui::table(hs_rows, hs_w)
+    var hs_tbl = ktui::table(hs_rows, hs_w)
         .with_header(ktui::text_row(hs_hdr))
         .with_footer(ktui::text_row(hs_foot))
         .with_column_highlight_style(ktui::styled(ktui::Color.Magenta));
@@ -340,6 +351,7 @@ fn test_list_and_table() {
     assert(hs_buf.cell(0, 1).symbol == "v" && hs_buf.cell(1, 1).symbol == "1");
     assert(hs_buf.cell(0, 2).symbol == "f" && hs_buf.cell(1, 2).symbol == "1");
 
+    hs_tbl.auto_scroll_columns = true;
     var hs_auto_st = ktui::TableState { selected_column: 2, .. };
     var hs_auto_buf = ktui::buffer(ktui::rect(0, 0, 9, 3));
     ktui::render_table(hs_auto_buf, hs_auto_buf.area, hs_tbl, hs_auto_st);
@@ -350,6 +362,9 @@ fn test_list_and_table() {
     // ListState and TableState select_none & scroll_*_by navigation.
     var ls_nav = ktui::ListState { .. }.with_follow_last();
     ls_nav.item_count = 10;
+    ls_nav.scroll_down_by(3);
+    assert(ls_nav.selected == 9 && !ls_nav.following_last);
+    ls_nav.select_none();
     ls_nav.scroll_down_by(3);
     assert(ls_nav.selected == 3 && !ls_nav.following_last);
     ls_nav.scroll_down_by(20);
@@ -371,7 +386,7 @@ fn test_list_and_table() {
     ts_nav.scroll_down_by(4);
     ts_nav.scroll_right_by(3);
     assert(ts_nav.selected == 4 && ts_nav.selected_column == 3 && !ts_nav.following_last);
-    ts_nav.scroll_right_by(10);
+    ts_nav.scroll_right_by(10, 5);
     assert(ts_nav.selected_column == 4);
     ts_nav.scroll_left_by(2);
     assert(ts_nav.selected_column == 2);
@@ -382,6 +397,13 @@ fn test_list_and_table() {
 }
 
 fn test_indicators() {
+    var partial = ktui::buffer(ktui::rect(0, 0, 10, 1));
+    partial.set_string(0, 0, "abcdefghij", ktui::style());
+    ktui::render_gauge(partial, partial.area, ktui::new_gauge(0.01).with_unicode().with_label(""));
+    assert(partial.render_to_string() == "▏bcdefghij");
+    ktui::render_gauge(partial, partial.area, ktui::new_gauge(0.50).with_label(""));
+    assert(partial.render_to_string() == "█████fghij");
+
     var gauge_buf = ktui::buffer(ktui::rect(0, 0, 8, 1));
     ktui::render_gauge(gauge_buf, gauge_buf.area, ktui::new_gauge(0.5));
     assert(gauge_buf.render_to_string() == "██50%   ");
@@ -407,10 +429,10 @@ fn test_indicators() {
 
     var tabs_buf = ktui::buffer(ktui::rect(0, 0, 9, 1));
     ktui::render_tabs(tabs_buf, tabs_buf.area, ktui::tabs([ktui::raw_line("A"), ktui::raw_line("B")]).select_tab(1));
-    assert(tabs_buf.render_to_string() == "A│B      ");
-    assert(tabs_buf.content[2].style.add_modifier == ktui::BOLD);
+    assert(tabs_buf.render_to_string() == " A │ B   ");
+    assert(tabs_buf.content[5].style.add_modifier == ktui::REVERSED);
 
-    // Gauge edge cases: NaN/negative/over-1, use_unicode=false floor, contrasting label bg.
+    // Gauge edge cases: NaN/negative/over-1, use_unicode=false rounding, contrasting label bg.
     var nan_gauge = ktui::buffer(ktui::rect(0, 0, 6, 1));
     ktui::render_gauge(nan_gauge, nan_gauge.area, ktui::new_gauge(0.0 / 0.0));
     assert(nan_gauge.render_to_string() == "  0%  ");
@@ -425,7 +447,7 @@ fn test_indicators() {
     var ag = ktui::new_gauge(0.39).with_label("x");
     ag.use_unicode = false;
     ktui::render_gauge(ascii_gauge, ascii_gauge.area, ag);
-    assert(ascii_gauge.render_to_string() == "███ x     ");
+    assert(ascii_gauge.render_to_string() == "████x     ");
 
     var contrast_gauge = ktui::buffer(ktui::rect(0, 0, 10, 1));
     ktui::render_gauge(contrast_gauge, contrast_gauge.area,
@@ -441,24 +463,32 @@ fn test_indicators() {
     // Sparkline takes prefix, scales with floor, handles large u64 safely.
     var sp_prefix = ktui::buffer(ktui::rect(0, 0, 3, 1));
     ktui::render_sparkline(sp_prefix, sp_prefix.area, ktui::sparkline([88, 100, 0, 1000]));
-    assert(sp_prefix.render_to_string() == "▇█ ");
+    assert(sp_prefix.render_to_string() == "   ");
 
     var sp_large = ktui::buffer(ktui::rect(0, 0, 2, 2));
     let big_data: u64[2] = [9000000000000000000, 18000000000000000000];
     ktui::render_sparkline(sp_large, sp_large.area, ktui::sparkline(big_data));
     assert(sp_large.cell(1, 0).symbol == "█");
 
-    // Tabs: highlight_style overrides title style; truncated wide title does not draw trailing divider.
+    // Tabs: highlight_style overrides title style; remaining cell fits the divider after a wide title.
     var tabs_override = ktui::buffer(ktui::rect(0, 0, 5, 1));
     let tab_titles = [
         ktui::styled_line("A", ktui::styled(ktui::Color.Red)),
         ktui::raw_line("界界"),
         ktui::raw_line("C"),
     ];
-    ktui::render_tabs(tabs_override, tabs_override.area, ktui::tabs(tab_titles).select_tab(0));
+    ktui::render_tabs(tabs_override, tabs_override.area, ktui::tabs(tab_titles).select_tab(0)
+        .with_tabs_padding("", "").with_tabs_highlight_style(ktui::style().bold()));
     assert(tabs_override.cell(0, 0).style.add_modifier == ktui::BOLD);
-    assert(tabs_override.cell(4, 0).symbol == " ");
+    assert(tabs_override.cell(4, 0).symbol == "│");
 
+    var zero_max = ktui::buffer(ktui::rect(0,0,3,1));
+    ktui::render_sparkline(zero_max,zero_max.area,ktui::sparkline([1,2,3]).with_max(0));
+    assert(zero_max.render_to_string() == "   ");
+    let plain_bars = [ktui::bar(1,"").with_text_value(""),ktui::bar(4,"")];
+    var bar_buf = ktui::buffer(ktui::rect(0,0,3,2));
+    ktui::render_barchart(bar_buf,bar_buf.area,ktui::bar_chart(plain_bars).with_max(0));
+    assert(bar_buf.render_to_string() == "█ 4\n   ");
     // Sparkline with custom 3-level bar_set scales across levels 0..2.
     var sp_custom = ktui::buffer(ktui::rect(0, 0, 3, 1));
     let three_bars = [" ", "▄", "█"];
@@ -470,7 +500,7 @@ fn test_indicators() {
     var lg_wide = ktui::buffer(ktui::rect(0, 0, 4, 1));
     ktui::render_line_gauge(lg_wide, lg_wide.area,
         ktui::line_gauge(1.0).with_line_gauge_label(ktui::raw_line("abc界")));
-    assert(lg_wide.cell(3, 0).symbol == "─" && lg_wide.cell(3, 0).style.fg == ktui::Color.Green);
+    assert(lg_wide.cell(3, 0).symbol == " " && lg_wide.cell(3, 0).style.fg == ktui::Color.Reset);
 
     // Tabs padding, divider, style, and highlight_style builders.
     var tabs_pad_buf = ktui::buffer(ktui::rect(0, 0, 12, 1));
@@ -483,9 +513,9 @@ fn test_indicators() {
         .with_tabs_highlight_style(ktui::styled(ktui::Color.Yellow).bold());
     ktui::render_tabs(tabs_pad_buf, tabs_pad_buf.area, padded_tabs);
     assert(tabs_pad_buf.render_to_string() == "[A] / [B]   ");
-    assert(tabs_pad_buf.cell(6, 0).style.fg == ktui::Color.Yellow &&
+    assert(tabs_pad_buf.cell(6, 0).style.fg == ktui::Color.Gray &&
         tabs_pad_buf.cell(7, 0).style.fg == ktui::Color.Yellow &&
-        tabs_pad_buf.cell(8, 0).style.fg == ktui::Color.Yellow);
+        tabs_pad_buf.cell(8, 0).style.fg == ktui::Color.Gray);
     assert(tabs_pad_buf.cell(4, 0).symbol == "/" && tabs_pad_buf.cell(4, 0).style.fg == ktui::Color.Gray);
 
     // Truncated padded tab still highlights its rendered prefix without drawing divider.
@@ -494,7 +524,7 @@ fn test_indicators() {
         ktui::tabs(pad_titles).select_tab(0).with_tabs_padding("[", "]")
             .with_tabs_highlight_style(ktui::styled(ktui::Color.Cyan)));
     assert(tabs_trunc_buf.render_to_string() == "[A");
-    assert(tabs_trunc_buf.cell(0, 0).style.fg == ktui::Color.Cyan &&
+    assert(tabs_trunc_buf.cell(0, 0).style.fg == ktui::Color.Reset &&
         tabs_trunc_buf.cell(1, 0).style.fg == ktui::Color.Cyan);
 
     // gauge_percent clamps 0..100.
@@ -515,9 +545,13 @@ fn test_line_gauge_and_scroll_state() {
         .with_line_gauge_symbols("=", "-")
         .with_line_gauge_label(ktui::raw_line("ok"));
     ktui::render_line_gauge(line_buf, line_buf.area, gauge);
-    assert(line_buf.render_to_string() == "ok===-----");
+    assert(line_buf.render_to_string() == "ok ===----");
 
     var state = ktui::scrollbar_state(20).with_scroll_viewport(5).with_scroll_position(19);
+    assert(state.position == 19 && state.is_at_scroll_end());
+    state.previous_scroll();
+    assert(state.position == 18);
+    state.next_scroll();
     assert(state.position == 15 && state.is_at_scroll_end());
     state.previous_scroll();
     assert(state.position == 14);
@@ -538,7 +572,7 @@ fn test_line_gauge_and_scroll_state() {
 fn test_charts_and_canvas() {
     var bars_buf = ktui::buffer(ktui::rect(0, 0, 4, 3));
     ktui::render_barchart(bars_buf, bars_buf.area, ktui::bar_chart([ktui::bar(8, "x")]));
-    assert(bars_buf.content[0].symbol == "8");
+    assert(bars_buf.content[0].symbol == "█" && bars_buf.cell(0, 1).symbol == "8");
     assert(bars_buf.cell(0, 2).symbol == "x");
 
     var chart_buf = ktui::buffer(ktui::rect(0, 0, 24, 8));
@@ -603,7 +637,7 @@ fn test_charts_and_canvas() {
         ktui::axis(0.0, 10.0).with_axis_labels(x_labels),
         ktui::axis(0.0, 10.0).with_axis_labels(y_labels));
     ktui::render_chart(axis_chart, axis_chart.area, ch);
-    assert(axis_chart.cell(0, 0).symbol == "h" && axis_chart.cell(0, 2).symbol == "l");
+    assert(axis_chart.cell(0, 0).symbol == "h" && axis_chart.cell(0, 1).symbol == "l" && axis_chart.cell(2, 2).symbol == "└");
     assert(axis_chart.cell(12, 3).symbol == "1" && axis_chart.cell(13, 3).symbol == "0");
 
     var oob_chart = ktui::buffer(ktui::rect(0, 0, 4, 2));
@@ -640,7 +674,7 @@ fn test_charts_and_canvas() {
         ktui::chart(clip_ds).with_axes(ktui::axis(1.0, 0.0), ktui::axis(0.0, 1.0)));
     for cell in rev_chart.content { assert(cell.symbol == " "); }
 
-    // BarChart near-1.0 fraction (eighths == 8) does not panic on verticals[8].
+    // A ratio just below one must stay at seven eighths, even above 2^53.
     var near_full_bar = ktui::buffer(ktui::rect(0, 0, 3, 2));
     var near_bar = ktui::bar(9999999999999999, "a");
     near_bar.text = "x";
@@ -649,9 +683,9 @@ fn test_charts_and_canvas() {
     bc.max = 10000000000000000;
     bc.bar_width = 3;
     ktui::render_barchart(near_full_bar, near_full_bar.area, bc);
-    assert(near_full_bar.cell(0, 0).symbol == "█");
+    assert(near_full_bar.cell(0, 0).symbol == "▇");
 
-    // Scrollbar thumb reaches end at max scroll_position, and 2-row scrollbar renders thumb without arrows.
+    // Scrollbar thumb reaches end at max scroll_position, and 2-row scrollbar has no room for a track.
     var sb_end_buf = ktui::buffer(ktui::rect(0, 0, 1, 6));
     ktui::render_scrollbar(sb_end_buf, sb_end_buf.area,
         ktui::Scrollbar { content_length: 20, viewport_length: 5, position: 15, .. });
@@ -660,7 +694,7 @@ fn test_charts_and_canvas() {
     var sb_short = ktui::buffer(ktui::rect(0, 0, 1, 2));
     ktui::render_scrollbar(sb_short, sb_short.area,
         ktui::Scrollbar { content_length: 10, viewport_length: 2, position: 0, .. });
-    assert(sb_short.cell(0, 0).symbol == "█");
+    assert(sb_short.render_to_string() == " \n ");
 
     // BarChart: BarChart.bar_style applies to default bars, and wide value/label clip to column width.
     var bc_style_buf = ktui::buffer(ktui::rect(0, 0, 4, 3));
@@ -718,6 +752,19 @@ fn test_charts_and_canvas() {
         ktui::chart(rlegend_ds).with_axes(ktui::axis(0.0, 1.0), ktui::axis(0.0, 1.0)).with_legend(ktui::Alignment.Right));
     assert(rlegend_buf.cell(9, 0).symbol == "U");
 
+    var overlay = ktui::buffer(ktui::rect(2,3,10,5));
+    overlay.set_style(overlay.area,ktui::style().on(ktui::Color.Yellow));
+    let point = [ktui::DataPoint { 0.0, 0.0 }];
+    let named = [ktui::scatter_dataset(point,ktui::styled(ktui::Color.Cyan).bold())
+        .named_dataset(ktui::styled_line("CPU",ktui::styled(ktui::Color.Red)))];
+    let graph = ktui::chart(named).with_axes(ktui::axis(0.0,1.0),ktui::axis(0.0,1.0))
+        .with_hidden_legend_constraints(ktui::percentage(100),ktui::percentage(100));
+    ktui::render_chart(overlay,overlay.area,graph);
+    assert(overlay.cell(2,7).style.fg == ktui::Color.Cyan && overlay.cell(2,7).style.bg == ktui::Color.Reset);
+    assert(overlay.cell(2,7).style.effective_modifiers() == 0);
+    assert(overlay.cell(8,4).symbol == "C" && overlay.cell(8,4).style.effective_modifiers() == ktui::BOLD);
+    assert(overlay.cell(8,4).style.bg == ktui::Color.Yellow);
+
     // Chart clip_segment endpoint clamping & Canvas draw_circle huge radius guard.
     var clip_prec = ktui::buffer(ktui::rect(0, 0, 4, 2));
     let clip_prec_pts = [ktui::DataPoint { -1000.0, 0.5 }, ktui::DataPoint { 1000.3, 0.5 }];
@@ -731,12 +778,12 @@ fn test_charts_and_canvas() {
         ctx.draw_circle(ktui::DataPoint { -1.0e20, 5.0 }, 1.0e20 + 5.0, ktui::style());
     };
 
-    // Chart Y-axis labels respect alignment while preserving the 1-col gap before graph.x.
+    // Chart Y-axis labels respect alignment while drawing the axis before graph.x.
     var ry_buf = ktui::buffer(ktui::rect(0, 0, 10, 4));
     let ry_labels = [ktui::raw_line("0").aligned_line(ktui::Alignment.Right), ktui::raw_line("100").aligned_line(ktui::Alignment.Right)];
     ktui::render_chart(ry_buf, ry_buf.area,
-        ktui::chart(empty_ds).with_axes(ktui::axis(0.0, 1.0), ktui::axis(0.0, 100.0).with_axis_labels(ry_labels)));
-    assert(ry_buf.cell(2, 3).symbol == "0" && ry_buf.cell(3, 3).symbol == " ");
+        ktui::chart(empty_ds).with_axes(ktui::axis(0.0, 1.0), ktui::axis(0.0, 100.0).with_axis_labels(ry_labels).with_labels_alignment(ktui::Alignment.Right)));
+    assert(ry_buf.cell(2, 3).symbol == "0" && ry_buf.cell(3, 3).symbol == "│");
 
     // Scrollbar symbol sets and independent arrow styles.
     var sb_sym_buf = ktui::buffer(ktui::rect(0, 0, 1, 6));
@@ -752,13 +799,13 @@ fn test_charts_and_canvas() {
     var hbc_buf = ktui::buffer(ktui::rect(0, 0, 12, 3));
     let hbc_bars = [ktui::bar(5, "A"), ktui::bar(10, "B")];
     ktui::render_barchart(hbc_buf, hbc_buf.area,
-        ktui::bar_chart(hbc_bars).with_barchart_direction(ktui::Direction.Horizontal));
+        ktui::bar_chart(hbc_bars).with_barchart_direction(ktui::Direction.Horizontal).with_value_at_start(false));
     assert(hbc_buf.cell(0, 0).symbol == "A" && hbc_buf.cell(2, 0).symbol == "█" && hbc_buf.cell(6, 0).symbol == "5");
     assert(hbc_buf.cell(0, 2).symbol == "B" && hbc_buf.cell(10, 2).symbol == "1" && hbc_buf.cell(11, 2).symbol == "0");
 
     var hbc_frac = ktui::buffer(ktui::rect(0, 0, 7, 1));
     let hbc_frac_bars = [ktui::bar(25, "A")];
-    var hbc_f = ktui::bar_chart(hbc_frac_bars).with_barchart_direction(ktui::Direction.Horizontal);
+    var hbc_f = ktui::bar_chart(hbc_frac_bars).with_barchart_direction(ktui::Direction.Horizontal).with_value_at_start(false);
     hbc_f.max = 100;
     ktui::render_barchart(hbc_frac, hbc_frac.area, hbc_f);
     assert(hbc_frac.cell(2, 0).symbol == "█" && hbc_frac.cell(3, 0).symbol == "▎" &&
@@ -775,9 +822,9 @@ fn test_charts_and_canvas() {
     ktui::render_barchart(vgrp_buf, vgrp_buf.area,
         ktui::bar_chart_from_groups(v_groups).with_group_gap(2));
     assert(vgrp_buf.cell(0, 4).symbol == "a" && vgrp_buf.cell(2, 4).symbol == "b");
-    assert(vgrp_buf.cell(5, 4).symbol == "c" && vgrp_buf.cell(7, 4).symbol == "d");
+    assert(vgrp_buf.cell(6, 4).symbol == "c" && vgrp_buf.cell(8, 4).symbol == "d");
     assert(vgrp_buf.cell(0, 5).symbol == "G" && vgrp_buf.cell(1, 5).symbol == "1");
-    assert(vgrp_buf.cell(5, 5).symbol == "G" && vgrp_buf.cell(6, 5).symbol == "2");
+    assert(vgrp_buf.cell(6, 5).symbol == "G" && vgrp_buf.cell(7, 5).symbol == "2");
 
     let hg1_bars = [ktui::bar(5, "a")];
     let hg2_bars = [ktui::bar(10, "b")];
@@ -788,12 +835,12 @@ fn test_charts_and_canvas() {
     var hgrp_buf = ktui::buffer(ktui::rect(0, 0, 10, 6));
     ktui::render_barchart(hgrp_buf, hgrp_buf.area,
         ktui::bar_chart_from_groups(h_groups)
-            .with_barchart_direction(ktui::Direction.Horizontal)
+            .with_barchart_direction(ktui::Direction.Horizontal).with_value_at_start(false)
             .with_group_gap(1));
-    assert(hgrp_buf.cell(0, 0).symbol == "G" && hgrp_buf.cell(1, 0).symbol == "1");
-    assert(hgrp_buf.cell(0, 1).symbol == "a" && hgrp_buf.cell(2, 1).symbol == "█");
-    assert(hgrp_buf.cell(0, 3).symbol == "G" && hgrp_buf.cell(1, 3).symbol == "2");
-    assert(hgrp_buf.cell(0, 4).symbol == "b" && hgrp_buf.cell(2, 4).symbol == "█");
+    assert(hgrp_buf.cell(0, 0).symbol == "a" && hgrp_buf.cell(2, 0).symbol == "█");
+    assert(hgrp_buf.cell(2, 1).symbol == "G" && hgrp_buf.cell(3, 1).symbol == "1");
+    assert(hgrp_buf.cell(0, 3).symbol == "b" && hgrp_buf.cell(2, 3).symbol == "█");
+    assert(hgrp_buf.cell(2, 4).symbol == "G" && hgrp_buf.cell(3, 4).symbol == "2");
 
     // Marker.HalfBlock composition on Canvas: top-only, bottom-only, same-color full block, dual-color, overwrite.
     var hb_buf = ktui::buffer(ktui::rect(0, 0, 5, 1));
@@ -863,10 +910,60 @@ fn test_terminal() {
     assert(terminal.current.render_to_string() == "hello   ");
     assert(terminal.output.len > 6);
     assert(terminal.draw() { frame => frame.render_widget("hello"); });
-    assert(terminal.output == "\x1b[?25l");
+    assert(terminal.output.len == 0);
+}
+
+fn check_migration_helpers() {
+    var cell = ktui::Cell { symbol: "x", skip: true, .. };
+    cell.reset();
+    assert(cell == ktui::Cell { .. });
+    assert(ktui::Direction.Horizontal.perpendicular() == ktui::Direction.Vertical);
+    assert(ktui::proportional_padding(5) == ktui::symmetric_padding(10,5));
+    assert(ktui::horizontal_padding(0) == ktui::zero_padding());
+    assert(ktui::vertical_padding(1).top == ktui::uniform_padding(1).right);
+    let line, ok = ktui::into_single_line("alpha\r\n");
+    assert(ok && line == "alpha");
+    let multiline, single = ktui::into_single_line("a\nb\n");
+    assert(!single && multiline == "a\nb\n");
+    for symbol in ["​","　","\r\n"," "] {
+        assert(ktui::StyledGrapheme { symbol,ktui::style() }.is_whitespace());
+    }
+    assert(!ktui::StyledGrapheme { " ",ktui::style() }.is_whitespace());
+    let palette = ktui::accented_palette([0,1,2,3,4,5,6,7,8,9,10,11,12,13]);
+    let neutral = ktui::non_accented_palette([0,1,2,3,4,5,6,7,8,9]);
+    assert(palette.a700 == ktui::color_from_u32(13) && neutral.c900 == palette.c900);
+    assert(ktui::ScrollbarOrientation.HorizontalTop.is_horizontal());
+    assert(ktui::ScrollbarOrientation.VerticalRight.is_vertical());
+    var scroll = ktui::ScrollbarState { .. };
+    assert(scroll.is_at_start());
+    let gauge = ktui::line_gauge(0.5).with_gauge_style(ktui::styled(ktui::Color.Red).on(ktui::Color.Blue));
+    assert(gauge.filled_style.fg == ktui::Color.Red && gauge.unfilled_style.fg == ktui::Color.Blue);
+    var selection = ktui::TableState { .. };
+    selection.select_cell(2,1);
+    let r,c,selected = selection.selected_cell();
+    assert(selected && r == 2 && c == 1);
+    let cells = [ktui::table_cell(ktui::raw_text("ABCDE")).with_column_span(2),ktui::table_cell(ktui::raw_text("z"))];
+    let rows = [ktui::cell_row(cells)];
+    let widths = [ktui::length(2),ktui::length(2),ktui::length(1)];
+    var buf = ktui::buffer(ktui::rect(0,0,4,1));
+    var state = ktui::TableState { column_offset: 1, .. };
+    ktui::render_table(buf,buf.area,ktui::table(rows,widths),state);
+    assert(buf.render_to_string() == "AB z");
+    let big: u64 = 18446744073709551615;
+    assert(ktui::spark_ticks(ktui::sparkline_bar(big-1),big,524280) == 524279);
+    let bars = [ktui::absent_sparkline_bar(),ktui::absent_sparkline_bar(),
+        ktui::sparkline_bar(1).with_sparkline_bar_style(ktui::styled(ktui::Color.Blue)),
+        ktui::sparkline_bar(0).with_sparkline_bar_style(ktui::styled(ktui::Color.Red))];
+    buf.reset();
+    ktui::render_sparkline(buf,buf.area,ktui::sparkline_from_bars(bars)
+        .with_marker(ktui::Marker.Quadrant).with_absent_value("!",ktui::style()));
+    assert(buf.render_to_string() == "!▌  " && buf.cell(1,0).style.fg == ktui::Color.Red);
 }
 
 fn main() {
+    check_migration_helpers();
+    test_shadow_and_polygon();
+    test_steep_fill();
     test_block_and_paragraph();
     test_list_and_table();
     test_indicators();
@@ -875,4 +972,53 @@ fn main() {
     test_text_widgets();
     test_terminal();
     print("widget tests passed");
+}
+
+fn test_shadow_and_polygon() {
+    var buf = ktui::buffer(ktui::rect(0,0,8,5));
+    let base = ktui::rect(1,1,5,2);
+    buf.set_string(0,0,"abcdefgh",ktui::style().on(ktui::color_from_u32(0x234567)));
+    let shadow = ktui::Shadow { offset: ktui::Offset { -1,-1 },dimmed: true, .. };
+    buf.render_shadow_with(base,shadow) { translated,original,b =>
+        assert(translated == ktui::rect(0,0,5,2) && original == base);
+        b.set_symbol(1,0,"#");
+    };
+    assert(buf.symbol_at(0,0) == "a" && buf.symbol_at(1,0) == "#");
+    assert(buf.cell(0,0).style.bg == ktui::color_from_u32(0x112233));
+    assert(buf.cell(0,1).style.bg == ktui::Color.Black && buf.cell(1,1).style.bg == ktui::Color.Reset);
+    buf.reset();
+    ktui::render_canvas(buf,buf.area,ktui::canvas(0.0,7.0,0.0,4.0).with_canvas_marker(ktui::Marker.Block)) { ctx =>
+        let pts = [ktui::DataPoint { -2.0,1.0 },ktui::DataPoint { 5.0,1.0 },
+                   ktui::DataPoint { 5.0,3.0 },ktui::DataPoint { -2.0,3.0 }];
+        ctx.draw(ktui::CanvasArea { vertices: pts,fill: true, .. });
+        ctx.draw(ktui::CanvasArea { vertices: pts[..0], .. });
+        ctx.draw(ktui::CanvasFilledLine { from: ktui::DataPoint { 7.0,4.0 },to: ktui::DataPoint { 7.0,3.0 },baseline: 0.0, .. });
+    };
+    for y in 5 {
+        for x in 8 {
+            let filled = (y >= 1 && y <= 3 && x < 6) || x == 7;
+            assert(buf.symbol_at(x,y) == (if filled { "█" } else { " " }));
+        }
+    }
+}
+
+// The baseline crosses the segment at the column change. The first column
+// owns the Bresenham tie, but the baseline must be painted on both sides.
+fn test_steep_fill() {
+    let area = ktui::rect(3,2,2,7);
+    let chart = ktui::canvas(0.0,1.0,0.0,6.0).with_canvas_marker(ktui::Marker.Block);
+    let a = ktui::DataPoint { 0.0,6.0 };
+    let b = ktui::DataPoint { 1.0,0.0 };
+    for reverse in [false,true] {
+        var buf = ktui::buffer(area);
+        ktui::render_canvas(buf,area,chart) { ctx =>
+            let from = if reverse { b } else { a };
+            let to = if reverse { a } else { b };
+            ctx.draw_filled_line(from,to,3.0,ktui::styled(ktui::Color.Red));
+        };
+        for y in 7 {
+            assert(buf.symbol_at(3,2+y) == (if y <= 3 { "█" } else { " " }));
+            assert(buf.symbol_at(4,2+y) == (if y >= 3 { "█" } else { " " }));
+        }
+    }
 }

@@ -5,7 +5,8 @@ fn main() {
     var terminal = ktui::Terminal { .. };
     if !ktui::init(terminal) { return; }
     defer ktui::restore(terminal);
-    var displayed = ktui::civil_from_days(time_ns() / 86400000000000);
+    var displayed, local = ktui::local_date();
+    if !local { displayed = ktui::civil_from_days(time_ns() / 86400000000000); }
     var running = true;
     while running {
         let drawn = terminal.draw() { frame =>

@@ -1,0 +1,128 @@
+{
+  "revision": "f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a",
+  "suite": "mixed_shortages",
+  "total": 2160,
+  "differences": [
+    {
+      "index": 1225,
+      "label": "[9, 'Fill(0)', 9, 'Max(5)', 1] SpaceAround gap=0 budget=1",
+      "upstream": "1,1|2,0|2,0|2,0|2,0|",
+      "ktui": "1,0|1,0|1,0|1,0|1,1|",
+      "replays": [
+        "1,0|1,0|1,0|1,0|1,1|"
+      ]
+    },
+    {
+      "index": 1232,
+      "label": "[9, 'Fill(0)', 9, 'Max(5)', 1] SpaceAround gap=0 budget=8",
+      "upstream": "1,8|9,0|9,0|9,0|9,0|",
+      "ktui": "1,7|8,0|8,0|8,0|8,1|",
+      "replays": [
+        "1,7|8,0|8,0|8,0|8,1|"
+      ]
+    },
+    {
+      "index": 1233,
+      "label": "[9, 'Fill(0)', 9, 'Max(5)', 1] SpaceAround gap=0 budget=9",
+      "upstream": "1,9|10,0|10,0|10,0|10,0|",
+      "ktui": "1,8|9,0|9,0|9,0|9,1|",
+      "replays": [
+        "1,8|9,0|9,0|9,0|9,1|"
+      ]
+    },
+    {
+      "index": 1243,
+      "label": "[9, 'Fill(0)', 9, 'Max(5)', 1] SpaceAround gap=1 budget=1",
+      "upstream": "2,1|5,0|7,0|9,0|11,0|",
+      "ktui": "2,0|4,0|6,0|8,0|10,1|",
+      "replays": [
+        "2,0|4,0|6,0|8,0|10,1|"
+      ]
+    },
+    {
+      "index": 1851,
+      "label": "[Min(value=6), 9, 'Fill(65535)', Min(value=2), 9, Min(value=3)] SpaceBetween gap=0 budget=15",
+      "upstream": "1,6|7,1|8,0|8,2|10,3|13,3|",
+      "ktui": "1,6|7,2|9,0|9,2|11,2|13,3|",
+      "replays": [
+        "1,6|7,1|8,0|8,2|10,3|13,3|",
+        "1,6|7,2|9,0|9,2|11,2|13,3|"
+      ]
+    },
+    {
+      "index": 1870,
+      "label": "[Min(value=6), 9, 'Fill(65535)', Min(value=2), 9, Min(value=3)] SpaceBetween gap=1 budget=16",
+      "upstream": "1,6|8,2|11,0|12,2|15,3|19,3|",
+      "ktui": "1,6|8,3|12,0|13,2|16,2|19,3|",
+      "replays": [
+        "1,6|8,3|12,0|13,2|16,2|19,3|"
+      ]
+    },
+    {
+      "index": 1871,
+      "label": "[Min(value=6), 9, 'Fill(65535)', Min(value=2), 9, Min(value=3)] SpaceBetween gap=1 budget=17",
+      "upstream": "1,6|8,3|12,0|13,2|16,3|20,3|",
+      "ktui": "1,6|8,4|13,0|14,2|17,2|20,3|",
+      "replays": [
+        "1,6|8,4|13,0|14,2|17,2|20,3|"
+      ]
+    },
+    {
+      "index": 1888,
+      "label": "[Min(value=6), 9, 'Fill(65535)', Min(value=2), 9, Min(value=3)] SpaceAround gap=0 budget=16",
+      "upstream": "1,6|7,2|9,0|9,2|11,3|14,3|",
+      "ktui": "1,6|7,3|10,0|10,2|12,2|14,3|",
+      "replays": [
+        "1,6|7,3|10,0|10,2|12,2|14,3|"
+      ]
+    },
+    {
+      "index": 1889,
+      "label": "[Min(value=6), 9, 'Fill(65535)', Min(value=2), 9, Min(value=3)] SpaceAround gap=0 budget=17",
+      "upstream": "1,6|7,3|10,0|10,2|12,3|15,3|",
+      "ktui": "1,6|7,4|11,0|11,2|13,2|15,3|",
+      "replays": [
+        "1,6|7,3|10,0|10,2|12,3|15,3|",
+        "1,6|7,4|11,0|11,2|13,2|15,3|"
+      ]
+    },
+    {
+      "index": 1905,
+      "label": "[Min(value=6), 9, 'Fill(65535)', Min(value=2), 9, Min(value=3)] SpaceAround gap=1 budget=15",
+      "upstream": "2,6|10,1|13,0|15,2|19,3|24,3|",
+      "ktui": "2,6|10,2|14,0|16,2|20,2|24,3|",
+      "replays": [
+        "2,6|10,2|14,0|16,2|20,2|24,3|"
+      ]
+    },
+    {
+      "index": 1906,
+      "label": "[Min(value=6), 9, 'Fill(65535)', Min(value=2), 9, Min(value=3)] SpaceAround gap=1 budget=16",
+      "upstream": "2,6|10,2|14,0|16,2|20,3|25,3|",
+      "ktui": "2,6|10,3|15,0|17,2|21,2|25,3|",
+      "replays": [
+        "2,6|10,3|15,0|17,2|21,2|25,3|"
+      ]
+    },
+    {
+      "index": 1925,
+      "label": "[Min(value=6), 9, 'Fill(65535)', Min(value=2), 9, Min(value=3)] SpaceEvenly gap=0 budget=17",
+      "upstream": "1,6|7,3|10,0|10,2|12,3|15,3|",
+      "ktui": "1,6|7,4|11,0|11,2|13,2|15,3|",
+      "replays": [
+        "1,6|7,3|10,0|10,2|12,3|15,3|",
+        "1,6|7,4|11,0|11,2|13,2|15,3|"
+      ]
+    },
+    {
+      "index": 1942,
+      "label": "[Min(value=6), 9, 'Fill(65535)', Min(value=2), 9, Min(value=3)] SpaceEvenly gap=1 budget=16",
+      "upstream": "2,6|9,2|12,0|13,2|16,3|20,3|",
+      "ktui": "2,6|9,3|13,0|14,2|17,2|20,3|",
+      "replays": [
+        "2,6|9,2|12,0|13,2|16,3|20,3|",
+        "2,6|9,3|13,0|14,2|17,2|20,3|"
+      ]
+    }
+  ]
+}

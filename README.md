@@ -1,29 +1,24 @@
 # ktui
 
-`ktui` 是用 [K](https://github.com/kense-labs/klang) 编写的终端 UI 库，编程模型对标 [ratatui](https://github.com/ratatui/ratatui)：应用把组件绘制到双缓冲 `Buffer`，`Terminal` 计算差异，ANSI 后端只向终端发送变化的单元格。
+English · [简体中文](README.zh-CN.md)
 
-该实现不是 Rust 绑定，也不依赖 Rust/crossterm。绘制、文本、布局、组件、事件模型均由 K 提供；`src/native.c` 只封装操作系统 TTY、终端尺寸、输入序列和标准输出。
+Build terminal interfaces in [K](https://github.com/kense-labs/klang) on macOS, Linux and Windows. Draw widgets into a frame and let `Terminal` compare it with the previous frame. The ANSI backend writes just the changed cells and cursor state.
 
-## 功能
+K applications need the K toolchain and a C compiler. The [package configuration](ktui.build) includes a native adapter for terminal I/O and local dates. Rust is optional. You need it for upstream comparisons and the separate [Cargo compatibility package](compat/README.md) or [style adapters](interop/README.md).
 
-| 模块 | 内容 |
-| --- | --- |
-| `geometry` | `Position`、`Size`、`Rect`、`Margin`、`Padding`，裁剪/交集/并集/对齐、`clamp_position`、`rect_rows`、`rect_columns` |
-| `style` | 16 色、亮色、256 色、RGB、下划线颜色、9 种修饰符、样式合成 |
-| `unicode` / `text` | UTF-8 解码、终端列宽、组合字符、ZWJ emoji/旗帜/Hangul 聚合、`Span` / `Line` / `Text` |
-| `buffer` | 定宽单元格、宽字符占位、局部样式、缓冲区合并（`merge_buffer`）、结构差异、测试文本快照 |
-| `layout` / `symbols` | `Length`、`Percentage`、`Ratio`、`Min`、`Max`、`Fill`，六种 `Flex`、负间距重叠（`with_overlap`）、`centered` 居中辅助、Normal/Rounded/Double/Thick、边框合并和滚动条符号集 |
-| `terminal` / `backend` | 双缓冲、增量刷新、自动缩放、光标查询、Fullscreen/Inline/Fixed viewport、鼠标/焦点/粘贴控制 |
-| `event` | kitty/xterm 键盘协议、修饰键、Press/Repeat/Release、SGR/X10 鼠标、Resize、Focus、Bracketed Paste |
-| 基础组件 | `Block`（支持独立 `title_style` 与多组上下标题）、`Clear`、`Fill`、`Paragraph`（滚动、对齐、自动/单词换行、`line_count`） |
-| 集合组件 | 有状态 `List`、`Table`，选择项可见性滚动、滚动留白、`select_none`/`scroll_*_by`、表头/表尾、`Row.top_margin`、`HighlightSpacing`、2D 行/列/单元格选中与横向列滚动（`column_offset`）、列约束、Clamp/Wrap/跟随末项导航 |
-| 指示组件 | `Tabs`（支持左右内边距、分隔符与样式构造器）、多行 `Gauge`（`gauge_percent` 与默认百分比）、`LineGauge`、多行/反向 `Sparkline`、`Scrollbar`（符号集与独立箭头样式）、`ScrollbarState` |
-| 图形组件 | 垂直/水平及分组（`BarGroup`）`BarChart`、带轴标题/图例的 `Chart`（Scatter/Line，Dot/Block/HalfBlock/Braille）、`Canvas`（点、线、折线、矩形、圆、网格、`draw_label` 文本标签，支持 HalfBlock/Braille） |
-| 日历组件 | `Monthly`、`CalendarEventStore`、公历日期运算、ISO 周数、相邻月份、月/星期表头 |
+[Examples](EXAMPLES.md) · [Architecture](ARCHITECTURE.md) · [API index](API.md) · [Method index](METHODS.md) · [Ratatui migration and verification](PARITY.md)
 
-## 快速开始
+## Quick start
 
-要求 `k` 在 `PATH` 中。应用根文件声明本地包：
+With `k` on your PATH, run these commands from the repository root. Press `q` to quit the demo.
+
+```sh
+k run examples/hello.k
+k build examples/dashboard.k -o dashboard
+./dashboard
+```
+
+To use a local checkout, put `main.k` next to the `ktui` directory. Run `k run main.k` from that parent directory.
 
 ```k
 import ktui from "./ktui";
@@ -52,49 +47,37 @@ fn main() {
 }
 ```
 
-在本目录运行：
+Use `defer` to restore the screen, cursor and terminal mode on normal return and when a K exception unwinds. Each nested raw-mode acquisition needs a matching release. In callbacks managed by `ktui::run` or `ktui::run_with_options`, `ktui::panic(message)` runs callback defers and attempts to restore the terminal before aborting. A direct `abort`, a failed assertion or a forced process exit can bypass cleanup.
 
-```sh
-k run examples/hello.k
-k run examples/dashboard.k
-k run examples/inline.k
-k run examples/calendar.k
-```
+## What you can build
 
-构建独立程序：
+| Area | Features |
+| --- | --- |
+| Layout | Horizontal and vertical splits, six constraint types, seven flex modes, positive spacing, overlap, margins and spacer rectangles |
+| Text and color | Styled spans, lines and paragraphs, Unicode graphemes, wide cells, ANSI and RGB colors, Material and Tailwind palettes, HSL, HSLuv and Okhsv |
+| Input | Keyboard press, repeat and release, kitty and xterm sequences, mouse, resize, focus and bracketed paste |
+| Widgets | Blocks, titles, borders, shadows, lists, tables, tabs, gauges, sparklines, scrollbars and calendars |
+| Graphics | Grouped bar charts, line, scatter, area and bar plots, canvas layers, labels, shapes, maps and custom drawing |
+| Backends | Native ANSI output, in-memory `TestBackend`, custom synchronous writers, scrollback and cursor inspection |
 
-```sh
-k build examples/dashboard.k -o dashboard
-./dashboard
-```
+## Architecture
 
-始终用 `defer ktui::restore(terminal)` 恢复 termios、光标和普通屏幕。`init`/`restore` 支持嵌套原生模式计数，但应用仍应在每个退出路径调用 `restore`。
+Import `ktui` through the [package entry point](ktui.k). The four layers share a K namespace. Their source dependencies are checked by [isolated builds](tests/architecture.py).
 
-## Viewport
+| Layer | Responsibility |
+| --- | --- |
+| [Domain](src/domain) | Geometry, constraint solving, styles, text segmentation, cell buffers and events |
+| [Application](src/application) | Frame submission, viewports, resizing and backend contracts |
+| [Presentation](src/presentation) | Widgets, stateful rendering and composition |
+| [Infrastructure](src/infrastructure) | Native terminal sessions, POSIX and Windows I/O, ANSI output and local dates |
 
-默认 `init` 使用 Fullscreen。Inline 会查询当前光标位置、预留指定行数且不进入 alternate screen；Fixed 使用调用方给出的非零原点：
+Presentation and infrastructure depend on the application and domain layers. They can be built independently. See the [dependency diagram](ARCHITECTURE.md).
 
-```k
-var terminal = ktui::Terminal { .. };
-if !ktui::init_with_options(terminal, ktui::inline_options(5)) { return; }
-defer ktui::restore(terminal);
-```
+## Layout and drawing
 
-测试环境不查询真实光标，Inline 测试视口从 `(0,0)` 开始。`terminal_with_options` 可分别构造三种视口，`resize_viewport` 支持显式修改区域。
+`Length`, `Percentage`, `Ratio`, `Min`, `Max` and `Fill` describe how panes share space. Use `split_with_spacers` to inspect both panes and gaps. `with_overlap` allows neighboring panes to overlap. The single-threaded LRU cache keeps 500 layouts by default. `init_layout_cache(n)` clears and resizes it. Pass zero to disable it.
 
-Inline 应用可在视口上方插入日志而不清空或重绘 UI。`insert_before` 接收行数和绘制缓冲的闭包，`insert_before_lines` 是直接插入 `Line[]` 的快捷方式：
-
-```k
-assert(terminal.insert_before_lines([
-    ktui::raw_line("job completed"),
-]));
-```
-
-该操作使用 DECSTBM 局部滚动区。非 Inline 视口或插入行数为零时是无操作（`Inline(0)` 仅输出插入日志而不绘制底部 UI）。鼠标、焦点、粘贴捕获和光标可通过 `set_mouse_capture`、`set_paste_capture`、`set_focus_capture`、`show_terminal_cursor`、`set_terminal_cursor_position` 在运行时修改。
-
-## 绘制模型
-
-K 没有 trait；`render_widget` 和 `render_stateful_widget` 用静态重载达到相同调度效果：
+Inside a draw callback, pass the widget and its target rectangle to the frame.
 
 ```k
 let panel = ktui::bordered()
@@ -106,7 +89,9 @@ let p = ktui::paragraph("ready")
 frame.render_widget(p, frame.area());
 ```
 
-`Terminal` 是 K `root struct`，必须在局部或全局直接构造，再通过引用使用。除 `draw` 闭包外，也可手动获取帧并提交：
+Declare `Terminal` directly as a local or global K `root struct` and pass it by reference. `draw` checks the size, prepares a new frame, draws the widgets, computes updates and submits them with the cursor state. A successful submission advances the frame count. `try_draw` lets the callback cancel submission.
+
+For manual drawing, `flush` writes the diff and `swap_buffers` establishes the next baseline. Manage the cursor separately if needed.
 
 ```k
 var frame = terminal.get_frame();
@@ -115,15 +100,33 @@ assert(terminal.flush());
 terminal.swap_buffers();
 ```
 
-`flush` 只写出差异，`swap_buffers` 才将当前帧设为下一次比较的基线；手动调用时光标字段需按帧状态同步。每次 `draw`：
+`apply_buffer` submits a manually drawn frame with a hidden cursor. `apply_buffer_with_cursor` takes a cursor position. `completed_frame()` borrows the last successful frame. Read it before mutating the terminal again. Its `area` is the screen at submission time and `buffer.area` is the viewport.
 
-1. 非测试终端检查尺寸；
-2. 重置当前缓冲并执行绘制闭包；
-3. 与上一帧比较，串行化 ANSI 移动、SGR 和符号；
-4. 设置光标并原子写出本帧字节；
-5. 保存当前缓冲作为下一帧基线。
+### Viewports and scrollback
 
-测试终端不写 stdout，可读取 `terminal.output`，或通过 `terminal.current.render_to_string()` 检查快照：
+`init` defaults to fullscreen. Fixed viewports use a rectangle supplied by the caller. Inline mode reserves rows on the current screen, starting at column zero of the cursor row. It can overwrite existing text on that row. When needed, the screen scrolls to make room.
+
+```k
+var terminal = ktui::Terminal { .. };
+if !ktui::init_with_options(terminal, ktui::inline_options(5)) { return; }
+defer ktui::restore(terminal);
+```
+
+Use `init_with_cursor_position` to supply a known position. On POSIX, a cursor query waits up to 500 ms. The adapter buffers interleaved input and ignores apparent replies inside bracketed paste. If the 1,024-byte queue fills, the query fails and a late reply can reach the event stream.
+
+To add a log above an inline UI, call `insert_before` with a row count and drawing callback, or pass lines directly.
+
+```k
+assert(terminal.insert_before_lines([
+    ktui::raw_line("job completed"),
+]));
+```
+
+`Inline(0)` supports log insertion without a bottom UI. Insertion has no effect in other viewport modes. Use `set_viewport_height` to change the inline height. `window_size` reports character and pixel dimensions.
+
+### Testing a frame
+
+An in-memory terminal captures ANSI bytes in `terminal.output`. You can also assert the contents of the frame directly.
 
 ```k
 var terminal = ktui::Terminal { .. };
@@ -133,30 +136,211 @@ assert(terminal.draw() { frame => frame.render_widget("test"); });
 assert(terminal.current.render_to_string() == "test                \n                    \n                    \n                    ");
 ```
 
-## 文本与生命周期
+Use `TestBackend` for cursor state, committed cells and scrollback. A rejected frame leaves the frame count unchanged.
 
-`Span`、`Line`、`Text` 借用 UTF-8 字节切片。字符串字面量可直接使用；动态文本由应用状态持有，在绘制调用期间传入即可。切片数组也遵循 K 的生命周期规则：如果数组会被保存到后续语句，先单独绑定数组，再构造借用它的组件。
+```k
+var b = ktui::TestBackend { .. };
+b.test_backend(4, 1);
+var t = ktui::Terminal { .. };
+ktui::terminal(t, 4, 1);
+defer t.restore();
+var frame = t.get_frame();
+frame.render_widget("test");
+frame.set_cursor_position(ktui::Position { x: 3, y: 0 });
+assert(t.apply_buffer_to(b));
+b.assert_buffer_lines([ktui::raw_line("test")]);
+b.assert_cursor_position(ktui::Position { x: 3, y: 0 });
+assert(b.show_cursor_count == 1);
+```
+
+In this example only two log lines fit above the UI. The first line moves into scrollback.
+
+```k
+var b = ktui::TestBackend { .. };
+b.test_backend(4,3);
+var t = ktui::Terminal { .. };
+t.terminal_for(b,ktui::inline_options(1));
+defer t.restore();
+assert(t.draw_to(b) { frame => frame.render_widget("UI"); });
+assert(t.insert_before_to(b,3) { rows =>
+    rows.set_string(0,0,"one",ktui::style());
+    rows.set_string(0,1,"two",ktui::style());
+    rows.set_string(0,2,"last",ktui::style());
+});
+assert(b.scrollback.render_to_string() == "one ");
+assert(b.screen.render_to_string() == "two \nlast\nUI  ");
+```
+
+The test backend retains up to 65,535 history lines. `clear_to` clears the viewport while preserving the cursor, `set_viewport_height_to` changes the inline height, and `autoresize_to` synchronizes dimensions immediately.
+
+## Text, buffers and lifetimes
+
+`Span`, `Line` and `Text` borrow UTF-8 data. Keep dynamically built text and arrays alive through rendering. Bind arrays before constructing a widget that borrows them.
 
 ```k
 let cells = [ktui::raw_text("name"), ktui::raw_text("value")];
 let row = ktui::text_row(cells);
 ```
 
-`Cell.symbol` 最多存 32 字节，可覆盖常见组合重音、旗帜、肤色修饰和 ZWJ emoji；超长 grapheme cluster 会省略放不下的后续字节。实现包含常用 grapheme 聚合和 Hangul 组合规则，但不是完整的 Unicode UAX #29 分段器，宽度仍使用内置 Unicode 区间表。
+Use `cell_row` for column spans. Zero skips the cell and a large span stops at the table boundary.
 
-## 测试
-
-```sh
-./tests/run.sh
-python3 tests/native_pty.py  # POSIX：真实伪终端集成测试
+```k
+let heading = [ktui::table_cell(ktui::raw_text("总计")).with_column_span(2)];
+let rows = [ktui::cell_row(heading)];
+let widths = [ktui::length(8), ktui::length(8)];
+frame.render_widget(ktui::table(rows, widths).with_flex(ktui::Flex.Center));
 ```
 
-测试覆盖几何、布局、样式、grapheme/宽字符、边框合并、精确组件输出、有状态选择、图表/画布、日期与日历、三种 viewport、Inline 局部滚动插入、手动渲染、ANSI 后端和第二帧零差异。PTY 测试实际启动 Inline 示例及事件探针，模拟光标响应、插入日志，并发送 kitty/xterm 键、鼠标、粘贴和 UTF-8 输入。原生层在 macOS/Linux POSIX 路径使用 `termios`/`poll`/`ioctl`，Windows 路径使用 Console API；Windows 仍应在目标平台 CI 再验证。
+- A string widget draws one line. Use `paragraph` or `raw_text` for multiline text. Horizontal paragraph scrolling affects unwrapped, left-aligned lines.
+- Segmentation follows [Unicode 17 extended grapheme rules](https://www.unicode.org/reports/tr29/tr29-47.html). Width calculations use unicode-width 0.2.3 rules. Individual terminals and fonts can disagree.
+- `Cell.symbol` holds up to 32 bytes inline. The buffer owns any remaining bytes. Use `symbol_at` to read a whole glyph and `copy_glyph` to copy it with its style. `buf.area` defines the visible bounds.
+- Consume borrowed `CellUpdate` values before the next draw. Preserve their order, including wide-glyph cleanup. `try_append_codepoint` can reserve additional cells when a variation selector changes a glyph's width.
+- `each_position` visits a rectangle in row order. `each_styled_grapheme` visits a span or line. Keep the source stable while `each_diff` runs.
 
-## 与 ratatui 的边界
+### Collections and indicators
 
-- API 采用 K 的构造器、UFCS 和静态重载，不追求 Rust 源码兼容。
-- Fullscreen、Inline、Fixed 及 Inline `insert_before` 已可用；Rust 第三方 backend trait 的通用对象接口未复刻。
-- 布局实现确定性的约束分配与 `Max` 重分配，不使用 cassowary；复杂冲突约束的优先级结果可能与 ratatui 不同。
-- 事件是同步轮询，不含异步 event stream；Windows 粘贴由控制台键盘事件表达。
-- Calendar 已内置，使用纯 K `Date` 而非 jiff。Logo/Mascot 和实验性 `WidgetRef` 不属于当前组件集。
+Lists display complete items by default. Enable `with_partial_items()` to show a clipped final item. Set `with_item_count` when navigating before the first draw. Lists and tables have no highlight symbol by default.
+
+Tables can clip the final row. An empty constraint array lets the table infer the column count. Set `TableState.column_offset` directly or enable `table.auto_scroll_columns` to follow selection. Use `Clear` first when drawing over existing content.
+
+Braille sparklines combine two samples per cell. `with_max(0)` sets an explicit zero maximum. Omit it for automatic scaling. `horizontal_bar_chart` places values at the start of each bar.
+
+## Borrowed widgets and composition
+
+`widget_ref` borrows a string or widget. `widget_stack` assigns children to layout slots, while `widget_layers` draws children in sequence over the same area. An empty reference reserves its slot. Keep the children and layout constraints alive for the entire draw.
+
+The next two complete programs use the same relative import as the examples directory. Save each in a subdirectory of the repository. Here two slots share a list but keep independent selection and scroll state.
+
+```k
+import ktui from "..";
+
+fn main() {
+    var t = ktui::Terminal { .. };
+    t.terminal(8,2);
+    defer t.restore();
+    let items = [ktui::list_item("a"),ktui::list_item("b"),ktui::list_item("c")];
+    let list = ktui::List { items: items,highlight_symbol: ">",.. };
+    var states = [ktui::ListState { selected: 0,.. },ktui::ListState { selected: 2,.. }];
+    let children = [ktui::widget_slot(0),ktui::widget_slot(1)];
+    let widths = [ktui::fill(),ktui::fill()];
+    let tree = ktui::widget_stack(children,ktui::horizontal(widths));
+    assert(t.draw() { frame =>
+        frame.render_widget_tree(tree,frame.area()) { id,area,f =>
+            f.render_stateful_widget_ref(list,states[id],area);
+        };
+    });
+    assert(t.current.render_to_string() == ">a   b  \n b  >c  ");
+}
+```
+
+`widget_slot(id)` passes an application-defined ID to the rendering callback. Unbound slots remain empty. For homogeneous widgets, `render_stateful_stack` pairs widgets with state values. See [mixed widgets](examples/widget_ref_container.k) and [lifetime tests](tests/widget_lifetimes.py).
+
+## Custom backends
+
+Provide a size function and a submission callback. The callback borrows a `BackendFrame` and returns whether the entire frame was accepted. This example counts the cell updates needed for two identical frames.
+
+```k
+import ktui from "..";
+
+struct Counter { updates: i64 = 0 }
+fn measure(b: const Counter&) -> ktui::Size { ktui::Size { 12,1 } }
+fn submit(b: Counter&, packet: ktui::BackendFrame) -> bool {
+    b.updates += packet.updates.len;
+    return true;
+}
+
+fn main() {
+    var t = ktui::Terminal { .. };
+    var b = Counter { .. };
+    t.terminal_for(b,ktui::fullscreen_options(),measure);
+    defer t.restore();
+    for i in 2 {
+        assert(t.draw_to(b,measure,submit) { frame => frame.render_widget("steady"); });
+    }
+    assert(b.updates == 12);
+}
+```
+
+An ANSI backend can write `packet.ansi` synchronously. A cell-oriented backend applies `clear_previous`, `clear_current`, the ordered updates, then cursor position and visibility. Rejection invalidates the baseline and cursor cache for the next draw. `terminal_for` leaves device modes alone. See the [mirror backend](tests/custom_backend.k) and [retry tests](tests/terminal.k).
+
+## Examples
+
+From the repository root, try a dashboard, the layout explorer or a plot.
+
+```sh
+k run examples/plot.k -- demo --unicode false --tick-rate 100
+k run examples/demo2.k
+k run examples/explorer.k -- flex
+```
+
+- `k run examples/lists.k -- table` lets you select rows and columns with the arrow keys. Add `--offline` for fixed data.
+- `k run examples/lists.k -- async-github --offline` displays sample pull requests. Without `--offline` the demo uses `curl` to fetch public pull requests and is subject to GitHub's anonymous rate limit.
+- `k run examples/plot.k -- volatility-surface` plots a simulated surface. Rotate with the arrow keys, zoom with `z` and `x`, and pause with Space.
+- `k run examples/errors.k -- tracing` keeps the ten latest events. Adding `--log` appends keystrokes to `tracing.log`. Avoid entering sensitive text. Paste events record only their byte count.
+- `k run examples/errors.k -- panic` exercises cleanup. Press `p` for a managed panic, `h` then `p` for a catchable exception, `e` for an ordinary error or `q` to exit normally.
+
+The [inline demo](examples/inline.k) runs ten simulated downloads on four K worker threads. The main thread owns the terminal. Compile it first because the TinyCC runner cannot execute the worker threads.
+
+```sh
+k build examples/inline.k -o /tmp/ktui-inline
+/tmp/ktui-inline --quick
+```
+
+On Windows, build with `k build examples/inline.k -o inline.exe` and run `.\inline.exe --quick`. Press `q` or Ctrl+C to cancel. See the [example catalogue](EXAMPLES.md) for other modes.
+
+## Tests
+
+For macOS or Linux, run these commands from the repository root in an active Python virtual environment.
+
+```sh
+python3 -m pip install -r tests/requirements.txt
+./tests/run.sh
+python3 tests/widget_lifetimes.py
+python3 tests/native_pty.py
+python3 tests/apps_pty.py
+```
+
+On Windows, install K and its standard library outside the project directory. The native tests need the directory containing `klang.h` and a C compiler. Add `--cc zig` to use Zig.
+
+```powershell
+python tests/regression.py
+python tests/widget_lifetimes.py
+python tests/windows.py --include "<directory containing klang.h>"
+```
+
+The native Windows tests create isolated consoles and exercise input, UTF-8, resizing, cursor state, worker completion and cancellation, and panic cleanup. ConPTY resizing requires a Windows host that implements `ResizePseudoConsole`.
+
+### Ratatui comparisons
+
+The [verification script](tests/verify.sh) also requires Rust and a clean checkout of the pinned upstream revision. Run it in the Python environment above.
+
+```sh
+git clone https://github.com/ratatui/ratatui.git ../ratatui-reference
+git -C ../ratatui-reference checkout --detach f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a
+./tests/verify.sh ../ratatui-reference --jobs 3
+```
+
+Default comparisons allow a complete upstream replay to match an input with multiple observed outputs. `--strict` fails on first-run differences and includes the live dense-layout stress tests. `--live-dense` adds those stress tests to the default comparison. See [PARITY.md](PARITY.md) for the exact scope, counterexamples and reproduction commands.
+
+## Migration status
+
+The K API uses constructors, static overloads and borrowed callbacks. Port applications through [the API index](API.md) and [method index](METHODS.md). The [optional Rust package](compat/README.md) supports a subset of layout, style, text, buffer and widget APIs. Rust terminal backends and arbitrary third-party trait objects still require porting.
+
+- The layout solver handles common cases analytically and uses a weighted simplex solver for selected conflicts. The tableau has an 8 MiB limit. Unsupported or nonconvergent cases can fall back to analytic allocation.
+- Large `SpaceAround` layouts account for both the number of `Min` panes and their fixed `Length` neighbors. Tests cover positive gaps, overlap, partial-cell rounding and layouts with up to 65,535 panes.
+- Input uses synchronous polling. `poll_event_checked` distinguishes timeouts and input errors. Windows delivers pasted characters as keyboard records. Handle both press and repeat events for held keys.
+- Calendar dates range from year −9999 through 9999. Month and weekday names are in English.
+
+### Verification snapshot
+
+| Check | Result |
+| --- | --- |
+| Independent layer builds | 4 passed |
+| Windows 11 x64 | 8 console tests, 15 regressions, 5 compile checks, 13 snapshots and 4 lifetime checks passed |
+| POSIX end-to-end | 67 scenarios each on macOS and Linux ARM64 |
+| Layout fixtures | 760 matched |
+| Formal verification | 327 model obligations passed. Layout certificates cover 41,453 inputs cumulatively |
+
+In the latest run of 65 regular suites, 137,995 of 138,287 inputs matched on the first completed comparison. All 292 differences matched on replay with the same inputs. Two upstream timeouts required retries. Strict first-run equality remains open. Of the 287 layout differences, all 287 K outputs and 286 upstream outputs passed the independent optimality check. The joint audit failed on [one upstream frame](tests/audits/f711172-zero-runs/mixed-min).
+
+Full replacement remains in progress. In the latest live dense-layout run, 13 of 24 upstream calls matched, 10 timed out and one reported `ObjectiveUnbounded`. All 24 K frames had independent unique-optimum certificates for the captured constraints. These certificates cover the model and tested inputs. They do not establish first-run equality or verify every K and C execution path.

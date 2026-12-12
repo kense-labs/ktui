@@ -1,0 +1,33 @@
+[package]
+name = "ratatui"
+version = "0.30.2"
+edition = "2024"
+publish = false
+description = "Rust compatibility API backed by ktui"
+links = "ktui"
+
+[features]
+unstable-widget-ref = []
+unstable-rendered-line-info = []
+palette = ["ktui-style/palette"]
+anstyle = ["dep:anstyle", "ktui-style/anstyle"]
+std = ["strum/std"]
+default = ["std", "layout-cache", "underline-color", "macros"]
+macros = []
+underline-color = []
+layout-cache = ["dep:lru"]
+serde = ["dep:serde","ktui-style/serde","compact_str/serde","bitflags/serde"]
+
+[dependencies]
+bitflags = "2"
+unicode-truncate = { version = "3", default-features = false }
+compact_str = "0.10"
+anstyle = { version = "1.0.3", optional = true }
+unicode-width = "0.2.3"
+strum = { version = "0.28", features = ["derive"] }
+serde = { version = "1", features = ["derive"], optional = true }
+lru = {version = "0.19", optional = true}
+ktui-style = { path = "../interop" }
+
+[build-dependencies]
+cc = "1"

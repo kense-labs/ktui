@@ -1,0 +1,342 @@
+"""Frame transaction model for flush_with, apply_buffer_to and try_draw_to.
+
+A successful synchronous backend applies every supplied update. A rejected
+write may have changed any cell. The transaction model tracks one drawable
+column. The retry model below also covers complete multi-column glyphs.
+Skip and style semantics are tested separately. Frame count excludes u64
+wraparound. Resize happens before rendering, as in try_draw_to.
+"""
+from z3 import And, Bools, If, Implies, Ints, Not, Or
+from common import prove
+
+active, rendered, accepted, valid, known, visible, pending = Bools(
+    "active rendered accepted valid known visible pending")
+count, old, target, partial, next_target, screen = Ints(
+    "count old target partial next_target screen")
+attempt = And(active, rendered)
+commit = And(attempt, accepted)
+failure = And(attempt, Not(accepted))
+new_count = If(commit, count+1, count)
+new_visible = If(commit, pending, visible)
+new_base = If(commit, target, old)
+new_valid = If(attempt, accepted, valid)
+new_known = If(attempt, accepted, known)
+prove("an aborted render preserves the pre-render baseline and visibility",
+      [Not(attempt)], And(new_count == count, new_base == old, new_valid == valid,
+                          new_known == known, new_visible == visible))
+prove("a rejected submission invalidates both diff and cursor caches",
+      [failure], And(Not(new_valid), Not(new_known), new_visible == visible,
+                     new_count == count, new_base == old))
+prove("a successful submission commits exactly one frame",
+      [commit, count >= 0, count < 2**64-1],
+      And(new_count == count+1, new_count < 2**64, new_visible == pending,
+          new_valid, new_known, new_base == target))
+
+# If the old baseline is known, the device matches it at this cell.
+write = Or(Not(valid), old != target)
+after = If(commit, If(write,target,screen), If(failure,partial,screen))
+prove("a committed cell matches the new baseline after a delta or full write",
+      [commit, Implies(valid,screen == old)], after == new_base)
+retry_write = Or(Not(new_valid), new_base != next_target)
+retry = If(retry_write,next_target,after)
+prove("a successful retry overwrites any partial single-cell result",
+      [failure], And(retry_write, retry == next_target))
+
+# Inline repaint clears the union of both visible suffixes on resize.
+top, previous, height, y = Ints("top previous height y")
+start = If(top < previous,top,previous)
+prove("inline clear covers both visible suffixes without touching earlier rows",
+      [0 <= top, 0 <= previous, 0 <= y, y < height, height <= 65535],
+      And(start < height, start <= y, y < height) == Or(y >= top,y >= previous))
+
+# Windows: a cut at a UTF-8 continuation byte must be moved back to the
+# preceding lead byte. In a well-formed sequence there are at most three.
+offset, remaining = Ints("offset remaining")
+chunk = 4096
+for i in range(4):
+    # At iteration i the examined byte is (4096-i), a continuation iff
+    # the cut was more than i bytes after the current scalar started.
+    chunk = If(And(chunk == 4096-i, offset > i),chunk-1,chunk)
+taken = If(chunk > 4092,chunk,4096)
+prove("Windows UTF-8 conversion ends at a scalar boundary and advances",
+      [remaining > 4096, offset >= 0, offset <= 3],
+      And(taken == 4096-offset, taken >= 4093, taken <= 4096, taken < remaining))
+origin, last, local = Ints("origin last local")
+win = [0 <= origin, origin <= last, last <= 32767, 0 <= local, local <= last-origin]
+absolute = origin+local
+prove("Win32 cursor placement round-trips within a scrolled window",
+      win, And(absolute >= origin, absolute <= last, absolute <= 32767,
+               absolute-origin == local))
+raw, = Ints("raw")
+normalized = If(raw < origin,0,raw-origin)
+prove("Win32 mouse coordinates cannot underflow the visible origin",
+      [0 <= origin, origin <= 32767, -32768 <= raw, raw <= 32767],
+      And(normalized >= 0, normalized <= 32767,
+          Implies(raw >= origin, normalized+origin == raw)))
+
+# Induction step for a full retry on a row tiled by complete glyphs. The
+# prefix [0,frontier) is correct, and no old glyph crosses the frontier.
+# A write retires intersecting old glyphs and assigns its entire footprint.
+# This models TestBackend, not byte-level terminal emulation or Skip cells.
+frontier, width, columns, chosen, left, right = Ints(
+    "frontier glyph_width columns chosen old_left old_right")
+end = frontier+width
+row = [columns > 0, columns <= 65535, frontier >= 0, width > 0, end <= columns,
+       left >= 0, left < right, right <= columns, Or(right <= frontier, left >= frontier)]
+overlap = And(left < end, right > frontier)
+prove("retiring an overlapping old glyph cannot damage the committed prefix",
+      row + [overlap], left >= frontier)
+prove("no surviving old glyph straddles the next retry frontier",
+      row + [Not(overlap)], Or(right <= frontier, left >= end))
+
+# A deferred VS16 lead is installed last, after clearing the tail. The
+# old partial value, blank and target are arbitrary symbolic cell values.
+blank, = Ints("blank")
+defer_lead, = Bools("defer_lead")
+cleared = If(And(defer_lead, chosen > frontier, chosen < end), blank, partial)
+retired = If(And(overlap, chosen >= left, chosen < right), blank, cleared)
+painted = If(And(chosen >= frontier, chosen < end), target, retired)
+prove("full retry extends the correct prefix by one complete glyph",
+      row + [failure, chosen >= 0, chosen < end, Implies(chosen < frontier, partial == target)],
+      And(Not(new_valid), painted == target, columns-end >= 0, columns-end < columns-frontier))
+
+# Inline reservation. The logical height may exceed the physical screen.
+# A supplied cursor can be stale after the screen shrinks.
+rows, requested, cursor, delta = Ints("screen_rows requested cursor_row previous_offset")
+u16 = [v >= 0 for v in (rows,requested,cursor,delta)] + [
+    v <= 65535 for v in (rows,requested,cursor,delta)]
+lines = If(requested > delta, requested-delta-1, 0)
+free = If(cursor < rows, rows-cursor-1, 0)
+missing = If(lines > free, lines-free, 0)
+raw_top = If(cursor > missing+delta, cursor-missing-delta, 0)
+actual = If(requested < rows, requested, rows)
+origin = If(raw_top+actual > rows, rows-actual, raw_top)
+prove("inline reservation clips stale cursor and oversized height to the screen", u16,
+      And(lines >= 0, lines <= 65535, origin >= 0, origin+actual <= rows))
+prove("valid cursor never needs additional clipping after reserving lines",
+      u16 + [cursor < rows], raw_top == origin)
+
+# insert_before_to. The sequence above the new viewport is the retained
+# suffix of (old prefix ++ inserted lines). For each position in that
+# concatenation prove both its destination and its order.
+first, size, amount, index = Ints("inline_origin inline_rows inserted_rows stream_index")
+fit = [rows > 0, rows <= 65535, first >= 0, size >= 0, first+size <= rows,
+       amount > 0, amount <= 65535]
+room = rows-first-size
+shift = If(amount < room, amount, room)
+new_top = first+shift
+excess = amount-shift
+discard = If(excess < first, excess, first)
+skipped = excess-discard
+remaining = first-discard
+prove("insertion pushes the viewport down only as far as its bottom fits", fit,
+      And(first <= new_top, new_top+size <= rows, excess >= 0,
+          new_top+excess == first+amount, skipped >= 0, skipped <= amount))
+stream = fit + [index >= 0, index < first+amount]
+is_old = index < first
+in_history = If(is_old, index < discard, index-first < skipped)
+history_index = If(is_old, index, discard+index-first)
+screen_index = If(is_old, index-discard, remaining+index-first-skipped)
+prove("overflow enters history exactly once in stream order", stream,
+      And(in_history == (index < excess), Implies(in_history, history_index == index)))
+prove("kept prefix and inserted lines fill the visible interval in order", stream,
+      Implies(Not(in_history), And(screen_index == index-excess, screen_index >= 0,
+                                   screen_index < new_top)))
+prove("full-height insertion preserves every visible row", fit + [size == rows],
+      And(new_top == 0, skipped == amount, discard == 0))
+
+# append_history bounds its allocation, keeps the most recent old rows
+# and excludes the oldest incoming rows when a scroll exceeds the limit.
+prior, incoming, available, line = Ints("history_height incoming available line")
+history = [prior >= 0, prior <= 65535, incoming > 0, available >= 0, available <= incoming]
+added = If(incoming > 65535, 65535, incoming)
+keep = If(prior+added > 65535, 65535-added, prior)
+skip = incoming-added
+lost = prior-keep+skip
+prove("scrollback retains exactly the latest 65535 rows or all available rows",
+      history, And(keep >= 0, keep <= prior, keep+added <= 65535,
+                   lost == If(prior+incoming > 65535, prior+incoming-65535, 0)))
+dest = keep+line-skip
+prove("retained history source maps to an in-bounds destination",
+      history + [line >= skip, line < available],
+      And(dest >= keep, dest < keep+added, dest == prior+line-lost))
+
+# Resize and clear only invalidate the diff baseline. A reallocation of
+# current cannot publish an unaccepted frame or change the completed extent.
+old_extent, next_extent = Ints("old_extent next_extent")
+invalidated, = Bools("invalidated")
+baseline_valid = And(valid, Not(invalidated))
+publish = If(commit, next_extent, old_extent)
+prove("resize followed by cancellation or rejection keeps the completed frame",
+      [invalidated, Not(commit), old_extent != next_extent],
+      And(Not(baseline_valid), new_base == old, publish == old_extent, new_count == count))
+
+# append_inserted_lines restarts x at the next row. prepare_inserted_rows
+# clips its flattened cursor to that row's end. For each in-row column,
+# both loops agree whether the column is obscured, including ForcedWidth.
+base, extent, lead, wide, col = Ints("insert_base extent lead wide col")
+inside = [base >= 0, base <= 65535**2, extent > 0, extent <= 65535,
+          lead >= 0, lead < extent, wide >= 0, wide <= 65535, col >= 0, col < extent]
+advance = If(wide > 0, wide, 1)
+after_lead = lead+advance
+stop = If(base+after_lead > base+extent, base+extent, base+after_lead)
+prove("inserted glyph never suppresses the first cell of the following row", inside,
+      And(stop > base+lead, stop <= base+extent, after_lead < 2**63))
+prove("ANSI and memory insertion hide the same columns in each row", inside,
+      And(col > lead, col < after_lead) == And(base+col > base+lead, base+col < stop))
+
+# Mouse tracking is independent of drawing. DECSET 1003 requests motion
+# even with no button held. A successful transition back to drag mode
+# keeps mouse capture, whereas disabling capture drops both capabilities.
+capture, motion, change_motion, enable, written = Bools(
+    "capture motion change_motion enable written")
+tracking = [Implies(motion,capture)]
+requested_capture = If(change_motion,Or(enable,capture),enable)
+requested_motion = If(change_motion,enable,And(enable,motion))
+capture_after = If(written,requested_capture,capture)
+motion_after = If(written,requested_motion,motion)
+prove("all-motion tracking always requires capture", tracking,
+      Implies(motion_after,capture_after))
+prove("disabling mouse capture stops movement events",
+      tracking+[written,Not(change_motion),Not(enable)],
+      And(Not(capture_after),Not(motion_after)))
+prove("return to drag tracking retains the capture mode",
+      tracking+[written,motion,change_motion,Not(enable)],
+      And(capture_after,Not(motion_after)))
+prove("failed mouse control writes preserve both cached flags",
+      tracking+[Not(written)], And(capture_after==capture,motion_after==motion))
+
+# Inline download example. Each completed slot is refilled immediately when
+# the queue is nonempty. These are discrete transitions, not wall-clock bounds.
+sent, finished, running = Ints("sent finished running")
+pool = [finished >= 0, finished < sent, sent <= 10, running == sent-finished,
+        running <= 4, Or(sent == 10, running == 4)]
+reassign = If(sent < 10, 1, 0)
+new_sent = sent + reassign
+new_running = running - 1 + reassign
+prove("a completed download preserves pool size and queue accounting", pool,
+      And(new_running >= 0, new_running <= 4, new_sent <= 10,
+          new_running == new_sent-(finished+1), Or(new_sent == 10, new_running == 4)))
+prove("the last active download leaves all ten finished", pool,
+      (new_running == 0) == (finished+1 == 10))
+elapsed, size = Ints("elapsed_ms download_size")
+done = elapsed / 100 * 10
+clock = [elapsed >= 0, size >= 0, size < 1000]
+prove("incomplete slots always have a nonzero progress denominator",
+      clock+[done < size], And(size > 0, done >= 0))
+prove("ten elapsed seconds suffice for any simulated download",
+      clock+[elapsed >= 10000], done >= size)
+
+# Win32 KEY_EVENT_RECORD batches are decoded once. Each later poll of
+# the batch emits one saved scalar before it may read another record.
+repeats, emitted, left = Ints("win_repeats win_emitted win_left")
+batch = [repeats >= 2, repeats <= 65535, emitted >= 1, left >= 0,
+         emitted+left == repeats]
+prove("initial Windows repeat remainder fits a WORD",
+      [repeats >= 2, repeats <= 65535],
+      And(repeats-1 >= 1, repeats-1 <= 65534))
+prove("one poll consumes exactly one pending Windows repeat",
+      batch+[left > 0],
+      And(left-1 >= 0, left-1 < left, emitted+1 <= 65535,
+          emitted+1+(left-1) == repeats))
+prove("the following record is eligible exactly after the last repeat",
+      batch, (left == 0) == (emitted == repeats))
+depth, = Ints("win_raw_depth")
+after_restore = If(depth == 1,0,left)
+prove("only the outermost Windows restore clears pending repeats",
+      batch+[left > 0, depth >= 1],
+      And((after_restore == 0) == (depth == 1), Implies(depth > 1, after_restore == left)))
+high, low = Ints("win_high_surrogate win_low_surrogate")
+scalar = 65536+(high-0xD800)*1024+low-0xDC00
+prove("a decoded Windows surrogate pair is a supplementary Unicode scalar",
+      [high >= 0xD800, high <= 0xDBFF, low >= 0xDC00, low <= 0xDFFF],
+      And(scalar >= 65536, scalar <= 0x10FFFF,
+          (scalar-65536)/1024+0xD800 == high, (scalar-65536)%1024+0xDC00 == low))
+
+# POSIX incremental input. The pending ring also holds bytes read in
+# the same block as the paste terminator, including the following event.
+head, queued, index = Ints("pending_head pending_len pending_index")
+capacity = 1024
+ring = [head >= 0, head < capacity, queued >= 0, queued <= capacity]
+tail = (head+queued)%capacity
+prove("pending append cannot overwrite unread input",
+      ring+[queued < capacity, index >= 0, index < queued],
+      And(tail >= 0, tail < capacity, tail != (head+index)%capacity))
+prefix, report = Ints("query_prefix cursor_report")
+during_query = ring + [prefix >= 0, report >= 6, report <= 67,
+                       queued + prefix + report <= capacity]
+retained = queued + prefix + report - report
+prove("retiring a cursor report preserves the buffered and interleaved prefix",
+      during_query + [index >= 0, index < queued+prefix],
+      And(retained >= queued, retained < capacity, index < retained,
+          (head+retained)%capacity != (head+index)%capacity))
+# At the start of a query both counters are zero. Each read appends
+# one byte. A candidate restarts on ESC, extends on valid input, or
+# resets on rejection. A final R can only remove the current suffix.
+read_count, candidate = Ints("query_read candidate_len")
+restart, extend = Bools("query_escape query_extend")
+next_candidate = If(restart, 1, If(extend, candidate+1, 0))
+prove("a cursor candidate cannot retire bytes queued before the query",
+      ring + [read_count >= 0, queued+read_count < capacity,
+              candidate >= 0, candidate <= read_count],
+      And(next_candidate >= 0, next_candidate <= read_count+1,
+          queued+read_count+1 <= capacity,
+          queued+read_count+1-(candidate+1) >= queued))
+new_head = (head+1)%capacity
+prove("consuming one byte leaves subsequent pending bytes in order",
+      ring+[index >= 1, index < queued],
+      (new_head+index-1)%capacity == (head+index)%capacity)
+prove("a rejected continuation can be returned to the same ring slot",
+      ring+[queued > 0],
+      And(queued-1 < capacity, If(new_head == 0,capacity-1,new_head-1) == head))
+size, allocated = Ints("paste_size paste_capacity")
+grow = If(allocated == 0,256,2*allocated)
+prove("paste growth leaves space for the next byte without size_t wrap",
+      [allocated >= 0, size == allocated, allocated <= (2**64-1)//2],
+      And(size < grow, grow <= 2**64-1))
+prove("the six-byte paste terminator lies wholly in initialized storage",
+      [size >= 6, size <= allocated], And(size-6 >= 0, size-6+5 < allocated))
+now, deadline, ambiguity = Ints("input_now input_deadline ambiguity_deadline")
+poll_slice = If(deadline-now < 50,deadline-now,50)
+delay = If(ambiguity-now < poll_slice,If(ambiguity > now,ambiguity-now,0),poll_slice)
+prove("escape disambiguation never extends a finite poll wait",
+      [now >= 0, deadline > now, ambiguity > 0],
+      And(delay >= 0, delay <= 50, now+delay <= deadline,
+          If(ambiguity > now, now+delay <= ambiguity, delay == 0)))
+a,b,c,d = Ints("utf_first utf_second utf_third utf_fourth")
+continuations = [b >= 128,b < 192,c >= 128,c < 192,d >= 128,d < 192]
+two = (a-192)*64+b-128
+three = ((a-224)*64+b-128)*64+c-128
+four = (((a-240)*64+b-128)*64+c-128)*64+d-128
+prove("two-byte input cannot encode an ASCII character",
+      continuations+[a >= 194,a <= 223], And(two >= 128,two <= 2047))
+prove("three-byte input excludes overlong forms and surrogate scalars",
+      continuations+[a >= 224,a <= 239,Implies(a == 224,b >= 160),Implies(a == 237,b <= 159)],
+      And(three >= 2048,three <= 65535,Or(three < 0xD800,three > 0xDFFF)))
+prove("four-byte input produces only supplementary Unicode scalars",
+      continuations+[a >= 240,a <= 244,Implies(a == 240,b >= 144),Implies(a == 244,b <= 143)],
+      And(four >= 65536,four <= 0x10FFFF))
+
+
+# A native run starts with one raw-mode acquisition. Model the release
+# request, not the OS's ability to restore a detached terminal. Session
+# panic is a nonlocal return to session_body. A foreign exception instead
+# unwinds through run_with_options, reaching only the deferred restore.
+early, foreign, fatal, output_ok, mode_ok = Bools(
+    "manual_restore foreign_throw session_panic reset_output_ok reset_mode_ok")
+session = [depth >= 1, depth < 2**31, Not(And(foreign, fatal))]
+explicit = And(Not(early), Not(foreign))
+deferred = And(Not(early), Not(explicit), Not(fatal))
+released = If(early,1,0)+If(explicit,1,0)+If(deferred,1,0)
+prove("each initialized session requests one raw release across all exits",
+      session, And(released == 1, depth-released >= 0,
+                   (depth-released == 0) == (depth == 1)))
+before_abort = If(early,1,0)+If(explicit,1,0)
+prove("the fatal branch never relies on deferred cleanup after abort",
+      session+[fatal], And(before_abort == 1, Not(deferred)))
+# try_restore deactivates the session even on error. Raw restoration
+# must still be attempted after a failed ANSI reset.
+raw_call = Or(early, explicit, deferred)
+restored = And(output_ok, raw_call, mode_ok)
+prove("a failed reset cannot skip raw release or report full restoration",
+      session+[Not(output_ok)], And(raw_call, Not(restored)))

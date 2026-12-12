@@ -13,6 +13,11 @@ fn main() {
     assert(buf.render_to_string() == "hello       \n界x         \n            ");
     assert(ktui::string_width("a界🙂") == 5);
     assert(ktui::string_width("👩‍💻") == 2);
+    assert(ktui::string_width("👶🏿̈‍👶🏿") == 4);
+    assert(ktui::string_width("👶̈‍👶‍👶") == 4);
+    assert(ktui::string_width("👶🏿‍👶🏿") == 2);
+    assert(ktui::string_width("ស្ត្រី") == 2);
+    assert(ktui::string_width("ផ្អម") == 2);
     assert(ktui::string_width("👍🏽") == 2);
     assert(ktui::string_width("🇨🇳") == 2);
     assert(ktui::string_width("é") == 1);
@@ -50,11 +55,32 @@ fn main() {
     let inner_high = high.inner(ktui::Margin { horizontal: 2, vertical: 2 });
     assert(inner_high == ktui::Rect { .. });
     let padded_high = ktui::rect(65533, 65533, 10, 10).padded(ktui::Padding { left: 5, top: 5, right: 1, bottom: 1 });
-    assert(padded_high.x == 65535 && padded_high.y == 65535 && padded_high.width == 4 && padded_high.height == 4);
+    assert(high == ktui::Rect { 65534,65534,1,1 });
+    assert(padded_high.is_empty());
+    let bounds = ktui::rect(2,3,10,8);
+    let beyond = ktui::rect(15,5,3,4);
+    assert(beyond.clamp_rect(bounds) == ktui::rect(9,5,3,4));
+    assert(!bounds.intersects(beyond) && bounds.intersection(beyond) == ktui::rect(15,5,0,4));
+    assert(bounds.union(ktui::Rect { .. }) == ktui::rect(0,0,12,11));
+    let margin = ktui::Margin { 2,1 };
+    assert(bounds.outer(margin).inner(margin) == bounds);
+    assert(high.resize(ktui::Size { 100,100 }) == high);
+    assert(ktui::Position { 10,2 }.offset(ktui::Offset { -12,2147483647 }) == ktui::Position { 0,65535 });
+    assert(ktui::aligned_offset(ktui::VerticalAlignment.Bottom,8,2) == 6);
     let off_high = ktui::rect(65530, 65530, 2, 2).offset(ktui::Position { x: 20, y: 20 });
     assert(off_high.x == 65535 && off_high.y == 65535);
 
     // Layout priority, Fill(0), Ratio, Flex remainder, and large spacing regressions.
+    let shifted = ktui::rect(20, 10, 3, 4).offset(ktui::Offset { x: -30, y: 2147483647 });
+    assert(shifted == ktui::rect(0, 65531, 3, 4));
+    let legacy = ktui::vertical([ktui::length(2), ktui::length(2)]).with_spacing(1)
+        .with_flex(ktui::Flex.Legacy).split(ktui::rect(3, 4, 8, 10));
+    assert(legacy[0] == ktui::rect(3, 4, 8, 2) && legacy[1] == ktui::rect(3, 7, 8, 7));
+    let spans, gaps = ktui::horizontal([ktui::length(2), ktui::length(2)])
+        .with_spacing(2).with_flex(ktui::Flex.Center).split_with_spacers(ktui::rect(1, 3, 10, 4));
+    assert(spans.len == 2 && gaps.len == 3);
+    assert(gaps[0] == ktui::rect(1, 3, 2, 4) && gaps[1] == ktui::rect(5, 3, 2, 4));
+    assert(gaps[2] == ktui::rect(9, 3, 2, 4));
     let w10 = ktui::rect(0, 0, 10, 1);
     let min_fill = ktui::horizontal([ktui::constraint_min(5), ktui::fill()]).split(w10);
     assert(min_fill[0].width == 5 && min_fill[1].width == 5);
@@ -88,7 +114,7 @@ fn main() {
 
     let zero_r: ktui::Constraint = ktui::Constraint.Ratio { numerator: 1, denominator: 0 };
     let zero_ratio = ktui::horizontal([zero_r, ktui::fill()]).split(w10);
-    assert(zero_ratio[0].width == 0 && zero_ratio[1].width == 10);
+    assert(zero_ratio[0].width == 10 && zero_ratio[1].width == 0);
 
     let sb3 = ktui::horizontal([ktui::length(1), ktui::length(1), ktui::length(1)])
         .with_flex(ktui::Flex.SpaceBetween)
@@ -105,6 +131,10 @@ fn main() {
         .split(ktui::rect(0, 0, 8, 1));
     assert(se2[0].x == 2 && se2[1].x == 5);
 
+    let uneven = ktui::horizontal([ktui::length(6), ktui::length(6)])
+        .with_flex(ktui::Flex.SpaceEvenly).split(ktui::rect(3, 2, 13, 1));
+    assert(uneven[0].x == 3 && uneven[1].x == 10);
+
     let big_gap = ktui::horizontal([ktui::length(2), ktui::length(2)])
         .with_spacing(20)
         .split(ktui::rect(0, 0, 5, 1));
@@ -120,7 +150,7 @@ fn main() {
     assert(ktui::string_width("a\xE2\x80\x8Bb") == 2);
     assert(ktui::string_width("가\xE1\x85\xA1") == 2);
     assert(ktui::string_width("가\xE1\x86\xA8") == 2);
-    assert(ktui::string_width("\xE1\x84\x80가") == 2);
+    assert(ktui::string_width("\xE1\x84\x80가") == 4);
     assert(ktui::text_width(ktui::raw_text("ab\ncdef")) == 4);
 
     var ctrl_buf = ktui::buffer(ktui::rect(0, 0, 4, 1));
@@ -130,7 +160,7 @@ fn main() {
     var span_trunc = ktui::buffer(ktui::rect(0, 0, 2, 1));
     let trunc_spans = [ktui::span("a"), ktui::span("界"), ktui::span("b")];
     span_trunc.set_line(0, 0, ktui::spanned_line(trunc_spans), 2);
-    assert(span_trunc.render_to_string() == "a ");
+    assert(span_trunc.render_to_string() == "ab");
 
     var sym_buf = ktui::buffer(ktui::rect(0, 0, 4, 1));
     sym_buf.set_string(0, 0, "界x", ktui::style());
@@ -150,12 +180,12 @@ fn main() {
     ktui::render_clear(clear_wide, ktui::rect(1, 0, 1, 1));
     assert(clear_wide.content[0].symbol == " " && clear_wide.content[1].symbol == " " && !clear_wide.content[1].skip);
 
-    // Round 3 regressions: distribute_proportional remainder, underline() sub_modifier,
+    // Round 3 regressions: cumulative rounding, underline() sub_modifier,
     // and narrow Extended_Pictographic + emoji skin-tone modifier width.
     let prop_eq = ktui::horizontal([ktui::length(10), ktui::length(10), ktui::length(10)]).split(ktui::rect(0, 0, 5, 1));
-    assert(prop_eq[0].width == 2 && prop_eq[1].width == 2 && prop_eq[2].width == 1);
+    assert(prop_eq[0].width == 2 && prop_eq[1].width == 1 && prop_eq[2].width == 2);
     let prop_4 = ktui::horizontal([ktui::length(10), ktui::length(10), ktui::length(10), ktui::length(10)]).split(ktui::rect(0, 0, 3, 1));
-    assert(prop_4[0].width == 1 && prop_4[1].width == 1 && prop_4[2].width == 1 && prop_4[3].width == 0);
+    assert(prop_4[0].width == 1 && prop_4[1].width == 1 && prop_4[2].width == 0 && prop_4[3].width == 1);
 
     let re_ul = ktui::style().remove_modifier(ktui::UNDERLINED).underline(ktui::Color.Red);
     assert(re_ul.effective_modifiers() == ktui::UNDERLINED);
@@ -175,7 +205,7 @@ fn main() {
         .with_flex(ktui::Flex.SpaceEvenly)
         .with_spacing(4)
         .split(ktui::rect(0, 0, 10, 1));
-    assert(se_min_sp[0].x == 1 && se_min_sp[1].x == 7);
+    assert(se_min_sp[0] == ktui::rect(3, 0, 0, 1) && se_min_sp[1] == ktui::rect(7, 0, 0, 1));
     let sa_sp = ktui::horizontal([ktui::length(2), ktui::length(2)])
         .with_flex(ktui::Flex.SpaceAround)
         .with_spacing(1)
@@ -193,6 +223,13 @@ fn main() {
     assert(sat_split[0].x as i64 + sat_split[0].width <= 65535);
     assert(sat_split[1].x as i64 + sat_split[1].width <= 65535);
     assert(sat_split[0].width + sat_split[1].width == 5);
+
+    let narrow = ktui::rect(3, 2, 0, 1);
+    let empty_cols = ktui::horizontal([ktui::length(6), ktui::fill()]).split(narrow);
+    assert(empty_cols[0] == narrow && empty_cols[1] == narrow);
+    let odd = ktui::horizontal([ktui::length(6), ktui::length(6)])
+        .with_flex(ktui::Flex.Center).split(ktui::rect(3, 2, 13, 1));
+    assert(odd[0].x == 4 && odd[1].x == 10);
 
     // Round 8: Layout centered helpers.
     let c_box = ktui::rect(0, 0, 20, 10);

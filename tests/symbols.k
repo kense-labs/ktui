@@ -71,18 +71,18 @@ fn test_merged_blocks() {
     ktui::render_block(no_border_title, no_border_title.area, ktui::new_block().with_title(ktui::raw_line("Hi")));
     assert(no_border_title.render_to_string() == "Hi  ");
 
-    // 1-row Block with both title and bottom_title keeps top title; bottom_title alone still renders.
+    // 1-row Block with both title and bottom_title draws bottom title last; bottom_title alone still renders.
     var both_titles = ktui::buffer(ktui::rect(0, 0, 5, 1));
     ktui::render_block(both_titles, both_titles.area,
         ktui::bordered().with_title(ktui::raw_line("Top")).with_bottom_title(ktui::raw_line("Bot")));
-    assert(both_titles.render_to_string() == "┌Top┐");
+    assert(both_titles.render_to_string() == "┌Bot┐");
 
     var only_bottom = ktui::buffer(ktui::rect(0, 0, 5, 1));
     ktui::render_block(only_bottom, only_bottom.area,
         ktui::bordered().with_bottom_title(ktui::raw_line("Bot")));
     assert(only_bottom.render_to_string() == "┌Bot┐");
 
-    // Block with_title_style keeps title independent of border_style modifiers/colors.
+    // Block with_title_style patches the border style.
     var ts_buf = ktui::buffer(ktui::rect(0, 0, 6, 3));
     ktui::render_block(ts_buf, ts_buf.area,
         ktui::bordered()
@@ -91,7 +91,7 @@ fn test_merged_blocks() {
             .with_title(ktui::raw_line("Hi")));
     assert(ts_buf.cell(0, 0).style.fg == ktui::Color.Red && ts_buf.cell(0, 0).style.add_modifier == ktui::BOLD);
     assert(ts_buf.cell(1, 0).symbol == "H" && ts_buf.cell(1, 0).style.fg == ktui::Color.Green &&
-        ts_buf.cell(1, 0).style.add_modifier == 0);
+        ts_buf.cell(1, 0).style.add_modifier == ktui::BOLD);
 
     // Layout with_overlap(1) + Exact border merging + Block multiple top/bottom titles.
     let panes = ktui::horizontal([ktui::fill(), ktui::fill()]).with_overlap(1).split(ktui::rect(0, 0, 5, 3));
@@ -113,6 +113,21 @@ fn test_merged_blocks() {
 }
 
 fn main() {
+    var backing = ktui::buffer(ktui::rect(0,0,30,16));
+    backing.set_style(backing.area,ktui::style().on(ktui::Color.Blue));
+    ktui::render_mascot(backing,backing.area,ktui::RatatuiMascot { .. });
+    assert(backing.cell(13,0).symbol == "▄" && backing.cell(13,0).style.bg == ktui::Color.Blue);
+    let quadrants = ktui::bordered().with_border_type(ktui::BorderType.QuadrantOutside);
+    var narrow = ktui::buffer(ktui::rect(2,3,1,4));
+    ktui::render_block(narrow,narrow.area,quadrants);
+    assert(narrow.render_to_string() == "▛\n▐\n▐\n▙");
+    var short = ktui::buffer(ktui::rect(2,3,4,1));
+    ktui::render_block(short,short.area,quadrants);
+    assert(short.render_to_string() == "▛▄▄▜");
+
+    assert(ktui::border_set(ktui::BorderType.HeavyTripleDashed).top == "┅");
+    assert(ktui::border_set(ktui::BorderType.QuadrantInside).bottom_right == "▘");
+    assert(ktui::QUADRANTS[15] == 0x2588 && ktui::SEXTANTS[63] == 0x2588 && ktui::OCTANTS[255] == 0x2588);
     test_merge_symbols();
     test_merged_blocks();
     print("symbol tests passed");

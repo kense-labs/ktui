@@ -1,4 +1,4 @@
-c_sources = ["src/native.c"];
-c_include = ["src"];
-exclude = ["examples", "tests"];
+c_sources = ["src/infrastructure/native.c"];
+c_include = ["src/infrastructure"];
+exclude = ["examples", "tests", "compat"];
 main_thread_only = true;
