@@ -14,6 +14,8 @@ import ties
 # Reuse the live input loops, replacing just the solve with constraint
 # capture. Row indices come from the audit, never from formatted labels.
 PROBES = {
+    "weighted_boundaries": (parity.weighted_boundaries, 0, "let (panes,gaps) = layout.split_with_spacers",
+                            "emit(cs,mode,gap,width)"),
     "signed_minima": (parity.signed_minima, 0, "let (panes,gaps) = layout.split_with_spacers",
                       "emit(cs,mode,gap,width)"),
     "isolated_lengths": (parity.isolated_lengths, 1, "let r = spec.split(",
@@ -48,7 +50,7 @@ PROBES = {
 }
 
 
-def read_audit(directory, name, labels):
+def read_audit(directory, name, labels, *, failures=None):
     def load(stage):
         data = json.loads((directory / f"{name}.{stage}.json").read_text(encoding="utf-8"))
         if (data["revision"],data["suite"],data["total"]) != (parity.REV,name,len(labels)):
@@ -65,8 +67,15 @@ def read_audit(directory, name, labels):
         if (not previous < i < len(labels) or labels[i] != entry["label"] or
                 entry != saved or entry["ktui"] == entry["upstream"]):
             raise ValueError(f"{name}: inconsistent first observation at {i}")
-        if not 1 <= len(attempts) <= 32 or entry["ktui"] not in attempts:
-            raise ValueError(f"{name}: no matching full replay at {i}")
+        if not 1 <= len(attempts) <= 32:
+            raise ValueError(f"{name}: invalid replay count at {i}")
+        if entry["ktui"] not in attempts:
+            error = f"{name}: no matching full replay at {i}"
+            if failures is None:
+                raise ValueError(error)
+            # Report the failed replay and still check both first-run
+            # frames. A replay failure must not hide an invalid optimum.
+            failures.append(error)
         previous = i
     return first
 
@@ -170,7 +179,7 @@ def certify(upstream, directory, *, flex_replays=False):
                 raise ValueError(f"{name}: unsupported differences in the audit")
     failures = []
     count = 0
-    for name, entry, results in check_pairs(upstream, directory, first):
+    for name, entry, results in check_pairs(upstream, directory, first, failures=failures):
         count += 1
         for side, status in results.items():
             if status != sat:
@@ -185,13 +194,13 @@ def certify(upstream, directory, *, flex_replays=False):
         print("No first-run differences in the audited layout suites")
 
 
-def check_pairs(upstream, directory, first):
+def check_pairs(upstream, directory, first, *, failures=None):
     items, modules, calls = [], [], []
     for name,(suite,origin,marker,emit) in PROBES.items():
         if name not in first:
             continue
         labels,rust,_ = suite()
-        rows = read_audit(directory, name, labels)
+        rows = read_audit(directory, name, labels, failures=failures)
         if not rows:
             continue
         body = instrument(rust, [row["index"] for row in rows], marker, emit)

@@ -322,6 +322,8 @@ def mixed_shortages():
 def length_constraints(pattern):
     def pair(x):
         if isinstance(x,str):
+            if x.startswith("Fill("):
+                return x,x.lower()
             return x,SECONDARY[x]
         if isinstance(x,Min):
             return f"Min({x.value})",f"constraint_min({x.value})"
@@ -455,9 +457,46 @@ def signed_minimum_inputs():
             yield [Min(value) if c is None else c for c in pattern], mode, gap, width
 
 
+# Exact half-hundredth boundaries previously lost a cell when the
+# floating-point unit was multiplied back by the first weight.
+WEIGHT_TIES = [(41,139), (47,117), (57,107), (69,71), (71,69),
+               (77,87), (87,77), (89,91), (97,67)]
+
+
+def weighted_inputs():
+    patterns = [([f"Fill({a})", f"Fill({200-a})"], width) for width,a in WEIGHT_TIES]
+    patterns.extend([
+        (["Fill(3)", "Fill(136)", "Fill(61)"], 41),
+        ([3, "Fill(139)", 2, "Fill(61)"], 46),
+        (["Fill(139)", "Percentage(25)", "Fill(61)", "Ratio(1,4)"], 82),
+        (["Max(5)", "Fill(139)", "Ratio(1,3)", "Fill(61)"], 69),
+        (["Fill(139)", "Fill(0)", "Fill(61)"], 41),
+        ([Min(0), "Fill(138)", "Fill(61)"], 41),
+        (["Fill(0)"]*4, 41),
+    ])
+    for pattern, width in patterns:
+        n = len(pattern)
+        for mode in FLEX + ["Legacy"]:
+            for gap in (-1,0,1):
+                if mode in ("SpaceEvenly","SpaceAround"):
+                    reserved = max(0,gap)*(n+1 if mode == "SpaceEvenly" else 2*n)
+                else:
+                    reserved = gap*(n-1)
+                for delta in (-1,0,1):
+                    yield pattern, mode, gap, width+reserved+delta
+
+
+def weighted_boundaries():
+    return layout_frames(weighted_inputs())
+
+
 def signed_minima():
+    return layout_frames(signed_minimum_inputs())
+
+
+def layout_frames(inputs):
     labels, rust, k = [], [], []
-    for cs, mode, gap, width in signed_minimum_inputs():
+    for cs, mode, gap, width in inputs:
         r, native = length_constraints(cs)
         labels.append(f"{r} {mode} gap={gap} width={width}")
         rust.append(f"(&[{r}] as &[Constraint],Flex::{mode},{gap}i16,{width}u16)")
@@ -3544,7 +3583,7 @@ def run(root, suite, prepared, verbose, strict=False, audit=None):
             raise RuntimeError("reference replay row count changed")
         for n, index in enumerate(mismatches):
             alternatives[index] = replay[32*n:32*(n+1)]
-    if (suite in (isolated_lengths,length_runs,anchored_lengths,overlapping_lengths,overlapping_minima,mixed_shortages,proportional_shortages,zero_fills,zero_runs,zero_overlaps,legacy_overlaps,signed_minima,long_layouts) or suite.__name__ == "flex_app") and diagnose:
+    if (suite in (isolated_lengths,length_runs,anchored_lengths,overlapping_lengths,overlapping_minima,mixed_shortages,proportional_shortages,zero_fills,zero_runs,zero_overlaps,legacy_overlaps,signed_minima,weighted_boundaries,long_layouts) or suite.__name__ == "flex_app") and diagnose:
         # Repeated layout solves can be expensive. Stop replaying a row once it matches.
         alternatives = {i:[] for i in mismatches}
         pending = mismatches
@@ -3662,7 +3701,7 @@ def main():
     def widget_container():
         return container_frames(upstream)
 
-    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, paragraphs, paragraph_edges, paragraph_scroll,
+    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, paragraphs, paragraph_edges, paragraph_scroll,
               gauges, indicator_edges, bar_edges, widgets, border_edges, chart_edges, chart_overlays, canvas_segments, canvas_fills, canvas_circles, calendars, calendar_events, applications, advanced_widget, color_explorer, release_header, github, widget_container, input_apps, custom_buttons, table_app, tea_app, scrollbars, todo, gauge_app, hyperlink, inline_app, inline_resizable, canvas_app, mouse_drawing, chart_app, error_apps, colors_rgb, constraint_explorer, constraints_app, demo_app, demo2_app, flex_app, surface_app, dense_layouts)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", action="append", choices=[s.__name__ for s in suites],
