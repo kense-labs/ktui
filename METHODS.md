@@ -266,9 +266,9 @@
 | [`Line.patch_style`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/line.rs#L543) | 接收者匹配 | [`patch_style`](src/domain/text.k) |
 | [`Line.reset_style`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/line.rs#L566) | 接收者匹配 | [`reset_style`](src/domain/text.k) |
 | [`Line.iter`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/line.rs#L571) | 迁移入口 | [`Line.spans`](src/domain/text.k) |
-| [`Line.iter_mut`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/line.rs#L576) | 调用方管理存储 | [`Line`](src/domain/text.k) |
-| [`Line.push_span`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/line.rs#L594) | 调用方管理存储 | [`Line`](src/domain/text.k) |
-| [`Line.into_owned`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/line.rs#L629) | 调用方管理存储 | [`Line`](src/domain/text.k) |
+| [`Line.iter_mut`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/line.rs#L576) | OwnedText | [`line_spans_mut`](src/domain/owned_text.k) |
+| [`Line.push_span`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/line.rs#L594) | OwnedText | [`push_span`](src/domain/owned_text.k) |
+| [`Line.into_owned`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/line.rs#L629) | OwnedText | [`into_owned`](src/domain/owned_text.k) |
 | [`Masked.new`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/masked.rs#L32) | 迁移入口 | [`masked`](src/domain/text.k) |
 | [`Masked.mask_char`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/masked.rs#L40) | 字段 | [`Masked.mask_char`](src/domain/text.k) |
 | [`Masked.value`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/masked.rs#L45) | 接收者匹配 | [`value`](src/domain/text.k) |
@@ -283,7 +283,7 @@
 | [`Span.into_left_aligned_line`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/span.rs#L339) | 迁移入口 | [`aligned_line`](src/domain/text.k) |
 | [`Span.into_centered_line`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/span.rs#L353) | 迁移入口 | [`aligned_line`](src/domain/text.k) |
 | [`Span.into_right_aligned_line`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/span.rs#L367) | 迁移入口 | [`aligned_line`](src/domain/text.k) |
-| [`Span.into_owned`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/span.rs#L402) | 调用方管理存储 | [`Span`](src/domain/text.k) |
+| [`Span.into_owned`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/span.rs#L402) | OwnedText | [`into_owned`](src/domain/owned_text.k) |
 | [`Text.raw`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/text.rs#L248) | 迁移入口 | [`raw_text`](src/domain/text.k) |
 | [`Text.styled`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/text.rs#L283) | 迁移入口 | [`styled_text`](src/domain/text.k) |
 | [`Text.width`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/text.rs#L301) | 迁移入口 | [`text_width`](src/domain/text.k) |
@@ -296,10 +296,10 @@
 | [`Text.centered`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/text.rs#L503) | 迁移入口 | [`aligned_text`](src/domain/text.k) |
 | [`Text.right_aligned`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/text.rs#L523) | 迁移入口 | [`aligned_text`](src/domain/text.k) |
 | [`Text.iter`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/text.rs#L528) | 迁移入口 | [`Text.lines`](src/domain/text.k) |
-| [`Text.iter_mut`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/text.rs#L533) | 调用方管理存储 | [`Text`](src/domain/text.k) |
-| [`Text.push_line`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/text.rs#L552) | 调用方管理存储 | [`Text`](src/domain/text.k) |
-| [`Text.push_span`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/text.rs#L570) | 调用方管理存储 | [`Text`](src/domain/text.k) |
-| [`Text.into_owned`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/text.rs#L613) | 调用方管理存储 | [`Text`](src/domain/text.k) |
+| [`Text.iter_mut`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/text.rs#L533) | OwnedText | [`lines_mut`](src/domain/owned_text.k) |
+| [`Text.push_line`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/text.rs#L552) | OwnedText | [`push_line`](src/domain/owned_text.k) |
+| [`Text.push_span`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/text.rs#L570) | OwnedText | [`push_span`](src/domain/owned_text.k) |
+| [`Text.into_owned`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-core/src/text/text.rs#L613) | OwnedText | [`into_owned`](src/domain/owned_text.k) |
 
 ## ratatui-crossterm
 

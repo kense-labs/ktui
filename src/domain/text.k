@@ -19,6 +19,8 @@ struct Text {
     content:   const u8[:] = "",
     style:     Style       = Style { .. },
     alignment: Alignment   = Alignment.Left,
+    // An explicit empty line list has height zero. Raw "" has one line.
+    explicit_lines: bool = false,
 }
 
 fn span(content: const u8[:]) -> Span {
@@ -52,7 +54,7 @@ fn raw_text(content: const u8[:]) -> Text {
     return out;
 }
 fn text_from_lines(lines: const Line[:]) -> Text {
-    let out = Text { lines: lines, .. };
+    let out = Text { lines: lines, explicit_lines: true, .. };
     return out;
 }
 fn styled_text(text: Text, style: Style) -> Text {
@@ -133,7 +135,7 @@ fn text_width(text: Text) -> i64 {
 }
 
 fn text_height(text: Text) -> i64 {
-    if text.lines.len > 0 { return text.lines.len; }
+    if text.lines.len > 0 || text.explicit_lines { return text.lines.len; }
     if text.content.len == 0 { return 1; }
     var lines = if text.content[text.content.len-1] == '\n' { 0 } else { 1 };
     for byte in text.content { if byte == '\n' { lines++; } }

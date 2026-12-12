@@ -12,6 +12,7 @@ import src.domain.layout_between;
 import src.domain.layout_solver;
 import src.domain.navigation;
 import src.domain.palette;
+import src.domain.owned_text;
 import src.domain.pixels;
 import src.domain.scrolling;
 import src.domain.srgb_thresholds;

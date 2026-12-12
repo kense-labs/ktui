@@ -341,7 +341,7 @@ fn line_count(p: Paragraph, width: i64) -> i64 {
     if !p.wrap { return p.text.text_height()+vertical_extra; }
     let base = p.style.patch(p.text.style);
     var count = 0;
-    if p.text.lines.len == 0 {
+    if p.text.lines.len == 0 && !p.text.explicit_lines {
         each_text_line(p.text.content) { content =>
             let items = raw_line(content).glyphs(base,inner_width);
             let ranges = wrap_glyphs(items, inner_width, p.trim, p.wrap);
@@ -451,7 +451,7 @@ fn render_text_widget(buf: Buffer&, target: Rect, text: Text) {
         if y < area.bottom() { render_line_widget(buf,rect(area.x,y,area.width,1),line,text.alignment); }
         y++;
     }
-    if text.lines.len == 0 { each_text_line(text.content) { s => draw_line(raw_line(s)); }; }
+    if text.lines.len == 0 && !text.explicit_lines { each_text_line(text.content) { s => draw_line(raw_line(s)); }; }
     for line in text.lines { draw_line(line); }
 }
 fn render_widget(frame: Frame&, text: Text) { render_text_widget(frame.buffer, frame.buffer.area, text); }
@@ -460,3 +460,11 @@ fn render_widget(frame: Frame&, line: Line) { render_line_widget(frame.buffer, f
 fn render_widget(frame: Frame&, line: Line, area: Rect) { render_line_widget(frame.buffer, area, line); }
 fn render_widget(frame: Frame&, part: Span) { render_span_widget(frame.buffer,frame.buffer.area,part); }
 fn render_widget(frame: Frame&, part: Span, area: Rect) { render_span_widget(frame.buffer,area,part); }
+
+fn render_widget(buf: Buffer&, doc: const OwnedText&, area: Rect) {
+    doc.with_text() { text => buf.render_text_widget(area,text); };
+}
+fn render_widget(frame: Frame&, doc: const OwnedText&, area: Rect) {
+    frame.buffer.render_widget(doc,area);
+}
+fn render_widget(frame: Frame&, doc: const OwnedText&) { frame.render_widget(doc,frame.area()); }
