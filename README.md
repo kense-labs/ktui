@@ -360,7 +360,7 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 | Windows 11 x64 | 8 console tests, 15 regressions, 5 compile checks, 13 snapshots and 4 lifetime checks passed |
 | POSIX end-to-end | 69 scenarios each on macOS and Linux ARM64 |
 | Layout fixtures | 760 matched |
-| Formal verification | 392 model obligations passed. Layout certificates cover 163,111 inputs cumulatively |
+| Formal verification | 403 model obligations passed. Layout certificates cover 163,863 inputs cumulatively |
 
 When the available width of a horizontal split or the height of a vertical split is zero, all panes and spacers share the same origin. The solver preserves the other dimension and skips constraint allocation. See the [benchmark](PARITY.md#分割方向长度为零).
 
@@ -372,7 +372,9 @@ An earlier targeted run matched all 42,580 inputs across 17 suites on the first 
 
 A separate layout and application run matched 40,771 of 40,880 inputs across 13 suites on the first run. All 109 differences matched on replay, including three full application frames. The joint optimality audit failed. All 106 K layouts and 104 upstream layouts passed. The [two upstream exceptions](tests/audits/f711172-zero-runs/mixed-fills) were zero-weight layouts.
 
-**The 72-suite comparison failed.** Of 177,325 inputs, 176,942 matched on the first run and 369 matched on replay. After 32 replays, 14 `SpaceBetween` layouts still differed, including [three weighted boundaries](tests/audits/f711172-weighted-boundaries/wide-ratios) and [eleven wide ratio layouts](tests/audits/f711172-wide-ratios/full).
+**The 73-suite comparison still has 14 unresolved `SpaceBetween` layouts.** Against the same recorded Ratatui outputs, 177,636 of 178,081 inputs matched on the first run and 431 matched on replay. We regenerated all K outputs after the final `Start` fix. Only four changed, and all four now match.
+
+Fixed targets and distributed gaps use cumulative fractions. At exact cell transitions, left-aligned fixed ratios also account for Ratatui’s binary64 arithmetic. A fresh [fixed ratio run](tests/audits/f711172-fixed-ratios/anchored) matched 716 of 756 frames immediately and the other 40 on replay. A separate [Start comparison](tests/fixed_ratio_edges.py) matched all 23,681 frames on the first run. The rational-only model accepted 752 of 756 emitted frames. The four exceptions matched both the IEEE 754 model and Ratatui. See [verification details](PARITY.md#固定比例与间隔取整).
 
 The layout solver now scales the common denominator according to the available space and the signed 64-bit arithmetic limit. In 82 columns, two ratios totaling one half leave 41 columns for `Fill(139)` and `Fill(61)`. Even with a denominator of 2³¹, the first pane now receives 29 columns. All 378 [wide ratio layouts](tests/formal/wide_ratios.py) passed both optimality checks and matched across macOS, Linux ARM64 and Windows x64.
 

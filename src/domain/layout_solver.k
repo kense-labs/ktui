@@ -361,6 +361,43 @@ fn weighted_prefix(scale: i64, prefix: i64, total: i64) -> i64 {
     return value;
 }
 
+fn fixed_hundredths(c: Constraint, basis: i64) -> f64 {
+    match c {
+        Ratio r => {
+            let den = if r.denominator > 0 { r.denominator as i64 } else { 1 };
+            return (100.0*basis)*(1.0*r.numerator/den);
+        },
+        Percentage p => { return (100.0*basis)*(1.0*p.value/100.0); },
+        Length l => { return 100.0*l.value; },
+        Max m => { return 100.0*m.value; },
+        _ => { return 0.0; },
+    }
+}
+
+// When equal-priority ratios exactly fill the area, subtracting their
+// binary64 targets in order can leave a small deficit. Shrinking a
+// local maximum saves one unit of adjacent variation per lower neighbor.
+// Break equal marginal costs in source order.
+fn ratio_deficit(cs: const Constraint[:], basis: i64) -> i64, f64 {
+    var left = 100.0*basis;
+    var previous = 0.0;
+    var best = -3;
+    var at = 0;
+    for c,i in cs {
+        match c { Ratio => {}, _ => { return 0,0.0; }, }
+        let size = fixed_hundredths(c,basis);
+        left -= size;
+        var gain = 0;
+        if i > 0 { gain += if size > previous { 1 } else { -1 }; }
+        if i+1 < cs.len {
+            gain += if size > fixed_hundredths(cs[i+1],basis) { 1 } else { -1 };
+        }
+        if gain > best && size > 0.0 { best = gain; at = i; }
+        previous = size;
+    }
+    return at,(if left < 0.0 { left } else { 0.0 });
+}
+
 // Fixed targets can leave a fractional amount for alignment or gaps.
 // Keep one cumulative share of that surplus for both endpoints of each
 // pane, so no rounding error from a previous pane can propagate.
@@ -394,6 +431,20 @@ fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit
         },
     }
     let axis = spec.direction == Direction.Horizontal;
+    // Start fixes the leading edge and each internal gap. In that
+    // order Ratatui evaluates the ratio coefficient in binary64 and
+    // accumulates hundredths. Consult it only at exact half-hundredths
+    // that separate two cells. Keep all feasibility decisions integral.
+    let anchored = spec.flex == Flex.Start && unit%200 == 0;
+    var reduction = 0.0;
+    var from_index = 0;
+    if anchored && surplus == 0 {
+        let at,loss = ratio_deficit(spec.constraints,basis);
+        from_index = at;
+        reduction = loss;
+    }
+    var cursor = 0.0;
+    var next = 0;
     var offset = edge*unit;
     for c,i in spec.constraints {
         let prefix = before+i*stride;
@@ -402,7 +453,7 @@ fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit
             panes.clear();
             return panes;
         }
-        let start = (200*offset+scaled+101*unit)/(200*unit);
+        let start = if anchored { next } else { (200*offset+scaled+101*unit)/(200*unit) };
         let num,den = target_fraction(c,basis);
         offset += num*(unit/den);
         if i == grow { offset += surplus; }
@@ -410,7 +461,17 @@ fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit
             panes.clear();
             return panes;
         }
-        let end = (200*offset+scaled+101*unit)/(200*unit);
+        var end = (200*offset+scaled+101*unit)/(200*unit);
+        if anchored {
+            cursor += fixed_hundredths(c,basis);
+            if offset%unit == 99*(unit/200) {
+                let boundary = if i >= from_index { cursor+reduction } else { cursor };
+                let rounded = ((boundary+0.5) as! i64 + 50)/100;
+                if rounded == end-1 { end = rounded; }
+            }
+            next = end+gap;
+            cursor += 100.0*gap;
+        }
         panes.push(layout_rect(area,axis,start,end));
         offset += gap*unit;
     }

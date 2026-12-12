@@ -316,6 +316,27 @@ fn check_fixed_ratios() {
         assert(panes[1].bottom() == 65535-12 && panes[2].bottom() == 65535);
         for g in gaps { assert(g.height == 0); }
     }
+    // Left-anchored fixed ratios evaluate the second coefficient as
+    // binary64. Its sum is one representable step below 3249.5.
+    let left = [ktui::ratio(10,200),ktui::ratio(57,200),ktui::constraint_max(5)];
+    for gap in [-1,0,1] {
+        let spec = ktui::horizontal(left).with_spacing(gap);
+        let boxes,spaces = spec.split_with_spacers(ktui::rect(0,0,97+2*gap,1));
+        assert(boxes[1].right() == 32+gap && boxes[2].x == 32+2*gap);
+        assert(spaces[2].x == 32+gap && spaces[2].width == (if gap > 0 { gap } else { 0 }));
+        for delta in [-1,1] {
+            let nearby = spec.solve_layout(ktui::rect(0,0,97+delta+2*gap,1));
+            assert(nearby[1].right() == (67*(97+delta)+101)/200+gap);
+        }
+    }
+    // With no trailing space, a tiny binary64 deficit is absorbed
+    // by the earliest peak rather than always by the last ratio.
+    for a in [31,32] {
+        let full = [ktui::ratio(a,200),ktui::ratio(63-a,200),ktui::ratio(137,200)];
+        let row = ktui::horizontal(full).solve_layout(ktui::rect(0,0,173,1));
+        assert(row[1].right() == (if a == 31 { 55 } else { 54 }));
+        assert(row[2].x == row[1].right() && row[2].right() == 173);
+    }
     // A rounded origin of zero cannot make a negative start feasible.
     let narrow = [ktui::ratio(1,20),ktui::length(2)];
     let clipped = ktui::horizontal(narrow).with_overlap(1);
