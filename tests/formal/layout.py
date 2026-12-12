@@ -941,3 +941,27 @@ prove("ratio deficit saves one unit per strictly lower neighbor before a crossin
 prove("ratio deficit costs one unit per equal or higher neighbor",
       [loss > 0, here >= loss, neighbor >= here],
       distance(here-neighbor)-distance(here-loss-neighbor) == -loss)
+
+# Bounds for the incremental SpaceBetween tableau, including the objective.
+panes, fills, row, col = Ints("between_n between_f between_row between_col")
+stride = 2*panes*panes+13*panes+3
+count = ((panes-1)*(panes-2)/2 + 2*panes + panes
+         + fills*(fills-1)/2 + panes-1)
+bounds = [panes >= 2, panes <= 12, fills >= 2, fills <= panes]
+prove("all soft error pairs fit the tableau", bounds, 7*panes+2+2*count < stride)
+prove("the binary64 matrix fits in two MiB", bounds, 8*stride*stride <= 2**21)
+prove("the last symbol fits the allocated row-major matrix",
+      bounds+[row >= 0, col >= 0, row < stride, col < stride],
+      And(row*stride+col >= 0, row*stride+col < stride*stride))
+part, raw_coord = Reals("between_part between_raw")
+whole, selected = Ints("between_whole between_cell")
+prove("complementary floors detect an integral weighted prefix", [],
+      (ToInt(part)+ToInt(whole-part) == whole) == (part == ToInt(part)))
+prove("a one-hundredth displacement selects the prior cell",
+      [selected > 0, raw_coord >= 100*selected-RealVal("51.5"),
+       raw_coord < 100*selected-RealVal("50.5")],
+      (ToInt(raw_coord+RealVal("0.5"))+50)/100 == selected-1)
+base, slope, step = Reals("between_base between_slope between_step")
+prove("a minimum ratio step preserves each basic lower bound",
+      [base >= 0, step >= 0, If(slope < 0, base >= -slope*step, True)],
+      base+slope*step >= 0)

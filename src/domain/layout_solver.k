@@ -536,6 +536,7 @@ fn solve_fitting_fills(spec: Layout, area: Rect, extent: i64, spacing: i64) -> R
     if minimum > budget { return panes; }
     if minimum > 0 && weighted_prefix(pool,factor,total) < minimum*unit { return panes; }
 
+    var ties: i64[>..] = [];
     var prefix = 0;
     var start = edge;
     var offset = edge*unit;
@@ -560,11 +561,17 @@ fn solve_fitting_fills(spec: Layout, area: Rect, extent: i64, spacing: i64) -> R
         }
         // Round first to hundredths and then cells. The transition
         // occurs at 99/200, so flooring the scaled prefix is exact.
-        let end = (offset*200+scaled+101*unit)/(200*unit);
+        let projected = offset*200+scaled+101*unit;
+        let end = projected/(200*unit);
+        if spec.flex == Flex.SpaceBetween && n <= 12 && i+1 < n &&
+            projected%(200*unit) == 0 && scaled+weighted_prefix(pool*200,total-prefix,total) == pool*200 {
+            ties.push(i);
+        }
         panes.push(layout_rect(area,spec.direction == Direction.Horizontal,start,end));
         start = end+gap;
         offset += gap*unit;
     }
+    if ties.len > 0 { between_ties(spec,area,extent,spacing,ties,panes); }
     return panes;
 }
 

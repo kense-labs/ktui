@@ -11,6 +11,7 @@ import differences
 import parity
 import ties
 import weighted_projection
+import between_projection
 
 
 def exact_ratio(rules, cs, gap):
@@ -115,8 +116,11 @@ def main():
     inputs = list(parity.weighted_inputs())
     if cases != [(len(cs), mode, gap, width) for cs, mode, gap, width in inputs]:
         raise ValueError("weighted case order or count changed")
+    # Verify the emitted binary64 endpoints first. The LP and the
+    # historical records describe the rational split before projection.
+    rational, displaced = between_projection.verify(inputs, groups, frames)
     rejected = []
-    for i, ((cs, mode, gap, width), group, frame) in enumerate(zip(inputs, groups, frames)):
+    for i, ((cs, mode, gap, width), group, frame) in enumerate(zip(inputs, groups, rational)):
         _, *rules = group.splitlines()
         raw = ties.check(ties.prepare(rules, len(cs)), width, frame)
         if raw == unsat:
@@ -127,13 +131,17 @@ def main():
         result = raw if exact is rules else ties.check(ties.prepare(exact, len(cs)), width, frame)
         if result != sat:
             raise ValueError(f"case {i} {cs} {mode} gap={gap} width={width}: {result}")
-    print(f"exact ratios: {len(frames)} weighted frames certified")
-    print(f"captured decimals: {len(frames)-len(rejected)}/{len(frames)} certified, rejected {rejected}")
+    print(f"exact ratios: {len(rational)} rational layouts certified")
+    raw_failures = sorted(set(rejected+displaced))
+    print(f"captured decimals: {len(frames)-len(raw_failures)}/{len(frames)} emitted frames certified, rejected {raw_failures}")
     directory = parity.TESTS / "audits/f711172-weighted-boundaries"
-    check_recording(inputs, groups, frames, directory, 39)
-    check_recording(inputs, groups, frames, directory / "wide-ratios", 46)
-    weighted_projection.check(cases, groups, frames, rejected)
-    if rejected and args.captured:
+    if displaced != [661, 721, 724, 727]:
+        raise ValueError(f"unexpected decimal rejections after projection: {displaced}")
+    between_projection.check_replays(directory, "weighted_boundaries", parity.weighted_boundaries()[0], frames, 45)
+    check_recording(inputs, groups, rational, directory, 39)
+    check_recording(inputs, groups, rational, directory / "wide-ratios", 46)
+    weighted_projection.check(cases, groups, rational, rejected)
+    if raw_failures and args.captured:
         raise SystemExit("captured decimal optimality check failed")
 
 
