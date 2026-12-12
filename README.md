@@ -376,7 +376,9 @@ A separate layout and application run matched 40,771 of 40,880 inputs across 13 
 
 With 41 columns, `Fill(139)` and `Fill(61)` put the first boundary at 28.495. Rounding to hundredths and then to cells gives 29. The solver now computes cumulative shares with integers. For 20,000 equal panes, median time per uncached split fell from 279 to 93 µs on macOS. All 1,008 new layouts produced identical output on macOS, Linux ARM64 and Windows x64.
 
-All 1,008 passed the [exact ratio check](tests/formal/weighted_boundaries.py). The captured decimal model accepted 990 and rejected 18 where it represented one third as `0.3333333333333333`. Only the 990 count toward the certificate total. See the [benchmark and counterexamples](PARITY.md#权重分配与边界取整).
+All 1,008 passed the [exact ratio check](tests/formal/weighted_boundaries.py). The captured decimal model accepted 990 and rejected 18 where it represented one third as `0.3333333333333333`. Only the 990 count toward the certificate total.
+
+An [independent projection](tests/formal/weighted_projection.py) solved the captured constraints without using ktui’s output, then converted the optimal coordinates to binary64 before rounding to cells. All 1,008 frames matched on macOS and Windows x64. The 18 also matched when retaining the original decimal coefficients and converting only the coordinates. This test does not reproduce the upstream solver’s intermediate rounding. The [live coordinate trace](tests/audits/f711172-weighted-boundaries/coordinates.txt) still shows three full-frame differences. See the [benchmark and counterexamples](PARITY.md#权重分配与边界取整).
 
 The [weighted layout check](tests/formal/heavy_fills.py) certified 720 optimal K frames, including 480 unique optima. The separate live stress test failed. Of 480 upstream calls, 314 matched, 138 exceeded two seconds, 20 exited with errors and [eight returned different coordinates](tests/audits/f711172-heavy-fills.json). The K results for those eight inputs matched the rounded unique optima.
 
