@@ -341,3 +341,22 @@ slot = 128+(128*mode+a)*128+b
 prove("box merge lookup follows the validity flags and fits the table",
       [0 <= mode, mode <= 1, 0 <= a, a < 128, 0 <= b, b < 128],
       And(slot >= 128, slot < 128+2*128*128))
+
+# The unwrapped scan skips whole graphemes until the first visible cell.
+remaining = If(offset >= symbol, offset-symbol, 0)
+used = If(offset >= symbol, visible, visible+symbol)
+scan = fits + [symbol > 0, symbol <= columns, offset >= 0,
+               If(offset > 0, visible == 0, True), visible+symbol <= columns]
+prove("clipped paragraph scan stays within its column budget", scan,
+      And(used >= visible, used <= columns, remaining >= 0))
+prove("clipped paragraph cannot emit cells with scroll left to consume", scan,
+      If(used > 0, remaining == 0, True))
+prove("each accepted grapheme advances the scan", scan,
+      remaining-used < offset-visible)
+top, row, scroll, height = Ints("paragraph_top visual_row scroll_y paragraph_height")
+window = [0 <= scroll, scroll <= 65535, height > 0, top >= 0, top+height <= 65535,
+          scroll <= row, row < scroll+height]
+prove("paragraph scroll maps a visible row into the target", window,
+      And(top <= top+row-scroll, top+row-scroll < top+height, row < 2**31))
+prove("the final clipped line lands on the last target row",
+      window + [row+1 == scroll+height], top+row-scroll == top+height-1)

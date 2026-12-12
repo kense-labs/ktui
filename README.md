@@ -199,7 +199,7 @@ let widths = [ktui::length(8), ktui::length(8)];
 frame.render_widget(ktui::table(rows, widths).with_flex(ktui::Flex.Center));
 ```
 
-- A string widget draws one line. Use `paragraph` or `raw_text` for multiline text. Horizontal paragraph scrolling affects unwrapped, left-aligned lines.
+- A string widget draws one line. Use `paragraph` or `raw_text` for multiline text. Horizontal paragraph scrolling affects unwrapped, left-aligned lines. Scrolling into a wide grapheme keeps it intact. Wrapping ignores control characters such as tabs and retains zero-width word boundaries.
 - Segmentation follows [Unicode 17 extended grapheme rules](https://www.unicode.org/reports/tr29/tr29-47.html). Width calculations use unicode-width 0.2.3 rules. Individual terminals and fonts can disagree.
 - `Cell.symbol` holds up to 32 bytes inline. The buffer owns any remaining bytes. Use `symbol_at` to read a whole glyph and `copy_glyph` to copy it with its style. `buf.area` defines the visible bounds.
 - Consume borrowed `CellUpdate` values before the next draw. Preserve their order, including wide-glyph cleanup. `try_append_codepoint` can reserve additional cells when a variation selector changes a glyph's width.
@@ -351,8 +351,10 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 | Windows 11 x64 | 8 console tests, 15 regressions, 5 compile checks, 13 snapshots and 4 lifetime checks passed |
 | POSIX end-to-end | 68 scenarios each on macOS and Linux ARM64 |
 | Layout fixtures | 760 matched |
-| Formal verification | 349 model obligations passed. Layout certificates cover 160,523 inputs cumulatively |
+| Formal verification | 354 model obligations passed. Layout certificates cover 160,523 inputs cumulatively |
 
-Across 67 regular suites, 165,186 of 165,503 inputs matched on the first run. All 317 differences matched on replay with identical inputs. Strict first-run equality remains open. Of the 315 layout differences, all 315 K outputs and 312 Ratatui outputs passed the independent optimality check. The joint audit failed on [three upstream frames](tests/audits/f711172-zero-runs/triples). The other two differences were full application frames.
+The latest targeted run matched all 37,604 inputs across 17 suites on the first run. This includes 14,904 paragraph cases covering alignment, wrapping, Unicode and scrolling. Unwrapped paragraphs render the visible prefix without allocating a glyph array for the whole line. See the [benchmark](PARITY.md#段落换行性能).
+
+In the previous full run across 67 regular suites, 165,186 of 165,503 inputs matched on the first run. All 317 differences matched on replay with identical inputs. Strict first-run equality remains open. Of the 315 layout differences, all 315 K outputs and 312 Ratatui outputs passed the independent optimality check. The joint audit failed on [three upstream frames](tests/audits/f711172-zero-runs/triples). The other two differences were full application frames.
 
 Full replacement remains in progress. In the latest live dense-layout run, 13 of 24 upstream calls matched, 10 timed out and one reported `ObjectiveUnbounded`. All 24 K frames had independent unique-optimum certificates for the captured constraints. These certificates cover the model and tested inputs. They do not establish first-run equality or verify every K and C execution path.
