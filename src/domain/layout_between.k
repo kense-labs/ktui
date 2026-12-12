@@ -1,6 +1,6 @@
-// Incremental simplex for rounding ambiguous SpaceBetween coordinates.
+// Incremental simplex for rounding ambiguous SpaceBetween and Start coordinates.
 // The rational allocator determines sizes and identifies exact cell ties.
-// Replay the equal-gap constraints in hundredths to distinguish the two
+// Replay the spacer and target constraints in hundredths to distinguish the two
 // ends of a spacer, which can round independently even at zero spacing.
 namespace ktui;
 
@@ -129,19 +129,30 @@ fn between_constraints(t: BetweenTableau&, spec: Layout, spacing: i64) -> bool {
     let n = spec.constraints.len;
     let gap = 100.0*spacing;
     let cost = 100100100.0;
-    for i in 1..n {
-        for j in (i+1)..n {
-            if !t.between_rule(2*i+1,cost,0.0,2*j+1) { return false; }
+    if spec.flex == Flex.Start {
+        for i in 1..n {
+            if !t.between_rule(2*i+1,cost,-gap) { return false; }
         }
+        if !t.between_rule(1,1001000999.0) || !t.between_rule(2*n+1,100.0,0.0,-1) { return false; }
+    } else {
+        for i in 1..n {
+            for j in (i+1)..n {
+                if !t.between_rule(2*i+1,cost,0.0,2*j+1) { return false; }
+            }
+        }
+        for i in 1..n {
+            if !t.between_rule(2*i+1,cost,-gap,0,1.0,1.0,true) ||
+               !t.between_rule(2*i+1,10.0,0.0,-1) { return false; }
+        }
+        if !t.between_rule(1,1001000999.0) || !t.between_rule(2*n+1,1001000999.0) { return false; }
     }
-    for i in 1..n {
-        if !t.between_rule(2*i+1,cost,-gap,0,1.0,1.0,true) ||
-           !t.between_rule(2*i+1,10.0,0.0,-1) { return false; }
-    }
-    if !t.between_rule(1,1001000999.0) || !t.between_rule(2*n+1,1001000999.0) { return false; }
     for c,i in spec.constraints {
         let edge = 2*i+2;
         let ok = match c {
+            // Express width <= cap as -width >= -cap before adding
+            // the weaker preference for attaining the cap.
+            Max l => t.between_rule(edge,100000000.0,100.0*l.value,0,-1.0,1.0,true) &&
+                t.between_rule(edge,10000.0,-100.0*l.value),
             Length l => t.between_rule(edge,10000000.0,-100.0*l.value),
             Percentage p => t.between_rule(edge,1000000.0,gap*(n-1)*p.value/100.0,-1,1.0,p.value/100.0),
             Ratio r => {
@@ -153,12 +164,14 @@ fn between_constraints(t: BetweenTableau&, spec: Layout, spacing: i64) -> bool {
         };
         if !ok { return false; }
     }
-    for c,i in spec.constraints {
-        let a = constraint_weight(c);
-        if a == 0 { continue; }
-        for j in (i+1)..n {
-            let b = constraint_weight(spec.constraints[j]);
-            if b > 0 && !t.between_rule(2*i+2,100.0,0.0,2*j+2,b,a) { return false; }
+    if spec.flex == Flex.SpaceBetween {
+        for c,i in spec.constraints {
+            let a = constraint_weight(c);
+            if a == 0 { continue; }
+            for j in (i+1)..n {
+                let b = constraint_weight(spec.constraints[j]);
+                if b > 0 && !t.between_rule(2*i+2,100.0,0.0,2*j+2,b,a) { return false; }
+            }
         }
     }
     for i in 1..n {
@@ -176,15 +189,19 @@ fn between_ties(spec: Layout, area: Rect, extent: i64, spacing: i64,
         match c {
             Fill f => { if f.weight == 0 { return; } fills++; },
             Min => { return; },
-            Max => { return; },
+            Max => { if spec.flex != Flex.Start { return; } },
             _ => {},
         }
     }
-    if fills < 2 { return; }
+    let fixed = spec.flex == Flex.Start;
+    if (fixed && fills > 0) || (!fixed && fills < 2) { return; }
     // 2n+2 coordinates, 5n bound slacks and two symbols per soft
     // constraint. At most n*n+3*n soft constraints for these targets.
     let points = 2*n+2;
-    let m = points+5*n+2*(n*n+3*n)+1;
+    // Fixed Start needs n+1 spacers, at most 2n target rules and
+    // n-1 adjacent comparisons. It has no proportional fill rules.
+    let rules = if fixed { 4*n } else { n*n+3*n };
+    let m = points+5*n+2*rules+1;
     var t = BetweenTableau { stride: m, points: points, used: points+5*n, .. };
     t.init_between(n,extent);
     if !t.between_constraints(spec,spacing) { return; }
@@ -192,16 +209,18 @@ fn between_ties(spec: Layout, area: Rect, extent: i64, spacing: i64,
     let origin = if axis { area.x as i64 } else { area.y as i64 };
     for i in ties {
         let a = panes[i];
-        let b = panes[i+1];
         let end = (if axis { a.right() as i64 } else { a.bottom() as i64 })-origin;
-        let start = (if axis { b.x as i64 } else { b.y as i64 })-origin;
         let x = t.data[(2*i+3)*m];
-        let y = t.data[(2*i+4)*m];
         let first = (if axis { a.x as i64 } else { a.y as i64 })-origin;
-        let last = (if axis { b.right() as i64 } else { b.bottom() as i64 })-origin;
         if end > first && x >= 100.0*end-51.5 && x < 100.0*end-50.5 {
             panes[i] = layout_rect(area,axis,first,end-1);
         }
+        // The final fixed target may itself end on a tie (e.g. Max(0)).
+        if i+1 == n { continue; }
+        let b = panes[i+1];
+        let start = (if axis { b.x as i64 } else { b.y as i64 })-origin;
+        let last = (if axis { b.right() as i64 } else { b.bottom() as i64 })-origin;
+        let y = t.data[(2*i+4)*m];
         if start > 0 && y >= 100.0*start-51.5 && y < 100.0*start-50.5 {
             panes[i+1] = layout_rect(area,axis,start-1,last);
         }

@@ -12,27 +12,30 @@ import parity
 RUST = """
 use ratatui_core::layout::{Constraint::*, Flex, Layout, Rect};
 
+fn emit<const N: usize>(cs: [ratatui_core::layout::Constraint; N], width: u32) {
+    for gap in [0u16,1,2,7,31,1000] {
+        let area = Rect::new(0,0,width as u16 + gap*(N as u16-1),1);
+        let spec = Layout::horizontal(cs).flex(Flex::Start).spacing(gap);
+        let (panes,gaps) = spec.split_with_spacers(area);
+        for p in panes.iter().chain(gaps.iter()) { print!("{},{}|",p.x,p.width); }
+        println!();
+    }
+}
+
 fn main() {
     for w in 1..=200u32 {
-        let area = Rect::new(0,0,w as u16,1);
         for s in 2..200 {
             if w*s%200 != 99 { continue; }
             for a in 1..s {
                 let first = Ratio(a,200);
                 let second = Ratio(s-a,200);
                 for last in [Ratio(200-s,200), Max(0)] {
-                    let spec = Layout::horizontal([first,second,last]).flex(Flex::Start);
-                    let (panes,gaps) = spec.split_with_spacers(area);
-                    for p in panes.iter().chain(gaps.iter()) { print!("{},{}|",p.x,p.width); }
-                    println!();
+                    emit([first,second,last],w);
                 }
                 if a+1 < s {
                     let b = (s-a)/2;
                     let cs = [first,Ratio(b,200),Ratio(s-a-b,200),Max(0)];
-                    let spec = Layout::horizontal(cs).flex(Flex::Start);
-                    let (panes,gaps) = spec.split_with_spacers(area);
-                    for p in panes.iter().chain(gaps.iter()) { print!("{},{}|",p.x,p.width); }
-                    println!();
+                    emit(cs,w);
                 }
             }
         }
@@ -43,10 +46,13 @@ fn main() {
 K = """
 import ktui from "../..";
 
-fn emit(cs: const ktui::Constraint[:], area: ktui::Rect) {
-    let layout = ktui::horizontal(cs);
-    write_frame(layout,area);
-    write_frame(layout.with_ties(ktui::LayoutTies.Rational),area);
+fn emit(cs: const ktui::Constraint[:], width: i64) {
+    for gap in [0,1,2,7,31,1000] {
+        let area = ktui::rect(0,0,width+gap*(cs.len-1),1);
+        let layout = ktui::horizontal(cs).with_spacing(gap);
+        write_frame(layout,area);
+        write_frame(layout.with_ties(ktui::LayoutTies.Rational),area);
+    }
 }
 fn write_frame(layout: ktui::Layout, area: ktui::Rect) {
     let panes,gaps = layout.split_with_spacers(area);
@@ -62,14 +68,13 @@ fn main() {
             for a in 1..s {
                 let first = ktui::ratio(a,200);
                 let second = ktui::ratio(s-a,200);
-                let area = ktui::rect(0,0,w,1);
                 for last in [ktui::ratio(200-s,200),ktui::constraint_max(0)] {
-                    emit([first,second,last],area);
+                    emit([first,second,last],w);
                 }
                 if a+1 < s {
                     let b = (s-a)/2;
                     let cs = [first,ktui::ratio(b,200),ktui::ratio(s-a-b,200),ktui::constraint_max(0)];
-                    emit(cs,area);
+                    emit(cs,w);
                 }
             }
         }
@@ -91,7 +96,7 @@ def cases():
                     yield width, (first,second,total-first-second), "max"
 
 
-def rational_frame(width, numerators, last):
+def rational_frame(width, numerators, last, gap):
     # All targets fit. Round each cumulative position once and leave
     # the unused space after Max(0) in the trailing spacer.
     points = [0]
@@ -100,8 +105,9 @@ def rational_frame(width, numerators, last):
         total += numerator
         points.append((width*total+101)//200)
     points.append(width if last == "remainder" else points[-1])
-    panes = [(a,b-a) for a,b in zip(points,points[1:])]
-    gaps = [(x,0) for x in points[:-1]] + [(points[-1],width-points[-1])]
+    panes = [(a+i*gap,b-a) for i,(a,b) in enumerate(zip(points,points[1:]))]
+    gaps = [(0,0)] + [(x+i*gap,gap) for i,x in enumerate(points[1:-1])]
+    gaps.append((points[-1]+gap*len(numerators),width-points[-1]))
     return "".join(f"{x},{size}|" for x,size in panes+gaps)
 
 
@@ -135,8 +141,8 @@ opt-level=3
 
         reference = run(["cargo","run","--quiet"])
         native = run(["k","run","edges.k","--debug"])
-    inputs = list(cases())
-    if len(native) != 2*len(inputs) or len(reference) != len(inputs) or len(inputs) != 23681:
+    inputs = [(*case,gap) for case in cases() for gap in (0,1,2,7,31,1000)]
+    if len(native) != 2*len(inputs) or len(reference) != len(inputs) or len(inputs) != 6*23681:
         raise ValueError("incomplete Start boundary scan")
     for case, actual in zip(inputs, native[1::2]):
         model = rational_frame(*case)
@@ -146,13 +152,13 @@ opt-level=3
     errors = []
     rational = matched = 0
     for case, found, expected in zip(inputs, native[::2], reference):
-        width, numerators, _ = case
+        width, numerators, _, gap = case
         def end(row):
             parts = row.rstrip("|").split("|")
             if len(parts) != 2*(len(numerators)+1)+1:
                 raise ValueError(f"incomplete frame for {case}")
             return sum(map(int, parts[len(numerators)-1].split(",")))
-        rational += (width*sum(numerators)+101)//200 == end(expected)
+        rational += (width*sum(numerators)+101)//200 + gap*(len(numerators)-1) == end(expected)
         matched += end(found) == end(expected)
         if found != expected:
             errors.append((case,found,expected))

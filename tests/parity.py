@@ -322,6 +322,8 @@ def mixed_shortages():
 def length_constraints(pattern):
     def pair(x):
         if isinstance(x,str):
+            if x.startswith("Max("):
+                return x,"constraint_"+x.lower()
             if x.startswith(("Fill(", "Ratio(")):
                 return x,x.lower()
             return x,SECONDARY[x]

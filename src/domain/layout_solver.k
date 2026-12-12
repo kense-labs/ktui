@@ -436,9 +436,13 @@ fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit
     // accumulates hundredths. Consult it only at exact half-hundredths
     // that separate two cells. Keep all feasibility decisions integral.
     let anchored = spec.ties == LayoutTies.Ratatui && spec.flex == Flex.Start && unit%200 == 0;
+    // Positive spacing enters Ratatui's ratio equation as a separate
+    // constant. At a tie, the two sides of a spacer may round differently.
+    let spaced = anchored && gap > 0 && n >= 2 && n <= 12;
+    var ties: i64[>..] = [];
     var reduction = 0.0;
     var from_index = 0;
-    if anchored && surplus == 0 {
+    if anchored && !spaced && surplus == 0 {
         let at,loss = ratio_deficit(spec.constraints,basis);
         from_index = at;
         reduction = loss;
@@ -462,7 +466,10 @@ fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit
             return panes;
         }
         var end = (200*offset+scaled+101*unit)/(200*unit);
-        if anchored {
+        if spaced {
+            if offset%unit == 99*(unit/200) { ties.push(i); }
+            next = end+gap;
+        } else if anchored {
             cursor += fixed_hundredths(c,basis);
             if offset%unit == 99*(unit/200) {
                 let boundary = if i >= from_index { cursor+reduction } else { cursor };
@@ -475,6 +482,7 @@ fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit
         panes.push(layout_rect(area,axis,start,end));
         offset += gap*unit;
     }
+    if ties.len > 0 { between_ties(spec,area,extent,gap,ties,panes); }
     return panes;
 }
 
