@@ -51,6 +51,17 @@ def play(exe, args, marker, inputs=(), quit_key=b"q", after=None, env=None, cwd=
         os.close(master)
 
 
+def log_viewer(exe):
+    def rows(count, first):
+        return lambda screen: (screen.display[0].startswith(f"{count} entries")
+                               and all(screen.display[i+1].strip() == f"Entry {first+i}  ready"
+                                       for i in range(3)))
+    play(exe, [], rows(4096, 1), [
+        (b"j", rows(4096, 2)), (b"G", rows(4096, 4094)),
+        (b"a", rows(4097, 4095)), (b"k", rows(4097, 4094)),
+        (b"a", rows(4098, 4094)), (b"g", rows(4098, 1))], width=24, height=4)
+
+
 def narrow_table(exe):
     # The row marker leaves exactly one cell for the selected column.
     def column(header):
@@ -241,6 +252,7 @@ def main():
                      "nested-stateful-widget","component-trait","widget-with-mutable-ref","refcell"):
             initial = 0 if name.startswith("immutable") else 1
             play(state,[name],f"Counter: {initial}".encode(),[(b"n",f"Counter: {initial+1}")])
+        log_viewer(build("log_viewer"))
         editor = build("input")
         play(editor,[],b"Messages",[(b"e",b"\x1b[?25h"),("界".encode(),"界".encode()),
                                    (b"\r","0: 界"), (b"\x1b",b"\x1b[?25l")])

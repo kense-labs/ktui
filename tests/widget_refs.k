@@ -91,6 +91,7 @@ fn main() {
     check_tree();
     check_state();
     check_strings();
+    check_owned_leaf();
     check_buffer();
     check_large_tree();
     check_leaves();
@@ -197,4 +198,25 @@ fn check_leaves() {
     compare_leaf(ktui::monthly(ktui::date(2026,12,1)));
     compare_leaf(ktui::RatatuiLogo { .. });
     compare_leaf(ktui::RatatuiMascot { .. });
+}
+
+fn check_owned_leaf() {
+    var doc = ktui::OwnedText { .. };
+    doc.push_line("first");
+    doc.push_line("second");
+    let title = ktui::raw_line("title");
+    let children = [ktui::widget_ref(title),ktui::widget_ref(doc)];
+    let heights = [ktui::length(1),ktui::fill()];
+    let tree = ktui::widget_stack(children,ktui::vertical(heights));
+    let area = ktui::rect(4,5,6,3);
+    var buf = ktui::buffer(area);
+    buf.render_widget(tree,area);
+    assert(buf.render_to_string() == "title \nfirst \nsecond");
+    // Keep the same tree while replacing the document's backing arrays.
+    doc.clear();
+    doc.push_line("new");
+    for i in 1024 { doc.push_line("tail"); }
+    buf.reset();
+    buf.render_widget(tree,area);
+    assert(buf.render_to_string() == "title \nnew   \ntail  ");
 }

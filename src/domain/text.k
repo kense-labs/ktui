@@ -107,11 +107,19 @@ fn line_width(line: Line) -> i64 {
 
 // Like Rust str::lines, consume CRLF and omit a final terminator.
 fn each_text_line<F>(content: const u8[:]) {
+    each_text_line(content,if content.len == 0 { 1 } else { content.len },F);
+}
+
+fn each_text_line<F>(content: const u8[:], limit: i64) {
+    if limit <= 0 { return; }
+    var remaining = limit;
     var start = 0;
     for ch,i in content {
         if ch == '\n' {
             let end = if i > start && content[i-1] == '\r' { i-1 } else { i };
             F(content[start..end]);
+            remaining--;
+            if remaining == 0 { return; }
             start = i+1;
         }
     }

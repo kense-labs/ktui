@@ -448,11 +448,16 @@ fn render_text_widget(buf: Buffer&, target: Rect, text: Text) {
     buf.set_style(area,text.style);
     var y: i64 = area.y;
     fn draw_line(line: Line) {
-        if y < area.bottom() { render_line_widget(buf,rect(area.x,y,area.width,1),line,text.alignment); }
+        render_line_widget(buf,rect(area.x,y,area.width,1),line,text.alignment);
         y++;
     }
-    if text.lines.len == 0 && !text.explicit_lines { each_text_line(text.content) { s => draw_line(raw_line(s)); }; }
-    for line in text.lines { draw_line(line); }
+    if text.lines.len == 0 && !text.explicit_lines {
+        each_text_line(text.content,area.height) { s => draw_line(raw_line(s)); };
+    }
+    for line in text.lines {
+        if y >= area.bottom() { break; }
+        draw_line(line);
+    }
 }
 fn render_widget(frame: Frame&, text: Text) { render_text_widget(frame.buffer, frame.buffer.area, text); }
 fn render_widget(frame: Frame&, text: Text, area: Rect) { render_text_widget(frame.buffer, area, text); }
@@ -462,7 +467,9 @@ fn render_widget(frame: Frame&, part: Span) { render_span_widget(frame.buffer,fr
 fn render_widget(frame: Frame&, part: Span, area: Rect) { render_span_widget(frame.buffer,area,part); }
 
 fn render_widget(buf: Buffer&, doc: const OwnedText&, area: Rect) {
-    doc.with_text() { text => buf.render_text_widget(area,text); };
+    let visible = area.intersection(buf.area);
+    if visible.is_empty() { return; }
+    doc.with_text_window(0,visible.height) { text => buf.render_text_widget(visible,text); };
 }
 fn render_widget(frame: Frame&, doc: const OwnedText&, area: Rect) {
     frame.buffer.render_widget(doc,area);

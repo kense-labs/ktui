@@ -73,17 +73,30 @@ fn line_spans_mut(doc: OwnedText&, row: i64) -> OwnedSpan[:] {
 
 fn lines_mut(doc: OwnedText&) -> OwnedLine[:] { doc.lines[..] }
 
-fn with_text<F>(doc: const OwnedText&) {
+// Clip before adding to keep very large offsets and counts in range.
+// Row and span indices in the borrowed view start at zero.
+fn with_text_window<F>(doc: const OwnedText&, first: i64, count: i64) {
+    let start = if first < 0 { 0 } else if first > doc.lines.len { doc.lines.len } else { first };
+    let available = doc.lines.len-start;
+    let take = if count < 0 { 0 } else if count > available { available } else { count };
+    let stop = start+take;
+    let base = if start < doc.lines.len { doc.lines[start].first } else { doc.spans.len };
+    let end = if stop < doc.lines.len { doc.lines[stop].first } else { doc.spans.len };
     var spans: Span[>..] = [];
-    for part in doc.spans {
+    for part in doc.spans[base..end] {
         spans.push(styled_span(doc.bytes[part.start..part.end],part.style));
     }
     var lines: Line[>..] = [];
-    for row,i in doc.lines {
-        lines.push(Line { spans: spans[row.first..doc.line_end(i)], style: row.style,
+    for i in start..stop {
+        let row = doc.lines[i];
+        lines.push(Line { spans: spans[row.first-base..doc.line_end(i)-base], style: row.style,
             alignment: row.alignment, has_alignment: row.has_alignment, .. });
     }
     F(text_from_lines(lines).styled_text(doc.style).aligned_text(doc.alignment));
+}
+
+fn with_text<F>(doc: const OwnedText&) {
+    doc.with_text_window(0,doc.lines.len,F);
 }
 
 // A source view may borrow this document. Finish reading it before

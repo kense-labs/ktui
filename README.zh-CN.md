@@ -293,6 +293,10 @@ fn main() {
 
 可以直接绘制文档，或在 `doc.with_text() { text => ... };` 回调中将借用视图传给段落、表格。视图仅在回调内有效。用 `lines_mut()` 和 `line_spans_mut(row)` 修改样式及对齐方式，保留存储偏移量。`replace_span` 的行和片段下标从零开始，位置无效时返回 false。空文档有零行，`raw_text("")` 有一个空行。
 
+长文档可通过 `doc.with_text_window(first, count) { text => ... };` 借用指定范围的逻辑行，首行下标为零。负参数按零处理，起点超出文档时返回空视图。直接绘制和 `ktui::widget_ref(doc)` 都只构造可见行的描述。在 macOS 的[四行视口基准](PARITY.md#文本视口)中，绘制 65,536 行文档的前四行从 237.369 微秒降至 0.419 微秒。
+
+运行 `k run examples/log_viewer.k` 试用[日志查看器](examples/log_viewer.k)。用 `j` 和 `k` 滚动，`G` 跟随末尾，`a` 追加，`g` 回到顶部，`q` 退出。
+
 ## 借用组件与组合
 
 `Frame` 和独立的 `Buffer` 都可以调用 `render_widget(widget, area)` 和 `render_stateful_widget(widget, state, area)`。字符串组件在目标与缓冲区的交集内写一行，换行符不会移动到下一行。旧代码如果依赖字符串的多行显示，请改成 `frame.render_widget(ktui::paragraph("one\ntwo"))` 或 `frame.render_widget(ktui::raw_text("one\ntwo"))`。
@@ -435,10 +439,10 @@ git -C ../ratatui-reference checkout --detach f71117211185dc0116bbf69f1ae1fb3b2a
 | 检查 | 结果 |
 | --- | --- |
 | DDD 分层独立构建 | 4 层通过 |
-| Windows 11 x64 | 8 项控制台测试、16 组回归、5 项编译检查、13 个快照和 5 项生命周期检查通过 |
-| POSIX 端到端 | macOS 和 Linux ARM64 各 69 个场景通过 |
+| Windows 11 x64 | 8 项控制台测试、16 组回归、5 项编译检查、14 个快照和 6 项生命周期检查通过 |
+| POSIX 端到端 | macOS 和 Linux ARM64 各 70 个场景通过 |
 | 上游布局样例 | 760 项匹配 |
-| 形式化验证 | 414 项模型检查通过，布局证书累计覆盖 163,841 个输入 |
+| 形式化验证 | 419 项模型检查通过，布局证书累计覆盖 163,841 个输入 |
 
 两个窗格重叠时，分配器会在对齐后检查两端边界。如果窗格超出视口，求解器会一起调整窗格尺寸和间隔。双窗格重叠套件的 11,907 项用例与 Ratatui 首轮全部一致。
 
@@ -456,7 +460,7 @@ Ratatui 将 `Min` 的下界按 16 位有符号整数处理。在非 `Legacy` 模
 
 此前定向对照覆盖 13 组共 40,880 项。40,771 项首轮一致，109 项在相同输入下重放匹配。其中 3 项是 flex_app 整帧。106 项布局差异中，106 个 K 输出和 104 个上游输出通过独立最优性检查。上游 [zero_runs 编号 1603 和 1911](tests/audits/f711172-zero-runs/mixed-fills) 未通过，双方最优性审计失败。
 
-**74 组现场对照共 179,377 个输入，重放后全部匹配。** 首轮一致 178,972 个，其余 405 个在同一输入下匹配到完整的 Ratatui 输出，含 4 个应用整帧。新增的 1,296 个持有文本用例首轮全部一致。严格首轮一致性和双方十进制最优性检查仍未通过。详见 [SpaceBetween 临界点](PARITY.md#spacebetween-临界点)。
+**75 组现场对照共 180,406 个输入，重放后全部匹配。** 首轮一致 179,964 个，其余 442 个在同一输入下匹配到完整的 Ratatui 输出，含 5 个应用整帧。新增的 1,029 个文本视口用例首轮全部一致。严格首轮一致性和双方十进制最优性检查仍未通过。详见 [SpaceBetween 临界点](PARITY.md#spacebetween-临界点)。
 
 固定目标和间隔按累计分数分配。左对齐的固定比例恰好落在单元格分界值时，还会考虑 Ratatui 的双精度运算。重新运行[固定比例套件](tests/audits/f711172-fixed-ratios/anchored)，756 帧中 716 帧首轮一致，40 帧重放匹配。独立的 [Start 扩展对照](tests/fixed_ratio_edges.py)共 23,681 帧，全部首轮一致。纯分数模型接受 752 个实际输出，另外 4 个与 IEEE 754 模型和上游一致。详见[验证细节](PARITY.md#固定比例与间隔取整)。
 

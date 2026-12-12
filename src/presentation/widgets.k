@@ -48,12 +48,14 @@ enum WidgetRef {
     Monthly { value: const Monthly& },
     RatatuiLogo { value: const RatatuiLogo& },
     RatatuiMascot { value: const RatatuiMascot& },
+    OwnedText { value: const OwnedText& },
 }
 
 fn widget_ref(text: const u8[:]) -> WidgetRef { WidgetRef.String { text: text } }
 fn widget_ref(w: const Span&) -> WidgetRef { WidgetRef.Span { value: w } }
 fn widget_ref(w: const Line&) -> WidgetRef { WidgetRef.Line { value: w } }
 fn widget_ref(w: const Text&) -> WidgetRef { WidgetRef.Text { value: w } }
+fn widget_ref(w: const OwnedText&) -> WidgetRef { WidgetRef.OwnedText { value: w } }
 fn widget_ref(w: const Masked&) -> WidgetRef { WidgetRef.Masked { value: w } }
 fn widget_ref(w: const Paragraph&) -> WidgetRef { WidgetRef.Paragraph { value: w } }
 fn widget_ref(w: const Block&) -> WidgetRef { WidgetRef.Block { value: w } }
@@ -115,6 +117,7 @@ fn render_widget_tree<F>(frame: Frame&, root: const WidgetRef&, area: Rect) {
             Span w => frame.render_widget(w.value,target),
             Line w => frame.render_widget(w.value,target),
             Text w => frame.render_widget(w.value,target),
+            OwnedText w => frame.render_widget(w.value,target),
             Masked w => frame.render_widget(w.value,target),
             Paragraph w => frame.render_widget(w.value,target),
             Block w => frame.render_widget(w.value,target),
