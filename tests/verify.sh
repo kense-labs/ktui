@@ -32,6 +32,7 @@ verify_ktui() {
     python3 tests/formal/weighted_boundaries.py "$1"
     python3 tests/formal/wide_ratios.py "$1"
     python3 tests/formal/fixed_ratios.py "$1"
+    python3 tests/formal/overlap_ratios.py "$1"
     python3 tests/fixed_ratio_edges.py "$1"
     python3 tests/block_edges.py "$1"
     python3 tests/formal/peaks.py "$1"

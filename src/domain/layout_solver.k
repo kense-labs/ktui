@@ -436,9 +436,9 @@ fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit
     // accumulates hundredths. Consult it only at exact half-hundredths
     // that separate two cells. Keep all feasibility decisions integral.
     let anchored = spec.ties == LayoutTies.Ratatui && spec.flex == Flex.Start && unit%200 == 0;
-    // Positive spacing enters Ratatui's ratio equation as a separate
+    // Signed spacing enters Ratatui's ratio equation as a separate
     // constant. At a tie, the two sides of a spacer may round differently.
-    let spaced = anchored && gap > 0 && n >= 2 && n <= 12;
+    let spaced = anchored && gap != 0 && n >= 2 && n <= 12;
     var ties: i64[>..] = [];
     var reduction = 0.0;
     var from_index = 0;

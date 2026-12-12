@@ -66,6 +66,16 @@ fn check_layout_ties() {
     assert(rows[2] == ktui::rect(5,15,3,2));
     assert(rational.split(frame)[2] == ktui::rect(5,16,3,1));
 
+    // A two-row overlap can round to three rows even when the
+    // preceding end rounds exactly as in the rational layout.
+    let shared = [ktui::ratio(32,200),ktui::ratio(115,200),ktui::ratio(53,200)];
+    let overlap = ktui::vertical(shared).with_spacing(-2);
+    let view = ktui::rect(5,6,3,13);
+    let layers,empty = overlap.split_with_spacers(view);
+    assert(layers[1] == ktui::rect(5,7,3,10) && empty[2] == ktui::rect(5,17,3,0));
+    assert(layers[2] == ktui::rect(5,14,3,5));
+    assert(overlap.with_ties(ktui::LayoutTies.Rational).split(view)[2] == ktui::rect(5,15,3,4));
+
     // Adjust both endpoints of the last zero-width pane at the tie.
     let tail = [ktui::ratio(113,200),ktui::ratio(4,200),ktui::ratio(4,200),ktui::constraint_max(0)];
     let fixed = ktui::horizontal(tail).with_spacing(1);
