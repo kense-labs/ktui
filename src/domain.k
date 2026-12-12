@@ -8,6 +8,7 @@ import src.domain.event;
 import src.domain.frame;
 import src.domain.geometry;
 import src.domain.layout;
+import src.domain.layout_between;
 import src.domain.layout_solver;
 import src.domain.navigation;
 import src.domain.palette;

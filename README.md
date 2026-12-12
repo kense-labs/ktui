@@ -360,7 +360,7 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 | Windows 11 x64 | 8 console tests, 15 regressions, 5 compile checks, 13 snapshots and 4 lifetime checks passed |
 | POSIX end-to-end | 69 scenarios each on macOS and Linux ARM64 |
 | Layout fixtures | 760 matched |
-| Formal verification | 403 model obligations passed. Layout certificates cover 163,863 inputs cumulatively |
+| Formal verification | 409 model obligations passed. Layout certificates cover 163,841 inputs cumulatively |
 
 When the available width of a horizontal split or the height of a vertical split is zero, all panes and spacers share the same origin. The solver preserves the other dimension and skips constraint allocation. See the [benchmark](PARITY.md#分割方向长度为零).
 
@@ -372,19 +372,19 @@ An earlier targeted run matched all 42,580 inputs across 17 suites on the first 
 
 A separate layout and application run matched 40,771 of 40,880 inputs across 13 suites on the first run. All 109 differences matched on replay, including three full application frames. The joint optimality audit failed. All 106 K layouts and 104 upstream layouts passed. The [two upstream exceptions](tests/audits/f711172-zero-runs/mixed-fills) were zero-weight layouts.
 
-**The 73-suite comparison still has 14 unresolved `SpaceBetween` layouts.** Against the same recorded Ratatui outputs, 177,636 of 178,081 inputs matched on the first run and 431 matched on replay. We regenerated all K outputs after the final `Start` fix. Only four changed, and all four now match.
+**All 178,081 inputs matched across 73 suites with replay enabled.** On the first run, 177,653 matched. The remaining 428 matched a complete Ratatui frame on replay, including two application frames. The 14 previously unresolved layouts now match. Strict first-run equality and joint decimal optimality still fail. See the [SpaceBetween audit](PARITY.md#spacebetween-临界点).
 
 Fixed targets and distributed gaps use cumulative fractions. At exact cell transitions, left-aligned fixed ratios also account for Ratatui’s binary64 arithmetic. A fresh [fixed ratio run](tests/audits/f711172-fixed-ratios/anchored) matched 716 of 756 frames immediately and the other 40 on replay. A separate [Start comparison](tests/fixed_ratio_edges.py) matched all 23,681 frames on the first run. The rational-only model accepted 752 of 756 emitted frames. The four exceptions matched both the IEEE 754 model and Ratatui. See [verification details](PARITY.md#固定比例与间隔取整).
 
-The layout solver now scales the common denominator according to the available space and the signed 64-bit arithmetic limit. In 82 columns, two ratios totaling one half leave 41 columns for `Fill(139)` and `Fill(61)`. Even with a denominator of 2³¹, the first pane now receives 29 columns. All 378 [wide ratio layouts](tests/formal/wide_ratios.py) passed both optimality checks and matched across macOS, Linux ARM64 and Windows x64.
+The domain solver uses integer fractions for weighted layouts. At an exact rounding threshold, [SpaceBetween](src/domain/layout_between.k) can round the two ends of a gap independently. This bounded path handles 2–12 panes with at least two positive fills and only fixed targets alongside them. The [independent projection](tests/formal/between_projection.py) reproduced all 159 eligible frames. All 1,386 weighted and wide-ratio frames agreed across macOS, Linux ARM64 and Windows x64.
 
 After the full run, we optimized division for large ratios. All 103,138 geometry and layout outputs across 21 suites were byte-for-byte identical before and after the optimization. On macOS, the [65,535-pane benchmark](tests/wide_ratio_benchmark.k) fell from 16.07 ms to 0.40 ms per split. Three platforms checked all 65,535 right edges and another 4,096 vertical layouts against arbitrary-precision fractions.
 
 With 41 columns, `Fill(139)` and `Fill(61)` put the first boundary at 28.495. Rounding to hundredths and then to cells gives 29. The solver now computes cumulative shares with integers. For 20,000 equal panes, median time per uncached split fell from 279 to 93 µs on macOS. All 1,008 new layouts produced identical output on macOS, Linux ARM64 and Windows x64.
 
-All 1,008 passed the [exact ratio check](tests/formal/weighted_boundaries.py). The captured decimal model accepted 990 and rejected 18 where it represented one third as `0.3333333333333333`. Only the 990 count toward the certificate total.
+The rational splits passed all 1,008 [weighted](tests/formal/weighted_boundaries.py) and 378 [wide-ratio](tests/formal/wide_ratios.py) checks before projection. The captured decimal model certified 986 and 360 emitted frames respectively. Only those count toward the cumulative total. The 40 exceptions include 18 cases involving one third and 22 affected by intermediate rounding.
 
-An [independent projection](tests/formal/weighted_projection.py) solved the captured constraints without using ktui’s output, then converted the optimal coordinates to binary64 before rounding to cells. All 1,008 frames matched on macOS and Windows x64. The 18 also matched when retaining the original decimal coefficients and converting only the coordinates. This test does not reproduce the upstream solver’s intermediate rounding. The [live coordinate trace](tests/audits/f711172-weighted-boundaries/coordinates.txt) still shows three full-frame differences. See the [benchmark and counterexamples](PARITY.md#权重分配与边界取整).
+The [earlier projection](tests/formal/weighted_projection.py) converted only the final coordinates to binary64. The [coordinate trace](tests/audits/f711172-weighted-boundaries/coordinates.txt) shows why intermediate rounding matters. See the [benchmark and counterexamples](PARITY.md#权重分配与边界取整).
 
 The [weighted layout check](tests/formal/heavy_fills.py) certified 720 optimal K frames, including 480 unique optima. The separate live stress test failed. Of 480 upstream calls, 314 matched, 138 exceeded two seconds, 20 exited with errors and [eight returned different coordinates](tests/audits/f711172-heavy-fills.json). The K results for those eight inputs matched the rounded unique optima.
 

@@ -73,5 +73,5 @@ def check(cases, groups, frames, decimal_rejections):
         # every captured decimal as-is for this second, independent solve.
         if i in decimal_rejections and solve(rules, n, width) != frame:
             raise ValueError(f"case {i}: decimal optimum projected to binary64 differs from K")
-    print(f"binary64 projection: {len(cases)} frames matched without cell constraints")
+    print(f"binary64 projection before incremental rounding: {len(cases)} frames matched without cell constraints")
     print(f"decimal coefficients retained: {len(decimal_rejections)} rejections matched after conversion")

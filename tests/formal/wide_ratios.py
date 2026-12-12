@@ -8,6 +8,7 @@ from pathlib import Path
 from z3 import sat, unsat
 import dense
 import differences
+import between_projection
 import parity
 import ties
 from weighted_projection import binary_rules
@@ -99,13 +100,16 @@ def check_recording(directory, cases, groups, frames, count, unresolved):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("upstream", type=Path)
+    parser.add_argument("--captured", action="store_true",
+                        help="also require the raw decimal model for every emitted frame")
     args = parser.parse_args()
     check_prefixes()
     cases, groups, frames = differences.capture_current(dense.pinned_upstream(args.upstream), "wide_ratios")
     if len(cases) != 378 or cases != [(len(cs), mode, gap, w) for cs, mode, gap, w in parity.wide_ratio_inputs()]:
         raise ValueError("wide ratio cases changed")
+    rational, displaced = between_projection.verify(list(parity.wide_ratio_inputs()), groups, frames)
     rejected = []
-    for i, ((n, _, _, width), group, frame) in enumerate(zip(cases, groups, frames)):
+    for i, ((n, _, _, width), group, frame) in enumerate(zip(cases, groups, rational)):
         rules = group.splitlines()[1:]
         # Recover the exact dyadic coefficients from Rust's shortest
         # round-trip strings, keeping rational coordinates throughout.
@@ -116,10 +120,16 @@ def main():
     print(f"certified {len(cases)} wide dyadic layouts")
     if rejected:
         raise ValueError(f"decimal model rejected {rejected}")
-    print(f"certified {len(cases)} captured decimal layouts")
+    print(f"certified {len(cases)} rational layouts with captured decimal coefficients")
+    print(f"captured decimals: {len(frames)-len(displaced)}/{len(frames)} emitted frames certified, rejected {displaced}")
     directory = parity.TESTS / "audits/f711172-wide-ratios"
-    check_recording(directory, cases, groups, frames, 35, (10,52,73,178,199,262,283,304,325,346))
-    check_recording(directory / "full", cases, groups, frames, 36, (10,52,136,178,199,241,262,304,325,346,367))
+    if displaced != list(range(10, 378, 21)):
+        raise ValueError(f"unexpected decimal rejections after projection: {displaced}")
+    between_projection.check_replays(directory, "wide_ratios", parity.wide_ratios()[0], frames, 21)
+    check_recording(directory, cases, groups, rational, 35, (10,52,73,178,199,262,283,304,325,346))
+    check_recording(directory / "full", cases, groups, rational, 36, (10,52,136,178,199,241,262,304,325,346,367))
+    if displaced and args.captured:
+        raise SystemExit("captured decimal optimality check failed")
 
 
 if __name__ == "__main__":

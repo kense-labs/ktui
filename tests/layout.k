@@ -416,10 +416,34 @@ fn check_weighted_boundaries() {
     }
 }
 
+fn check_between_projection() {
+    let cs = [ktui::fill(139),ktui::percentage(25),ktui::fill(61),ktui::ratio(1,4)];
+    let spec = ktui::horizontal(cs).with_flex(ktui::Flex.SpaceBetween);
+    let panes = spec.solve_layout(ktui::rect(7,3,82,2));
+    assert(panes[0].right() == 35 && panes[1].x == 35 && panes[3].right() == 89);
+    let area = ktui::rect(7,3,85,2);
+    let gaps = spec.with_spacing(1).spacers(area);
+    assert(gaps[1].x == 35 && gaps[1].width == 2 && gaps[2].width == 1);
+    let rows = ktui::vertical(cs).with_flex(ktui::Flex.SpaceBetween).with_overlap(1)
+        .solve_layout(ktui::rect(7,3,2,79));
+    assert(rows[0].bottom() == 32 && rows[1].y == 30 && rows[3].bottom() == 82);
+    var many: ktui::Constraint[>..] = [];
+    many.resize(13,ktui::length(0));
+    many[0] = ktui::fill(139);
+    many[1] = ktui::fill(61);
+    for n in 12..14 {
+        let split = ktui::horizontal(many[..n]).with_flex(ktui::Flex.SpaceBetween)
+            .solve_layout(ktui::rect(0,0,41,1));
+        assert(split.len == n && split[1].right() == 41 && split[n-1].x == 41);
+        if n == 13 { assert(split[0].width == 29 && split[1].x == 29); }
+    }
+}
+
 fn main() {
     check_heavy_fills();
     check_mixed_fills();
     check_default_cache();
+    check_between_projection();
     check_fixed_ratios();
     check_weighted_boundaries();
     check_signed_minima();
