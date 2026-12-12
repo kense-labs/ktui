@@ -836,3 +836,27 @@ prove("wrapped lower bounds cannot constrain any nonnegative pane",
       min_domain+[unsigned_min >= 32768], And(signed_min < 0, effective == 0, pane >= signed_min))
 prove("Legacy retains a distinct unsigned preference for a wrapped Min",
       min_domain+[unsigned_min >= 32768, pane == 0], unsigned_min-pane > effective-pane)
+
+# q is the exact endpoint in cells. The fractional part of the prefix
+# can be dropped after multiplying by 200, but not before that scaling.
+q, = Reals("weight_endpoint")
+rounded = ToInt(q+RealVal("101/200"))
+prove("weighted projection implements both upstream rounding steps",
+      [extent >= 1, q >= 0, q <= extent], rounded == boundary(q))
+prove("weighted projection rounds exact half-hundredths upward",
+      [base >= 0, q == base+RealVal("99/200")], rounded == base+1)
+shift, scale, result = Ints("weighted_offset scaled_unit weighted_cell")
+prefix, = Reals("weighted_prefix")
+prove("flooring a scaled prefix preserves the integer threshold test",
+      [scale >= 1],
+      (shift*200+ToInt(prefix)+101*scale >= result*200*scale) ==
+      (shift*200+prefix+101*scale >= result*200*scale))
+pool, = Ints("weighted_pool")
+prove("complementary prefix gives the exact ceiling at overlap edges",
+      [pool >= 0, prefix >= 0, prefix <= pool],
+      And(pool-ToInt(pool-prefix) >= prefix, pool-ToInt(pool-prefix) < prefix+1))
+limit = 65535+65534*32767
+prove("largest overlap prefix and offset fit signed 64-bit projection",
+      [scale >= 1, scale <= 1000000, pool >= 0, pool <= limit*scale,
+       shift >= -limit*scale, shift <= limit*scale],
+      And(shift*200 > -(2**63), shift*200+pool*200+101*scale < 2**63))

@@ -51,6 +51,7 @@ def main():
     check(groups, directory / "triples", 26, 1727, 1772, 1774)
     check(groups, directory / "mixed-fills", 24, 1603, 1911)
     check(groups, directory / "signed-minima", 27, 1385, 1402, 1665)
+    check(groups, directory / "weighted-boundaries", 25, 1726)
 
 
 if __name__ == "__main__":

@@ -297,10 +297,56 @@ fn check_collapsed_axis() {
     assert(flat == [ktui::rect(3,7,2,0),ktui::rect(5,7,7,0)]);
 }
 
+fn check_weighted_boundaries() {
+    let widths = [41,47,57,69,71,77,87,89,97];
+    let first = [139,117,107,71,69,87,77,91,67];
+    for w,i in widths {
+        let a = first[i];
+        let pair = [ktui::fill(a),ktui::fill(200-a)];
+        let area = ktui::rect(65535-w,7,w,w);
+        let expected = (w*a+101)/200;
+        let horizontal = ktui::horizontal(pair).solve_layout(area);
+        let vertical = ktui::vertical(pair).solve_layout(area);
+        assert(horizontal[0].width == expected && horizontal[1].right() == 65535);
+        assert(vertical[0].height == expected && vertical[1].bottom() == w+7);
+    }
+    // The exact prefix is 28.495 at width 41. One tiny weight on
+    // either side moves it to opposite sides of the rounding threshold.
+    let area = ktui::rect(0,0,41,1);
+    let a = ktui::fill(139);
+    let b = ktui::fill(61);
+    let z = ktui::fill(0);
+    let below = ktui::horizontal([a,b,z]).solve_layout(area);
+    let above = ktui::horizontal([z,a,b]).solve_layout(area);
+    assert(below[0].right() == 28 && above[1].right() == 29);
+    let mixed = [a,ktui::percentage(25),b,ktui::ratio(1,4)];
+    let panes = ktui::horizontal(mixed).solve_layout(ktui::rect(0,0,82,1));
+    assert(panes[0].width == 29 && panes[1].width == 20 && panes[3].right() == 82);
+    // The relaxed solution fits only after rounding. The first pane
+    // is strictly too short for one column of requested overlap.
+    let clipped_pair = [ktui::fill(1),ktui::fill(42)];
+    let clipped = ktui::horizontal(clipped_pair).with_overlap(1);
+    assert(clipped.solve_fitting_fills(area,41,-1).len == 0);
+    assert(clipped.solve_layout(area)[1].x == 0);
+    var many: ktui::Constraint[>..] = [];
+    for n in [200,2000,65400,65535] {
+        many.resize(n,ktui::fill());
+        for width in [41,65535] {
+            let all = ktui::horizontal(many).solve_layout(ktui::rect(0,0,width,1));
+            assert(all.len == n);
+            for pane,i in all {
+                assert(pane.x == (200*width*i+101*n)/(200*n));
+                assert(pane.right() == (200*width*(i+1)+101*n)/(200*n));
+            }
+        }
+    }
+}
+
 fn main() {
     check_heavy_fills();
     check_mixed_fills();
     check_default_cache();
+    check_weighted_boundaries();
     check_signed_minima();
     check_collapsed_axis();
     check_overlapping_pairs();

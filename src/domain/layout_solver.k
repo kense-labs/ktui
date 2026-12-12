@@ -356,6 +356,85 @@ fn weighted_prefix(scale: i64, prefix: i64, total: i64) -> i64 {
     return value;
 }
 
+// If every fixed target fits and the proportional sizes meet every Min,
+// no priority competes for space. Keep targets in a common integer unit
+// and project cumulative weights only at the final cell boundary.
+fn solve_fitting_fills(spec: Layout, area: Rect, extent: i64, spacing: i64) -> Rect[>..] {
+    var panes: Rect[>..] = [];
+    let n = spec.constraints.len;
+    let around = spec.flex == Flex.SpaceAround;
+    let even = spec.flex == Flex.SpaceEvenly;
+    let edge = if spacing > 0 && (around || even) { spacing } else { 0 };
+    let gap = if around { 2*edge } else if even { edge } else { spacing };
+    let budget = extent-2*edge-(n-1)*gap;
+    if budget <= 0 { return panes; }
+    let basis = extent-(n-1)*spacing;
+    var unit = 1;
+    var fixed = 0;
+    var weight = 0;
+    var zeros = 0;
+    var minimum = 0;
+    for c in spec.constraints {
+        match c {
+            Fill f => {
+                if f.weight == 0 { zeros++; } else { weight += f.weight; }
+            },
+            Min m => {
+                if spec.flex == Flex.Legacy { return panes; }
+                if m.value > minimum { minimum = m.value; }
+                weight++;
+            },
+            _ => {
+                if n > 32768 && spacing != 0 { return panes; }
+                let num,den = target_fraction(c,basis);
+                let multiple = if den == 1 { 1 } else { den/layout_gcd(unit,den) };
+                if multiple > 1000000/unit { return panes; }
+                unit *= multiple;
+                fixed = fixed*multiple + num*(unit/den);
+                if fixed >= budget*unit { return panes; }
+            },
+        }
+    }
+    // A pool consisting only of Fill(0) next to fixed anchors can
+    // trade proportionality for lower variation across the anchors.
+    if weight == 0 && zeros != n { return panes; }
+    let factor = if zeros > 0 { 1000000 } else { 1 };
+    let total = weight*factor+zeros;
+    let pool = budget*unit-fixed;
+    if minimum > 0 && weighted_prefix(pool,factor,total) < minimum*unit { return panes; }
+
+    var prefix = 0;
+    var start = edge;
+    var offset = edge*unit;
+    for c,i in spec.constraints {
+        match c {
+            Fill f => { prefix += if f.weight == 0 { 1 } else { f.weight*factor }; },
+            Min => { prefix += factor; },
+            _ => {
+                let num,den = target_fraction(c,basis);
+                offset += num*(unit/den);
+            },
+        }
+        // With overlap the relaxed solution must fit before rounding.
+        // Use the complementary prefix for a ceiling without multiplication.
+        let scaled = weighted_prefix(pool*200,prefix,total);
+        if gap < 0 {
+            if offset+pool-weighted_prefix(pool,total-prefix,total) > extent*unit ||
+                (i+1 < n && offset+scaled/200+gap*unit < 0) {
+                panes.clear();
+                return panes;
+            }
+        }
+        // Round first to hundredths and then cells. The transition
+        // occurs at 99/200, so flooring the scaled prefix is exact.
+        let end = (offset*200+scaled+101*unit)/(200*unit);
+        panes.push(layout_rect(area,spec.direction == Direction.Horizontal,start,end));
+        start = end+gap;
+        offset += gap*unit;
+    }
+    return panes;
+}
+
 // For a proportional pool wider than the weight threshold, each Min
 // receives less than a cell. Its marginal cost stays constant. Compare
 // that cost with fixed targets and the optional SpaceAround half-gaps.

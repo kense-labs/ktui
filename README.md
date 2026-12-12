@@ -360,7 +360,7 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 | Windows 11 x64 | 8 console tests, 15 regressions, 5 compile checks, 13 snapshots and 4 lifetime checks passed |
 | POSIX end-to-end | 69 scenarios each on macOS and Linux ARM64 |
 | Layout fixtures | 760 matched |
-| Formal verification | 380 model obligations passed. Layout certificates cover 161,743 inputs cumulatively |
+| Formal verification | 385 model obligations passed. Layout certificates cover 162,733 inputs cumulatively |
 
 When the available width of a horizontal split or the height of a vertical split is zero, all panes and spacers share the same origin. The solver preserves the other dimension and skips constraint allocation. See the [benchmark](PARITY.md#分割方向长度为零).
 
@@ -372,7 +372,11 @@ An earlier targeted run matched all 42,580 inputs across 17 suites on the first 
 
 A separate layout and application run matched 40,771 of 40,880 inputs across 13 suites on the first run. All 109 differences matched on replay, including three full application frames. The joint optimality audit failed. All 106 K layouts and 104 upstream layouts passed. The [two upstream exceptions](tests/audits/f711172-zero-runs/mixed-fills) were zero-weight layouts.
 
-Across 70 regular suites, 175,612 of 175,939 inputs matched on the first run. We ran the existing 69 suites together and the new signed minimum suite separately. All 327 differences matched on replay with identical inputs. One was a full application frame. For the other 326 layouts, all K outputs and 323 upstream outputs passed independent optimality checks. The [three upstream exceptions](tests/audits/f711172-zero-runs/signed-minima) involve zero-weight fills. Strict first-run equality and the joint optimality check both failed.
+**The full comparison failed.** Across 71 suites, 176,571 of 176,947 inputs matched on the first run. Another 373 matched on replay, including six application frames. [Three SpaceBetween layouts](tests/audits/f711172-weighted-boundaries) still differed by one column after 32 replays.
+
+With 41 columns, `Fill(139)` and `Fill(61)` put the first boundary at 28.495. Rounding to hundredths and then to cells gives 29. The solver now computes cumulative shares with integers. For 20,000 equal panes, median time per uncached split fell from 279 to 93 µs on macOS. All 1,008 new layouts produced identical output on macOS, Linux ARM64 and Windows x64.
+
+All 1,008 passed the [exact ratio check](tests/formal/weighted_boundaries.py). The captured decimal model accepted 990 and rejected 18 where it represented one third as `0.3333333333333333`. Only the 990 count toward the certificate total. See the [benchmark and counterexamples](PARITY.md#权重分配与边界取整).
 
 The [weighted layout check](tests/formal/heavy_fills.py) certified 720 optimal K frames, including 480 unique optima. The separate live stress test failed. Of 480 upstream calls, 314 matched, 138 exceeded two seconds, 20 exited with errors and [eight returned different coordinates](tests/audits/f711172-heavy-fills.json). The K results for those eight inputs matched the rounded unique optima.
 
