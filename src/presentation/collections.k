@@ -115,10 +115,7 @@ fn render_list(buf: Buffer&, target: Rect, l: List, state: ListState&) {
     var area = target.intersection(buf.area);
     if area.is_empty() { return; }
     buf.set_style(area, l.style);
-    if l.has_block {
-        render_block(buf, area, l.container);
-        area = l.container.inner(area);
-    }
+    area = render_container(buf,area,l);
     if area.is_empty() || l.items.len == 0 { return; }
     let first, end = collection_bounds(l.items, state.selected, state.offset, area.height,
         l.scroll_padding, false, l.partial_items);
@@ -420,10 +417,7 @@ fn render_table(buf: Buffer&, target: Rect, t: Table, state: TableState&) {
     var area = target.intersection(buf.area);
     if area.is_empty() { return; }
     buf.set_style(area, t.style);
-    if t.has_block {
-        render_block(buf, area, t.container);
-        area = t.container.inner(area);
-    }
+    area = render_container(buf,area,t);
     if area.is_empty() { return; }
     normalize_table_state(t, state);
     let symbol = if t.has_highlight_text { t.highlight_text } else { raw_text(t.highlight_symbol) };

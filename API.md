@@ -142,8 +142,8 @@
 | [block/shadow.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block/shadow.rs) | `CellEffect` | K 表达 | [`render_shadow_with`](src/presentation/blocks.k) |
 | [block/shadow.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block/shadow.rs) | `Dimmed` | K 表达 | [`Shadow`](src/presentation/blocks.k) |
 | [block.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs) | `Block` | 同名声明 | [`Block`](src/presentation/blocks.k) |
-| [block.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs) | `TitlePosition` | K 表达 | [`with_title`](src/presentation/blocks.k) [`with_bottom_title`](src/presentation/blocks.k) |
-| [block.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs) | `BlockExt` | K 表达 | [`inner`](src/domain/geometry.k) |
+| [block.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs) | `TitlePosition` | K 表达 | [`TitlePosition`](src/presentation/blocks.k) |
+| [block.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs) | `BlockExt` | K 表达 | [`inner_if_some`](src/presentation/blocks.k) |
 | [borders.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/borders.rs) | `Borders` | K 表达 | [`BORDER_ALL`](src/presentation/blocks.k) |
 | [borders.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/borders.rs) | `BorderType` | 同名声明 | [`BorderType`](src/presentation/blocks.k) |
 | [canvas/area.rs](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/canvas/area.rs) | `Area` | K 表达 | [`CanvasArea`](src/presentation/canvas.k) |

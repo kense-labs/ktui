@@ -7,7 +7,7 @@
 
 ## Trait 方法
 
-后端列以 TestBackend 展示，自定义后端通过 terminal_for 和 draw_to 对接，单帧数据见 BackendFrame。Styled 以 Span 的字段操作为例。ToLine、ToSpan、ToText 在回调内提供无样式视图，可传入自定义格式化函数。BlockExt 需要调用方判断是否有边框组件。LineComposer 返回的行范围由调用方迭代。
+后端列以 TestBackend 展示，自定义后端通过 terminal_for 和 draw_to 对接，单帧数据见 BackendFrame。Styled 以 Span 的字段操作为例。ToLine、ToSpan、ToText 在回调内提供无样式视图，可传入自定义格式化函数。含可选边框组件的控件通过 inner_if_some 计算内容区域。LineComposer 返回的行范围由调用方迭代。
 
 | 上游源码 | 定位方式 | K 入口 |
 | --- | --- | --- |
@@ -55,7 +55,7 @@
 | [`FromTermwiz.from_termwiz`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-termwiz/src/lib.rs#L366) | 可选 Rust 样式适配 | [`from_termwiz`](interop/src/termwiz.rs) |
 | [`IntoTermwiz.into_termwiz`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-termwiz/src/lib.rs#L375) | 可选 Rust 样式适配 | [`into_termwiz`](interop/src/termwiz.rs) |
 | [`CellEffect.apply`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block/shadow.rs#L92) | K 迁移示例 | [`render_shadow_with`](src/presentation/blocks.k) |
-| [`BlockExt.inner_if_some`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs#L1174) | K 迁移示例 | [`inner`](src/presentation/blocks.k) |
+| [`BlockExt.inner_if_some`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs#L1174) | K 迁移示例 | [`inner_if_some`](src/presentation/blocks.k) |
 | [`Shape.draw`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/canvas.rs#L57) | K 迁移示例 | [`draw`](src/infrastructure/terminal.k) |
 | [`LineComposer.next_line`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/reflow.rs#L16) | K 迁移示例 | [`wrap_glyphs`](src/presentation/paragraph.k) |
 
@@ -390,11 +390,11 @@
 | [`Block.new`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs#L270) | 迁移入口 | [`new_block`](src/presentation/blocks.k) |
 | [`Block.bordered`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs#L293) | 迁移入口 | [`bordered`](src/presentation/blocks.k) |
 | [`Block.title`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs#L366) | 接收者匹配 | [`with_title`](src/presentation/blocks.k) |
-| [`Block.title_top`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs#L397) | 迁移入口 | [`with_title`](src/presentation/blocks.k) |
+| [`Block.title_top`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs#L397) | 迁移入口 | [`with_top_title`](src/presentation/blocks.k) |
 | [`Block.title_bottom`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs#L426) | 迁移入口 | [`with_bottom_title`](src/presentation/blocks.k) |
 | [`Block.title_style`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs#L445) | 接收者匹配 | [`with_title_style`](src/presentation/blocks.k) |
 | [`Block.title_alignment`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs#L471) | 接收者匹配 | [`with_title_alignment`](src/presentation/blocks.k) |
-| [`Block.title_position`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs#L494) | 迁移入口 | [`with_bottom_title`](src/presentation/blocks.k) |
+| [`Block.title_position`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs#L494) | 迁移入口 | [`with_title_position`](src/presentation/blocks.k) |
 | [`Block.border_style`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs#L520) | 接收者匹配 | [`with_border_style`](src/presentation/blocks.k) |
 | [`Block.style`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs#L562) | 迁移入口 | [`with_block_style`](src/presentation/blocks.k) |
 | [`Block.borders`](https://github.com/ratatui/ratatui/blob/f71117211185dc0116bbf69f1ae1fb3b2a6b0c0a/ratatui-widgets/src/block.rs#L581) | 接收者匹配 | [`with_borders`](src/presentation/blocks.k) |

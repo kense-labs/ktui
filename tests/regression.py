@@ -14,7 +14,7 @@ collection_windows widget_refs backend terminal viewport calendar symbols""".spl
 OPTIMIZED = {"core", "widgets", "backend", "calendar", "symbols"}
 CHECKS = ["examples/hello", "examples/dashboard", "examples/calendar",
           "tests/native_events", "tests/inline_cursor"]
-SNAPSHOTS = """inline log_viewer custom_widget widget_ref_container inline_resizable constraints
+SNAPSHOTS = """inline block_titles log_viewer custom_widget widget_ref_container inline_resizable constraints
 demo2 gallery state input lists explorer plot errors""".split()
 
 

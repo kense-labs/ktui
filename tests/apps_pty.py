@@ -51,6 +51,22 @@ def play(exe, args, marker, inputs=(), quit_key=b"q", after=None, env=None, cwd=
         os.close(master)
 
 
+def block_titles(exe):
+    def framed(row):
+        def match(screen):
+            lines = screen.display
+            return ("Build" in lines[0] and "Ready" in lines[row] and "Ready" not in lines[3-row]
+                    and lines[1][1:].startswith("m move") and lines[2][1:].startswith("All jobs"))
+        return match
+
+    def plain(screen):
+        return (screen.display[0].startswith("m move") and screen.display[1].startswith("All jobs")
+                and all(not line.strip() for line in screen.display[2:]))
+
+    play(exe, [], framed(0), [(b"m", framed(3)), (b"b", plain), (b"b", framed(3)),
+                              (b"m", framed(0))], width=28, height=4)
+
+
 def log_viewer(exe):
     def rows(count, first):
         return lambda screen: (screen.display[0].startswith(f"{count} entries")
@@ -252,6 +268,7 @@ def main():
                      "nested-stateful-widget","component-trait","widget-with-mutable-ref","refcell"):
             initial = 0 if name.startswith("immutable") else 1
             play(state,[name],f"Counter: {initial}".encode(),[(b"n",f"Counter: {initial+1}")])
+        block_titles(build("block_titles"))
         log_viewer(build("log_viewer"))
         editor = build("input")
         play(editor,[],b"Messages",[(b"e",b"\x1b[?25h"),("界".encode(),"界".encode()),

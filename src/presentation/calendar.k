@@ -131,10 +131,7 @@ fn render_monthly(buf: Buffer&, target: Rect, calendar: Monthly) {
 // The callback is evaluated for each visible date and returns its event style.
 fn render_monthly_with<F>(buf: Buffer&, target: Rect, calendar: Monthly) {
     var area = target.intersection(buf.area);
-    if calendar.has_block {
-        render_block(buf, area, calendar.container);
-        area = calendar.container.inner(area);
-    }
+    area = render_container(buf,area,calendar);
     if area.is_empty() { return; }
     let background = Style { bg: calendar.default_style.bg,
         reset_colors: calendar.default_style.reset_colors & RESET_BG, .. };

@@ -102,3 +102,35 @@ prove("wrap token preserves width and whitespace", [flag >= 0, flag <= 1, 0 <= w
 prove("wrap output pairs fit the checked slice",
       [0 <= i, i < written, written <= output_len/2, output_len < 2**63],
       And(0 <= 2*i, 2*i+1 < output_len, 2*i+1 < 2**63))
+
+# Horizontal and vertical sides use the same saturating arithmetic.
+origin, extent, before, after = Ints("block_origin extent before after")
+leading, trailing, present = Bool("leading"), Bool("trailing"), Bool("present")
+def sat16(v):
+    return If(v > 65535, 65535, v)
+def nonnegative(v):
+    return If(v < 0, 0, v)
+
+bounds = [origin >= 0, origin <= 65535, extent >= 0, extent <= 65535-origin,
+          before >= 0, before <= 65535, after >= 0, after <= 65535]
+l, r = If(leading, 1, 0), If(trailing, 1, 0)
+start = If(present, sat16(origin + If(extent == 0, before, sat16(before+l))), origin)
+length = If(present, nonnegative(extent-sat16(before+l)-sat16(after+r)), extent)
+prove("an absent block is the identity", bounds+[Not(present)], And(start == origin, length == extent))
+prove("leading border clips before padding, including empty axes", bounds+[present],
+      start == sat16(origin+If(leading, If(extent > 0, 1, 0), 0)+before))
+prove("combined insets equal sequential border and padding subtraction", bounds+[present],
+      length == nonnegative(nonnegative(nonnegative(extent-l)-r)-sat16(before+after)))
+prove("nonempty block contents stay inside their parent", bounds+[length > 0],
+      And(start >= origin, start+length <= origin+extent))
+fixed, default_bottom, explicit_bottom = Bool("fixed"), Bool("default_bottom"), Bool("explicit_bottom")
+at_bottom = If(fixed, explicit_bottom, default_bottom)
+prove("a pinned title never follows a changed default", [fixed],
+      at_bottom == If(fixed, explicit_bottom, Not(default_bottom)))
+prove("a floating title follows each change of the default", [Not(fixed)],
+      at_bottom != If(fixed, explicit_bottom, Not(default_bottom)))
+column, row, stride = Ints("title_column title_row title_stride")
+idx = row*stride+column
+prove("title continuation has an addressable predecessor in its own row",
+      [row >= 0, column > 0, column < stride, stride <= 65535],
+      And(idx-1 >= row*stride, idx < (row+1)*stride))

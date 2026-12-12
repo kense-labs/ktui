@@ -239,10 +239,7 @@ fn draw_vertical_bar(buf: Buffer&, area: Rect, x: i64, width: i64, graph_height:
 fn render_barchart(buf: Buffer&, target: Rect, c: BarChart) {
     var area = target.intersection(buf.area);
     buf.set_style(area,c.style);
-    if c.has_block {
-        render_block(buf, area, c.container);
-        area = c.container.inner(area);
-    }
+    area = render_container(buf,area,c);
     if area.is_empty() || (c.bars.len == 0 && c.groups.len == 0) { return; }
     if c.bar_width == 0 { return; }
     var maximum = c.max;

@@ -1,5 +1,34 @@
 import ktui from "..";
 
+fn test_positioned_titles() {
+    let titles = [ktui::raw_line("one"),ktui::raw_line("two")];
+    let base = ktui::new_block().with_titles(titles).with_top_title(ktui::raw_line("top"))
+        .with_title_position(ktui::TitlePosition.Bottom);
+    let body = ktui::paragraph("body").with_paragraph_block(base);
+    let area = ktui::rect(4,5,11,5);
+    let nested = ktui::bordered().inner(area);
+    assert(body.inner_if_some(nested) == ktui::rect(5,7,9,1));
+    assert(body.line_count(9) == 3);
+    var buf = ktui::buffer(area);
+    buf.render_block(area,ktui::bordered());
+    buf.render_widget(body,nested);
+    assert(buf.render_to_string() == "┌─────────┐\n│top      │\n│body     │\n│one two  │\n└─────────┘");
+    let restored = base.with_title_position(ktui::TitlePosition.Top);
+    assert(restored.inner(nested) == ktui::rect(5,7,9,2));
+    let titles2 = [ktui::block_title(ktui::raw_line("界")),
+        ktui::block_title(ktui::raw_line("ab").aligned_line(ktui::Alignment.Right))];
+    let row = ktui::rect(1,2,3,1);
+    var grid = ktui::buffer(row);
+    var blank = ktui::buffer(row);
+    grid.render_block(row,ktui::new_block().with_positioned_titles(titles2));
+    assert(grid.symbol_at(1,2) == "界" && grid.symbol_at(2,2) == "a");
+    assert(grid.render_to_string() == "界b");
+    let updates = blank.diff(grid);
+    assert(updates.len == 2 && updates[0].x == 1 && updates[1].x == 3);
+    grid.set_symbol(2,2,"x");
+    assert(grid.render_to_string() == " xb");
+}
+
 fn test_block_and_paragraph() {
     var buf = ktui::buffer(ktui::rect(0, 0, 12, 3));
     let title = ktui::raw_line("Hi");
@@ -964,6 +993,7 @@ fn main() {
     check_migration_helpers();
     test_shadow_and_polygon();
     test_steep_fill();
+    test_positioned_titles();
     test_block_and_paragraph();
     test_list_and_table();
     test_indicators();

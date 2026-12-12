@@ -401,10 +401,7 @@ fn draw(ctx: CanvasContext&, shape: CanvasPoints) { ctx.draw_points(shape.points
 
 fn render_canvas<F>(buf: Buffer&, target: Rect, c: Canvas) {
     var area = target.intersection(buf.area);
-    if c.has_block {
-        render_block(buf, area, c.container);
-        area = c.container.inner(area);
-    }
+    area = render_container(buf,area,c);
     if area.is_empty() { return; }
     buf.set_style(area, c.style.on(c.style.bg));
     if !is_finite(c.x_bounds[0]) || !is_finite(c.x_bounds[1]) ||
