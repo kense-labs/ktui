@@ -360,17 +360,19 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 | Windows 11 x64 | 8 console tests, 15 regressions, 5 compile checks, 13 snapshots and 4 lifetime checks passed |
 | POSIX end-to-end | 69 scenarios each on macOS and Linux ARM64 |
 | Layout fixtures | 760 matched |
-| Formal verification | 377 model obligations passed. Layout certificates cover 161,675 inputs cumulatively |
+| Formal verification | 380 model obligations passed. Layout certificates cover 161,743 inputs cumulatively |
 
 When the available width of a horizontal split or the height of a vertical split is zero, all panes and spacers share the same origin. The solver preserves the other dimension and skips constraint allocation. See the [benchmark](PARITY.md#分割方向长度为零).
 
 A targeted paragraph and widget run matched all 37,604 inputs across 17 suites on the first run. This includes 14,904 paragraph cases covering alignment, wrapping, Unicode and scrolling. Unwrapped paragraphs render the visible prefix without allocating a glyph array for the whole line. See the [benchmark](PARITY.md#段落换行性能).
 
-The latest targeted run matched all 42,580 inputs across 17 suites on the first run. It covered geometry, pair layouts, overlap, backends, viewports, row insertion and interactive examples.
+Ratatui interprets the lower bound of `Min` as a signed 16-bit value. Outside `Legacy`, values from 32,768 to 65,535 behave like `Min(0)` and still share extra space. `Legacy` keeps its separate unsigned size preference. All 68 [boundary cases](tests/formal/signed_minima.py) matched on the first run and passed independent optimality checks. The pane and spacer coordinates were identical on macOS, Linux ARM64 and Windows 11 x64.
 
-An earlier targeted run matched 40,771 of 40,880 inputs across 13 suites on the first run. All 109 differences matched on replay, including three full application frames. The joint optimality audit failed. All 106 K layouts and 104 upstream layouts passed. The [two upstream exceptions](tests/audits/f711172-zero-runs/mixed-fills) were zero-weight layouts.
+An earlier targeted run matched all 42,580 inputs across 17 suites on the first run. It covered geometry, pair layouts, overlap, backends, viewports, row insertion and interactive examples.
 
-In the last full run across 69 regular suites, 175,572 of 175,871 inputs matched on the first run. All 299 differences matched on replay with identical inputs. Both outputs for each of the 295 layout differences passed independent optimality checks. The remaining four differences were full application frames. Strict first-run equality remains open. [Earlier counterexamples](tests/audits/f711172-zero-runs/triples) are retained for regression testing.
+A separate layout and application run matched 40,771 of 40,880 inputs across 13 suites on the first run. All 109 differences matched on replay, including three full application frames. The joint optimality audit failed. All 106 K layouts and 104 upstream layouts passed. The [two upstream exceptions](tests/audits/f711172-zero-runs/mixed-fills) were zero-weight layouts.
+
+Across 70 regular suites, 175,612 of 175,939 inputs matched on the first run. We ran the existing 69 suites together and the new signed minimum suite separately. All 327 differences matched on replay with identical inputs. One was a full application frame. For the other 326 layouts, all K outputs and 323 upstream outputs passed independent optimality checks. The [three upstream exceptions](tests/audits/f711172-zero-runs/signed-minima) involve zero-weight fills. Strict first-run equality and the joint optimality check both failed.
 
 The [weighted layout check](tests/formal/heavy_fills.py) certified 720 optimal K frames, including 480 unique optima. The separate live stress test failed. Of 480 upstream calls, 314 matched, 138 exceeded two seconds, 20 exited with errors and [eight returned different coordinates](tests/audits/f711172-heavy-fills.json). The K results for those eight inputs matched the rounded unique optima.
 

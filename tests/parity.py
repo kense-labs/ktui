@@ -422,6 +422,72 @@ fn main() { %s }
 """ % (",".join("ktui::Flex."+mode for mode in modes), spacings, around, widths, "\n".join(k))
 
 
+SECONDARY.update({"Ratio(5,4)":"ratio(5,4)", "Max(32768)":"constraint_max(32768)"})
+
+
+# Each of these 17 frames failed the optimality check at Min(32768).
+# Keep the original spacing and width, including overlaps and partial gaps.
+SIGNED_MINIMA = [
+    ("SpaceEvenly", -5, 8, [7, "Ratio(1,3)", 7, None, 2]),
+    ("End", 2, 15, [7, 0, "Percentage(50)", "Fill(65535)", 2, None]),
+    ("End", 0, 2, [7, "Ratio(1,3)", "Ratio(1,3)", "Ratio(5,4)", None, 2, None]),
+    ("End", 2, 13, [0, "Percentage(50)", 7, "Fill(0)", None, 7]),
+    ("SpaceBetween", 3, 19, ["Max(32768)", None, 7, "Fill(2)", 7]),
+    ("SpaceAround", 1, 20, [2, 2, "Ratio(5,4)", 7, None, 7]),
+    ("SpaceEvenly", 1, 14, [0, None, "Ratio(5,4)", 2, "Fill(2)", 7]),
+    ("End", 1, 11, [None, 2, "Fill(0)", "Percentage(50)", "Fill(2)", 7]),
+    ("SpaceEvenly", -1, 4, [7, "Ratio(5,4)", 2, None]),
+    ("SpaceAround", -3, 7, [7, None, "Ratio(1,3)", "Max(5)", 7, 0]),
+    ("SpaceAround", -4, 7, [7, None, "Ratio(1,3)", "Percentage(25)", "Percentage(25)", 2, "Percentage(50)"]),
+    ("SpaceEvenly", 2, 14, ["Fill(65535)", "Fill(2)", 2, None, 2]),
+    ("SpaceEvenly", 3, 34, [2, 0, Min(9), 7, None, None]),
+    ("End", 3, 18, [7, None, "Fill(65535)", 7, 0]),
+    ("SpaceAround", -4, 1, ["Fill(0)", "Fill(0)", None, "Percentage(25)", 2, 0, 2]),
+    ("Start", 2, 21, [0, "Ratio(5,4)", 7, "Percentage(50)", None, None, 7]),
+    ("End", 1, 4, ["Percentage(50)", 7, None, 2]),
+]
+
+
+def signed_minimum_inputs():
+    # None marks each occurrence of the parameterized minimum.
+    for mode, gap, width, pattern in SIGNED_MINIMA:
+        for value in (32768, 65535, 0, 32767):
+            yield [Min(value) if c is None else c for c in pattern], mode, gap, width
+
+
+def signed_minima():
+    labels, rust, k = [], [], []
+    for cs, mode, gap, width in signed_minimum_inputs():
+        r, native = length_constraints(cs)
+        labels.append(f"{r} {mode} gap={gap} width={width}")
+        rust.append(f"(&[{r}] as &[Constraint],Flex::{mode},{gap}i16,{width}u16)")
+        k.append(f"probe([{native}],ktui::Flex.{mode},{gap},{width});")
+    return labels, """
+use ratatui_core::layout::{Constraint::{self,*}, Flex, Layout, Rect};
+fn main() {
+    let replay: Vec<usize> = std::env::args().skip(1).map(|s| s.parse().unwrap()).collect();
+    for (index,(cs,mode,gap,width)) in [%s].into_iter().enumerate() {
+        if !replay.is_empty() && !replay.contains(&index) { continue; }
+        let layout = Layout::horizontal(cs.iter().copied()).flex(mode).spacing(gap);
+        let (panes,gaps) = layout.split_with_spacers(Rect::new(0,0,width,1));
+        for p in panes.iter().chain(gaps.iter()) {print!("{},{}|",p.x,p.width);}
+        println!();
+    }
+}
+""" % ",\n".join(rust), """
+import ktui from "../..";
+fn probe(cs: const ktui::Constraint[:], mode: ktui::Flex, gap: i64, w: i64) {
+    let layout = ktui::horizontal(cs).with_flex(mode).with_spacing(gap);
+    let panes,gaps = layout.split_with_spacers(ktui::rect(0,0,w,1));
+    var out: u8[>..] = [];
+    for p in panes { format(out,p.x,",",p.width,"|"); }
+    for p in gaps { format(out,p.x,",",p.width,"|"); }
+    print(out);
+}
+fn main() { %s }
+""" % "\n".join(k)
+
+
 def flanking_lengths():
     triples = FLANKING_TRIPLES
     modes = FLEX + ["Legacy"]
@@ -3478,7 +3544,7 @@ def run(root, suite, prepared, verbose, strict=False, audit=None):
             raise RuntimeError("reference replay row count changed")
         for n, index in enumerate(mismatches):
             alternatives[index] = replay[32*n:32*(n+1)]
-    if (suite in (isolated_lengths,length_runs,anchored_lengths,overlapping_lengths,overlapping_minima,mixed_shortages,proportional_shortages,zero_fills,zero_runs,zero_overlaps,legacy_overlaps,long_layouts) or suite.__name__ == "flex_app") and diagnose:
+    if (suite in (isolated_lengths,length_runs,anchored_lengths,overlapping_lengths,overlapping_minima,mixed_shortages,proportional_shortages,zero_fills,zero_runs,zero_overlaps,legacy_overlaps,signed_minima,long_layouts) or suite.__name__ == "flex_app") and diagnose:
         # Repeated layout solves can be expensive. Stop replaying a row once it matches.
         alternatives = {i:[] for i in mismatches}
         pending = mismatches
@@ -3596,7 +3662,7 @@ def main():
     def widget_container():
         return container_frames(upstream)
 
-    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, paragraphs, paragraph_edges, paragraph_scroll,
+    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, paragraphs, paragraph_edges, paragraph_scroll,
               gauges, indicator_edges, bar_edges, widgets, border_edges, chart_edges, chart_overlays, canvas_segments, canvas_fills, canvas_circles, calendars, calendar_events, applications, advanced_widget, color_explorer, release_header, github, widget_container, input_apps, custom_buttons, table_app, tea_app, scrollbars, todo, gauge_app, hyperlink, inline_app, inline_resizable, canvas_app, mouse_drawing, chart_app, error_apps, colors_rgb, constraint_explorer, constraints_app, demo_app, demo2_app, flex_app, surface_app, dense_layouts)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", action="append", choices=[s.__name__ for s in suites],

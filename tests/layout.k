@@ -242,6 +242,29 @@ fn check_zero_overlaps() {
     assert(rows[2].height == 1 && rows[3].height == 0 && rows[3].y == 2);
 }
 
+fn check_signed_minima() {
+    // When both lengths cannot fit, the outside pane is cheaper to
+    // grow than the isolated middle pane. A wrapped minimum costs zero.
+    ktui::init_layout_cache(8);
+    let area = ktui::rect(3,5,4,4);
+    for value in [32768,40000,65535] {
+        let cs = [ktui::length(7),ktui::ratio(5,4),ktui::length(2),ktui::constraint_min(value)];
+        let layout = ktui::horizontal(cs).with_overlap(1).with_flex(ktui::Flex.SpaceEvenly);
+        let panes = layout.split(area);
+        assert(panes[0] == area && panes[1].width == 0 && panes[2].width == 0 && panes[3].width == 0);
+        assert(layout.split(area) == panes && ktui::find_layout(layout,area) >= 0);
+        assert(cs[3] == ktui::constraint_min(value));
+        let vertical = layout.with_direction(ktui::Direction.Vertical).solve_layout(area);
+        assert(vertical[0] == area && vertical[2].height == 0);
+        // Legacy keeps a separate preference for the unsigned target.
+        let pair = [ktui::constraint_min(value),ktui::fill()];
+        assert(ktui::horizontal(pair).solve_layout(area)[0].width == 2);
+        assert(ktui::horizontal(pair).with_flex(ktui::Flex.Legacy).solve_layout(area)[0] == area);
+    }
+    assert(ktui::layout_entries.len == 3);
+    ktui::init_layout_cache(0);
+}
+
 fn check_collapsed_axis() {
     var cs: ktui::Constraint[>..] = [];
     for i in 65535 {
@@ -278,6 +301,7 @@ fn main() {
     check_heavy_fills();
     check_mixed_fills();
     check_default_cache();
+    check_signed_minima();
     check_collapsed_axis();
     check_overlapping_pairs();
     check_legacy_overlap();

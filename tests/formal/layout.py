@@ -822,3 +822,17 @@ prove("collapsed split axis forces every pane to the origin",
       valid + bounded + [extent == 0], And(base+lo == base, hi-lo == 0))
 prove("collapsed split axis leaves every spacer at zero length",
       valid + bounded + [extent == 0], And(base+prev_end == base, lo-prev_end == 0))
+
+# Ratatui sends the signed lower bound to the solver and separately
+# keeps the original unsigned size preference in Legacy mode.
+unsigned_min, = Ints("unsigned_min")
+pane, = Reals("signed_min_pane")
+signed_min = If(unsigned_min > 32767, unsigned_min-65536, unsigned_min)
+effective = If(unsigned_min > 32767, 0, unsigned_min)
+min_domain = [0 <= unsigned_min, unsigned_min <= 65535, 0 <= pane, pane <= 65535]
+prove("normalized Min preserves the entire one-sided penalty", min_domain,
+      If(pane < signed_min, signed_min-pane, 0) == If(pane < effective, effective-pane, 0))
+prove("wrapped lower bounds cannot constrain any nonnegative pane",
+      min_domain+[unsigned_min >= 32768], And(signed_min < 0, effective == 0, pane >= signed_min))
+prove("Legacy retains a distinct unsigned preference for a wrapped Min",
+      min_domain+[unsigned_min >= 32768, pane == 0], unsigned_min-pane > effective-pane)

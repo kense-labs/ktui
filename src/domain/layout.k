@@ -330,6 +330,10 @@ fn needs_length_runs(spec: Layout, budget: i64) -> bool {
     return total+minima > budget && (spec.constraints.len == 3 || distributed_overlap || !isolated || minima > 0 || budget == 0);
 }
 
+fn wrapped_minimum(c: Constraint) -> bool {
+    match c { Min m => m.value > 32767, _ => false, }
+}
+
 fn solve_layout(layout: Layout, target: Rect) -> Rect[>..] {
     var result: Rect[>..] = [];
     let count = layout.constraints.len;
@@ -343,6 +347,27 @@ fn solve_layout(layout: Layout, target: Rect) -> Rect[>..] {
         result.resize(count,layout_rect(area,axis,0,0));
         return result;
     }
+    // Ratatui narrows the Min lower bound to signed i16. Above 32767
+    // the bound is redundant for nonnegative pane sizes. Outside Legacy
+    // the remaining growth and pair costs are exactly those of Min(0).
+    // Normalize before choosing a solver, keeping the borrowed cache key.
+    if layout.flex != Flex.Legacy {
+        for c in layout.constraints {
+            if !c.wrapped_minimum() { continue; }
+            var normalized: Constraint[>..] = [];
+            for item in layout.constraints {
+                normalized.push(if item.wrapped_minimum() { constraint_min(0) } else { item });
+            }
+            return layout.with_constraints(normalized).solve_inner_layout(area,extent);
+        }
+    }
+    return layout.solve_inner_layout(area,extent);
+}
+
+fn solve_inner_layout(layout: Layout, area: Rect, extent: i64) -> Rect[>..] {
+    var result: Rect[>..] = [];
+    let count = layout.constraints.len;
+    let axis = layout.direction == Direction.Horizontal;
     let legacy = layout.flex == Flex.Legacy;
     let spacing = if layout.spacing < -32767 { -32767 } else if layout.spacing > 32767 { 32767 } else { layout.spacing };
     if spacing <= -extent && supports_full_overlap(layout,extent) {

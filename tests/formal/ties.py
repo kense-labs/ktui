@@ -61,7 +61,7 @@ fn main() {
     return rust,k
 
 
-def prepare(rules, panes=3):
+def prepare(rules, panes=3, *, terms=None):
     solver = SolverFor("QF_LRA")
     solver.set(timeout=5000)
     points = [Real(f"x{i}") for i in range(2*panes+2)]
@@ -99,11 +99,13 @@ def prepare(rules, panes=3):
             solver.add(w > 0, y <= w, y >= (-w if eq else 0),
                        penalty >= residual, penalty >= (-residual if eq else 0))
             cost.append(w*penalty)
-    solver.add(*(Sum(terms)==0 for terms in slopes))
+        if terms is not None:
+            terms.append((y, residual, 0 if weight == "-1" else w*penalty))
+    solver.add(*(Sum(column)==0 for column in slopes))
     return solver,points,Sum(cost)-Sum(bound),endpoint_slope
 
 
-def check(problem, width, frame):
+def check(problem, width, frame, *, witnesses=None):
     solver,points,duality_gap,endpoint_slope = problem
     solver.push()
     solver.add(points[-1] == 100*width, duality_gap <= -100*width*endpoint_slope)
@@ -120,6 +122,7 @@ def check(problem, width, frame):
             raise ValueError(frame)
     for point,cell in zip(points,[x for x,_ in ordered]+[sum(ordered[-1])]):
         solver.add(point*2 >= 200*cell-101, point*2 < 200*cell+99)
+    active = solver
     status = solver.check()
     if status == unknown:
         # Incremental bases can stall on near-degenerate Fill(0) ties.
@@ -127,9 +130,33 @@ def check(problem, width, frame):
         fresh = SolverFor("QF_LRA")
         fresh.set(timeout=15000)
         fresh.add(*solver.assertions())
+        active = fresh
         status = fresh.check()
+    if status == sat and witnesses is not None:
+        witnesses.append(active.model())
     solver.pop()
     return status
+
+
+def check_pair(rules, panes, width, native, reference):
+    # A feasible dual certificate attaining the native cost bounds every
+    # primal solution of this same input. Every other optimum attains that
+    # same bound, even when it rounds to different cells. Fix only the dual
+    # slopes. No native coordinates or penalties constrain the second frame.
+    terms = []
+    problem = prepare(rules, panes, terms=terms)
+    witnesses = []
+    first = check(problem, width, native, witnesses=witnesses)
+    if first == sat:
+        solver, _, _, endpoint = problem
+        model = witnesses[0]
+        solver.add(endpoint == model.eval(endpoint, model_completion=True))
+        # Each penalty minus its supporting linear form is nonnegative.
+        # Their sum vanishes at optimum, so each term must vanish too.
+        for y, residual, penalty in terms:
+            slope = model.eval(y, model_completion=True)
+            solver.add(y == slope, penalty == slope*residual)
+    return first, check(problem, width, reference)
 
 
 def capture_frames(upstream,rust,k):
