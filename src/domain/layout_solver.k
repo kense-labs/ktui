@@ -336,6 +336,117 @@ fn omitted_pairs_satisfied(spec: Layout, coords: const f64[:]) -> bool {
     return true;
 }
 
+// Floor(scale * prefix / total) without constructing the product. The
+// fractional Fill(0) weight can raise total to 4.3e15 after scaling.
+// Each binary step leaves a remainder below total before the next bit.
+fn weighted_prefix(scale: i64, prefix: i64, total: i64) -> i64 {
+    if scale == 0 || prefix == 0 { return 0; }
+    if prefix <= 9223372036854775807/scale { return scale*prefix/total; }
+    var bit = 1;
+    while bit <= scale/2 { bit *= 2; }
+    var value = 0;
+    var remainder = 0;
+    while bit > 0 {
+        remainder *= 2;
+        if (scale & bit) != 0 { remainder += prefix; }
+        value = 2*value + remainder/total;
+        remainder %= total;
+        bit /= 2;
+    }
+    return value;
+}
+
+// For a proportional pool wider than the weight threshold, each Min
+// receives less than a cell. Its marginal cost stays constant. Compare
+// that cost with fixed targets and the optional SpaceAround half-gaps.
+// A transfer changes adjacent variation by at most four per column.
+fn solve_mixed_fills(spec: Layout, area: Rect, extent: i64, spacing: i64,
+    weight: i64, zeros: i64, minima: i64) -> Rect[>..] {
+    var panes: Rect[>..] = [];
+    let n = spec.constraints.len;
+    let around = spec.flex == Flex.SpaceAround;
+    let even = spec.flex == Flex.SpaceEvenly;
+    let basis = extent-spacing*(n-1);
+    let budget = basis - (if around { spacing } else if even { 2*spacing } else { 0 });
+    if budget <= 0 { return panes; }
+    if weight <= 1000000 || (spacing > 0 && n > 32768) {
+        return solve_conflict(spec,area,extent,spacing);
+    }
+    let factor = if zeros == 0 { 1 } else { 1000000 };
+    let total = weight*factor+zeros;
+    let pool_price = 1000.0 + 100000000.0*minima*factor/total;
+    var unit = 1;
+    for c in spec.constraints {
+        let _,den = target_fraction(c,basis);
+        let multiple = den/layout_gcd(unit,den);
+        if multiple > 1000000/unit { return solve_conflict(spec,area,extent,spacing); }
+        unit *= multiple;
+    }
+    let prices = [10000000.0,1000000.0,100000.0,10000.0,10.0+100100100.0/n,pool_price];
+    var limits = [0,0,0,0,0,0];
+    var counts = [0,0,0,0,0,0];
+    fn target(c: Constraint) -> i64, i64 {
+        let rank = match c {
+            Length => 0, Percentage => 1, Ratio => 2, Max => 3, _ => 5,
+        };
+        if rank == 5 {
+            return rank,match c {
+                Fill f => if f.weight == 0 { 1 } else { f.weight*factor },
+                _ => factor,
+            };
+        }
+        let num,den = target_fraction(c,basis);
+        return rank,num*(unit/den);
+    }
+    for c in spec.constraints {
+        let rank,size = target(c);
+        if rank < 5 && size > 0 { limits[rank] += size; counts[rank]++; }
+    }
+    if around { limits[4] = n*spacing*unit; }
+    limits[5] = budget*unit;
+    var allocation = [0,0,0,0,0,0];
+    var left = budget*unit;
+    while left > 0 {
+        var best = 5;
+        for rank in 5 {
+            if limits[rank] > 0 && prices[rank] > prices[best] { best = rank; }
+        }
+        for rank in 6 {
+            if rank != best && limits[rank] > 0 && prices[rank]+4.0 >= prices[best] {
+                return solve_conflict(spec,area,extent,spacing);
+            }
+        }
+        if left < limits[best] && counts[best] > 1 {
+            return solve_conflict(spec,area,extent,spacing);
+        }
+        let take = if left < limits[best] { left } else { limits[best] };
+        allocation[best] = take;
+        limits[best] = 0;
+        left -= take;
+    }
+    let pool = allocation[5];
+    let space = n*spacing*unit+allocation[4];
+    var fixed = 0;
+    var prefix = 0;
+    fn boundary(i: i64) -> i64 {
+        // Partial SpaceAround gaps only occur with an empty pool.
+        // Otherwise each gap offset is an exact multiple of half a cell.
+        let scaled = fixed*200+weighted_prefix(pool*200,prefix,total);
+        let offset = if around { (2*i+1)*space*100 }
+                     else { (i+(if even { 1 } else { 0 }))*spacing*unit*200*n };
+        let hundredths = (scaled*n+offset+unit*n)/(2*unit*n);
+        return (hundredths+50)/100;
+    }
+    for c,i in spec.constraints {
+        let start = boundary(i);
+        let rank,size = target(c);
+        if rank == 5 { prefix += size; }
+        else { fixed += if size < allocation[rank] { size } else { allocation[rank] }; }
+        panes.push(layout_rect(area,spec.direction == Direction.Horizontal,start,boundary(i)));
+    }
+    return panes;
+}
+
 // At fixed pane budget B write d[i] = size[i] - B*w[i]/W.
 // Summing |w[j]*d[i]-w[i]*d[j]| over pairs crossing from positive
 // to negative deviations (including zeros on either side) already
@@ -350,14 +461,19 @@ fn solve_heavy_fills(spec: Layout, area: Rect, extent: i64, spacing: i64) -> Rec
     var previous = 0;
     var minimum = 0;
     var index = -1;
+    var mixed = false;
+    var zeros = 0;
     for c,i in spec.constraints {
         var weight = 1;
         match c {
             Min m => {
                 if m.value > 0 && m.value <= 32767 { minima++; minimum = m.value; index = i; }
             },
-            Fill f => { if f.weight == 0 { return empty; } weight = f.weight; },
-            _ => { return empty; },
+            Fill f => {
+                if f.weight == 0 { zeros++; mixed = true; }
+                weight = f.weight;
+            },
+            _ => { mixed = true; continue; },
         }
         if previous > 0 {
             variation += if weight > previous { weight-previous } else { previous-weight };
@@ -366,6 +482,12 @@ fn solve_heavy_fills(spec: Layout, area: Rect, extent: i64, spacing: i64) -> Rec
         previous = weight;
     }
     if minima == 0 { return empty; }
+    if mixed {
+        // Below 900000 the Min price still exceeds Length even after
+        // the proportional discount. Above it a fixed target can win.
+        if total < 900000 { return empty; }
+        return solve_mixed_fills(spec,area,extent,spacing,total,zeros,minima);
+    }
     let n = spec.constraints.len;
     let around = spec.flex == Flex.SpaceAround;
     let even = spec.flex == Flex.SpaceEvenly;

@@ -244,6 +244,7 @@ fn check_zero_overlaps() {
 
 fn main() {
     check_heavy_fills();
+    check_mixed_fills();
     check_default_cache();
     check_overlapping_pairs();
     check_legacy_overlap();
@@ -987,4 +988,34 @@ fn check_heavy_fills() {
     let dense = ktui::horizontal(cs[..1216]).with_flex(ktui::Flex.SpaceAround).with_spacing(1);
     let reduced = dense.solve_layout(ktui::rect(0,0,2432,1));
     assert(reduced[0].x == 1 && reduced[1200].width == 76 && reduced[1215].right() == 2432);
+}
+
+fn check_mixed_fills() {
+    let max_weight = 4294836225000000;
+    let scale = 13107000000000;
+    assert(ktui::weighted_prefix(scale,0,max_weight) == 0);
+    assert(ktui::weighted_prefix(scale,max_weight,max_weight) == scale);
+    assert(ktui::weighted_prefix(scale,max_weight-1,max_weight) == scale-1);
+    assert(ktui::weighted_prefix(scale,3276765535000001,max_weight) == 10000047409781);
+    var cs: ktui::Constraint[>..] = [];
+    cs.resize(18,ktui::fill(65535));
+    cs[0] = ktui::constraint_min(4);
+    cs[17] = ktui::length(6);
+    let fixed = ktui::horizontal(cs).solve_layout(ktui::rect(2,3,24,1));
+    assert(fixed[0].width == 0 && fixed[4].width == 2);
+    assert(fixed[17].x == 20 && fixed[17].width == 6);
+    let partial = ktui::vertical(cs).with_spacing(1).with_flex(ktui::Flex.SpaceAround)
+        .solve_layout(ktui::rect(2,3,1,24));
+    assert(partial[0].height == 0 && partial[17].height == 6 && partial[17].bottom() == 27);
+    cs[16] = ktui::length(6);
+    let below = ktui::horizontal(cs[..17]).solve_layout(ktui::rect(0,0,6,1));
+    assert(below[0].width == 0 && below[16].width == 6);
+    cs[16] = ktui::fill(65535);
+    cs[17] = ktui::fill(0);
+    cs.push(ktui::percentage(25));
+    cs.push(ktui::ratio(1,4));
+    cs.push(ktui::constraint_max(5));
+    let wide = ktui::horizontal(cs).solve_layout(ktui::rect(0,0,65535,1));
+    assert(wide[0].width == 0 && wide[17].width == 0 && wide[18].x == 32763);
+    assert(wide[20].width == 5 && wide[20].right() == 65535);
 }

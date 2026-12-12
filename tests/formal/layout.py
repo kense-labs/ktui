@@ -783,3 +783,32 @@ prove("weighted boundary projection fits signed 64-bit arithmetic", heavy,
 prove("heavy SpaceAround marginal comparison fits signed 64-bit arithmetic", heavy,
       And((990*total_weight+100000000*nheavy)*nheavy < 2**63,
           100100100*total_weight < 2**63))
+
+# Reconstruct the quotient of scale*prefix/total one binary digit at a
+# time. A step doubles the previous product and optionally adds prefix.
+denom, prefix, rem, quot, digit, carry, residual = Ints(
+    "mix_den mix_prefix mix_rem mix_quot mix_digit mix_carry mix_residual")
+state = [0 < denom, denom <= 65535*65535*1000000, 0 <= prefix, prefix <= denom,
+         0 <= rem, rem < denom, 0 <= digit, digit <= 1, quot >= 0]
+expanded = 2*rem+digit*prefix
+prove("mixed Fill quotient step fits a signed word", state,
+      And(expanded >= 0, expanded < 3*denom, expanded < 2**63))
+divide = state+[expanded == carry*denom+residual, residual >= 0, residual < denom]
+prove("mixed Fill quotient step needs only a carry of zero, one or two", divide,
+      And(carry >= 0, carry <= 2))
+prove("mixed Fill step preserves quotient and remainder", divide,
+      (2*quot+carry)*denom+residual == 2*(quot*denom+rem)+digit*prefix)
+# After multiplying by 200, discarding the fraction leaves the same
+# rounded hundredth for every integral fixed prefix and half-cell gap.
+whole, divisor, rounded, tail = Ints("mix_whole mix_divisor mix_rounded mix_tail")
+prove("discarding the fractional remainder preserves mixed Fill rounding",
+      [divisor > 0, rounded*divisor <= whole, whole < (rounded+1)*divisor,
+       denom > 0, tail >= 0, tail < denom],
+      And(rounded*divisor*denom <= whole*denom+tail,
+          whole*denom+tail < (rounded+1)*divisor*denom))
+panes, target_unit, scaled_width, gap_width = Ints("mix_panes mix_unit mix_scaled mix_gap")
+prove("mixed target and gap projection fits signed 64-bit arithmetic",
+      [1 <= panes, panes <= 65535, 1 <= target_unit, target_unit <= 1000000,
+       0 <= scaled_width, scaled_width <= 200*65535*target_unit,
+       0 <= gap_width, gap_width <= 200*65535*target_unit*panes],
+      scaled_width*panes+gap_width+target_unit*panes < 2**63)

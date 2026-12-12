@@ -340,7 +340,7 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 - With two overlapping panes, the allocator checks both boundaries after alignment. If either pane would extend outside the viewport, the solver adjusts the pane sizes and spacing together. All 11,907 cases in the overlapping pair suite matched Ratatui on the first run.
 - For three or more overlapping panes, `Flex.Legacy` accounts for the overlap at both edges and checks every pane after distributing spare space. If a run of minimum widths cannot fit, earlier panes take priority when the cost is equal.
 - Large `SpaceAround` layouts account for both the number of `Min` panes and their fixed `Length` neighbors. Tests cover positive gaps, overlap, partial-cell rounding and layouts with up to 65,535 panes.
-- In layouts containing only `Min` and positive `Fill` constraints, large weights can outweigh a minimum. For example, with 120 columns, `Min(4)` followed by sixteen `Fill(65535)` panes gives the first pane zero columns after rounding. The proportional calculation applies to nonnegative spacing outside `Legacy`.
+- Large `Fill` weights can outweigh a `Min` constraint. For example, with 120 columns, `Min(4)` followed by sixteen `Fill(65535)` panes gives the first pane zero columns after rounding. For nonnegative spacing outside `Legacy`, the solver also handles mixtures with `Length`, `Percentage`, `Ratio`, `Max` and `Fill(0)`. Competing requests of equal priority may require the bounded simplex solver.
 - Input uses synchronous polling. `poll_event_checked` distinguishes timeouts and input errors. Windows delivers pasted characters as keyboard records. Handle both press and repeat events for held keys.
 - Calendar dates range from year −9999 through 9999. Month and weekday names are in English.
 
@@ -352,12 +352,16 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 | Windows 11 x64 | 8 console tests, 15 regressions, 5 compile checks, 13 snapshots and 4 lifetime checks passed |
 | POSIX end-to-end | 68 scenarios each on macOS and Linux ARM64 |
 | Layout fixtures | 760 matched |
-| Formal verification | 359 model obligations passed. Layout certificates cover 161,243 inputs cumulatively |
+| Formal verification | 364 model obligations passed. Layout certificates cover 161,675 inputs cumulatively |
 
 A targeted paragraph and widget run matched all 37,604 inputs across 17 suites on the first run. This includes 14,904 paragraph cases covering alignment, wrapping, Unicode and scrolling. Unwrapped paragraphs render the visible prefix without allocating a glyph array for the whole line. See the [benchmark](PARITY.md#段落换行性能).
 
-Across 69 regular suites, 175,572 of 175,871 inputs matched on the first run. All 299 differences matched on replay with identical inputs. Both outputs for each of the 295 layout differences passed independent optimality checks. The remaining four differences were full application frames. Strict first-run equality remains open. [Earlier counterexamples](tests/audits/f711172-zero-runs/triples) are retained for regression testing.
+The latest targeted run matched 40,771 of 40,880 inputs across 13 suites on the first run. All 109 differences matched on replay, including three full application frames. The joint optimality audit failed. All 106 K layouts and 104 upstream layouts passed. The [two upstream exceptions](tests/audits/f711172-zero-runs/mixed-fills) were zero-weight layouts.
+
+In the last full run across 69 regular suites, 175,572 of 175,871 inputs matched on the first run. All 299 differences matched on replay with identical inputs. Both outputs for each of the 295 layout differences passed independent optimality checks. The remaining four differences were full application frames. Strict first-run equality remains open. [Earlier counterexamples](tests/audits/f711172-zero-runs/triples) are retained for regression testing.
 
 The [weighted layout check](tests/formal/heavy_fills.py) certified 720 optimal K frames, including 480 unique optima. The separate live stress test failed. Of 480 upstream calls, 314 matched, 138 exceeded two seconds, 20 exited with errors and [eight returned different coordinates](tests/audits/f711172-heavy-fills.json). The K results for those eight inputs matched the rounded unique optima.
+
+The [mixed Fill check](tests/formal/mixed_fills.py) certified 432 unique optima. The separate live comparison failed. Of 384 upstream calls, 279 matched, 100 exceeded two seconds, three exited with errors and [two returned different frames](tests/audits/f711172-mixed-fills.json). Both K frames matched the rounded unique optima.
 
 Full replacement remains in progress. In the latest live dense-layout run, 13 of 24 upstream calls matched, 10 timed out and one reported `ObjectiveUnbounded`. All 24 K frames had independent unique-optimum certificates for the captured constraints. These certificates cover the model and tested inputs. They do not establish first-run equality or verify every K and C execution path.

@@ -2,7 +2,6 @@
 from fractions import Fraction
 from itertools import groupby, product
 import argparse
-import json
 from pathlib import Path
 
 import dense
@@ -80,19 +79,7 @@ def main():
     if len(live) != len(labels) or len(ordered) != len(labels):
         raise ValueError("missing live cases")
     rows,unique = zip(*ordered)
-    recorded = json.loads((parity.TESTS/"audits/f711172-heavy-fills.json").read_text())
-    if (recorded["revision"],recorded["suite"],recorded["total"]) != (parity.REV,"heavy_fills",len(rows)):
-        raise ValueError("stale weighted layout audit")
-    differences = recorded["differences"]
-    if len(differences) != 8 or len({r["index"] for r in differences}) != 8:
-        raise ValueError("missing or repeated weighted layout difference")
-    for record in differences:
-        i = record["index"]
-        if not 0 <= i < len(rows) or not unique[i] or record["label"] != labels[i]:
-            raise ValueError(f"uncertified weighted layout input {i}")
-        if record["ktui"] != rows[i] or record["upstream"] == rows[i]:
-            raise ValueError(f"weighted layout difference changed at {i}")
-    print("verified eight recorded deviations from unique weighted layout optima")
+    dense.verify_recorded_differences("heavy_fills",labels,rows,unique,8)
     if args.live_audit and dense.verify_live(args.live_audit,labels,rows,"heavy_fills",unique):
         raise SystemExit("heavy Fill live comparison failed")
 

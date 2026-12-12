@@ -251,6 +251,70 @@ def heavy_fills():
     return length_probes(HEAVY_FILLS,[0,1],2,8)
 
 
+_HEAVY_FILL = "Fill(65535)"
+_MIXED_BASE = [Min(4)] + [_HEAVY_FILL]*16
+MIXED_FILLS = [
+    _MIXED_BASE+[6],
+    ["Percentage(50)"]+_MIXED_BASE,
+    _MIXED_BASE[:8]+["Ratio(1,4)"]+_MIXED_BASE[8:],
+    ["Max(5)"]+_MIXED_BASE,
+    _MIXED_BASE+["Fill(0)"],
+    _MIXED_BASE+[6,6],
+    [6,"Percentage(25)"]+_MIXED_BASE+["Ratio(1,4)","Max(5)","Fill(0)"],
+    ["Fill(0)",Min(3),5]+_MIXED_BASE+["Percentage(25)","Ratio(1,4)"],
+]
+MIXED_WIDTHS = [24,39,120,65535]
+
+
+def mixed_fills():
+    specs = [length_constraints(p) for p in MIXED_FILLS]
+    labels = [f"pattern={i} {mode} gap={gap} width={w}" for i in range(len(specs))
+              for mode in FLEX for gap in (0,1) for w in MIXED_WIDTHS]
+    rust = """
+use ratatui_core::layout::{Layout,Rect,Constraint::{self,*},Flex};
+fn main() {
+    let selected = std::env::args().nth(1).map(|v| v.parse::<usize>().unwrap());
+    let mut index = 0;
+    for cs in [%s] {
+        for mode in [%s] {
+            for gap in [0,1] {
+                let layout = Layout::horizontal(cs.iter().copied()).flex(mode).spacing(gap as i16);
+                for w in %s {
+                    let row = index;
+                    index += 1;
+                    if selected.is_some_and(|i| i != row) { continue; }
+                    let (panes,gaps) = layout.split_with_spacers(Rect::new(0,0,w,1));
+                    for r in panes.iter().chain(gaps.iter()) {print!("{},{}|",r.x,r.width);}
+                    println!();
+                }
+            }
+        }
+    }
+}
+""" % (",".join(f"&[{r}] as &[Constraint]" for r,_ in specs),
+       ",".join("Flex::"+mode for mode in FLEX),MIXED_WIDTHS)
+    k = """
+import ktui from "../..";
+fn probe(cs: const ktui::Constraint[:]) {
+    for mode in [%s] {
+        for gap in [0,1] {
+            let l = ktui::horizontal(cs).with_flex(mode).with_spacing(gap);
+            for w in %s {
+                let panes,gaps = l.split_with_spacers(ktui::rect(0,0,w,1));
+                var out: u8[>..] = [];
+                for p in panes {format(out,p.x,",",p.width,"|");}
+                for p in gaps {format(out,p.x,",",p.width,"|");}
+                print(out);
+            }
+        }
+    }
+}
+fn main() { %s }
+""" % (",".join("ktui::Flex."+mode for mode in FLEX),MIXED_WIDTHS,
+       "".join(f"probe([{k}]);" for _,k in specs))
+    return labels,rust,k
+
+
 def mixed_shortages():
     return length_probes(MIXED_SHORTAGES,[0,1],2,18)
 
@@ -3281,7 +3345,7 @@ def compare_dense(root, probe, labels, verbose, strict, audit=None, name="dense_
     actual = subprocess.check_output([root / probe], text=True).splitlines()
     if len(actual) != len(labels):
         raise RuntimeError("wrong dense layout probe row count")
-    timeouts = [75] if strict else ([2] if name == "heavy_fills" else [5,10,20])
+    timeouts = [75] if strict else ([2] if name in ("heavy_fills","mixed_fills") else [5,10,20])
 
     def compare(i):
         command = [root / "target/debug/reference", str(i)]
@@ -3384,7 +3448,7 @@ def run(root, suite, prepared, verbose, strict=False, audit=None):
                 if strict or attempt == 2:
                     raise
 
-    if suite in (dense_layouts,heavy_fills):
+    if suite in (dense_layouts,heavy_fills,mixed_fills):
         # Live results may follow a timeout. Report them separately.
         return compare_dense(root, probe, labels, verbose, strict, audit, suite.__name__)
 
@@ -3532,7 +3596,7 @@ def main():
     def widget_container():
         return container_frames(upstream)
 
-    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, paragraphs, paragraph_edges, paragraph_scroll,
+    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, paragraphs, paragraph_edges, paragraph_scroll,
               gauges, indicator_edges, bar_edges, widgets, border_edges, chart_edges, chart_overlays, canvas_segments, canvas_fills, canvas_circles, calendars, calendar_events, applications, advanced_widget, color_explorer, release_header, github, widget_container, input_apps, custom_buttons, table_app, tea_app, scrollbars, todo, gauge_app, hyperlink, inline_app, inline_resizable, canvas_app, mouse_drawing, chart_app, error_apps, colors_rgb, constraint_explorer, constraints_app, demo_app, demo2_app, flex_app, surface_app, dense_layouts)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", action="append", choices=[s.__name__ for s in suites],
@@ -3545,14 +3609,14 @@ def main():
                         help="save first differences, ordered replays and dense solver attempts in a new directory; strict still fails on any difference")
     parser.add_argument("--strict", action="store_true", help="fail on any first-run difference")
     parser.add_argument("--live-dense", action="store_true",
-                        help="also stress the upstream solver on 24 dense and 480 heavy Fill cases")
+                        help="also stress the upstream solver on 24 dense, 480 heavy Fill and 384 mixed Fill cases")
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("--jobs must be a positive integer")
     # verify.sh always certifies dense and heavy Fill cases. Direct solving
     # is separately selectable because the pinned solver can hang or panic.
     if not args.suite and not args.strict and not args.live_dense:
-        suites = tuple(s for s in suites if s not in (dense_layouts,heavy_fills))
+        suites = tuple(s for s in suites if s not in (dense_layouts,heavy_fills,mixed_fills))
     upstream = args.upstream.resolve()
     rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=upstream, text=True).strip()
     if rev != REV or subprocess.check_output(["git", "status", "--porcelain"], cwd=upstream):
@@ -3620,7 +3684,7 @@ def main():
                         pending[upcoming] = (labels, rust, pool.submit(
                             build_probe, root, upcoming.__name__, source))
                     result = run(root, suite, pending.pop(suite), args.verbose, args.strict, args.audit_dir)
-                    if suite in (dense_layouts,heavy_fills):
+                    if suite in (dense_layouts,heavy_fills,mixed_fills):
                         live_failures += result
                     else:
                         comparisons.append(result)
