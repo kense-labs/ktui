@@ -693,3 +693,21 @@ prove("one fixed neighbor decides growth at 1031 panes with spacing",
 prove("one fixed neighbor decides growth at 1425 panes with overlap",
       mixed+[n == 1425, m == 1397, k == 1, adjacent == edge_gain(1)],
       (benefit*(n-1) > overlap_price) == (neighbor > 1))
+
+# With no slack, a pair consumes extent + depth. Both panes must cover
+# the overlap to fit. A budget-only check cannot detect this condition.
+left_size, right_size, depth = Reals("pair_left pair_right pair_depth")
+pair = valid + [extent > 0, depth > 0, left_size >= 0, right_size >= 0,
+                left_size + right_size == extent + depth]
+second_start = left_size - depth
+prove("a full overlapping pair fits exactly when both widths cover the overlap", pair,
+      And(left_size <= extent, second_start >= 0, second_start + right_size <= extent)
+      == And(left_size >= depth, right_size >= depth))
+prove("overlap beyond the viewport forces a boundary conflict", pair + [depth > extent],
+      (left_size > extent) | (second_start < 0))
+# When aligned to the end, the first pane must end at extent + depth
+# minus the last width. Changing its own width cannot fix the overrun.
+origin = extent + depth - left_size - right_size
+prove("end alignment overflows when the last pane is narrower than the overlap",
+      valid + [extent > 0, depth > 0, left_size >= 0, right_size >= 0],
+      (origin + left_size > extent) == (right_size < depth))
