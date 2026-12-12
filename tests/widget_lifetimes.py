@@ -25,7 +25,21 @@ def main():
             if (result.returncode == 0 or "local" not in result.stdout
                     or not any(word in result.stdout for word in ("dies", "outlive", "escape"))):
                 raise RuntimeError(f"{name}: expected a local lifetime error, got {result.stdout!r}")
-    print(f"{len(CASES)} borrowed widget lifetime checks passed")
+        probe.write_text('''import ktui from "../..";
+fn build() -> ktui::Text {
+    var local = ktui::OwnedText { .. };
+    local.push_span("x");
+    var saved = ktui::raw_text("");
+    local.with_text() { view => saved = view; };
+    return saved;
+}
+fn main() { let x = build(); }
+''')
+        result = subprocess.run(["k", "check", str(probe), "--color", "never"],
+                                cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if result.returncode == 0 or "outlive" not in result.stdout or "saved = view" not in result.stdout:
+            raise RuntimeError(f"expected an owned text view lifetime error, got {result.stdout!r}")
+    print(f"{len(CASES)+1} borrowed widget and text lifetime checks passed")
 
 
 if __name__ == "__main__":

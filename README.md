@@ -223,6 +223,28 @@ For horizontal scrolling, set `TableState.column_offset` to the first column to 
 
 Braille sparklines combine two samples per cell. `with_max(0)` sets an explicit zero maximum. Omit it for automatic scaling. `horizontal_bar_chart` places values at the start of each bar.
 
+### Keeping and editing text
+
+Use [OwnedText](src/domain/owned_text.k) to retain text after its source goes out of scope. Declare it as a local or global K root. Calling `into_owned(doc)` on a `Text`, `Line` or `Span` replaces the document. `push_span` appends to the last line and creates the first line if needed. Save this example in `examples/`.
+
+```k
+import ktui from "..";
+
+fn main() {
+    var doc = ktui::OwnedText { .. };
+    ktui::raw_text("Build ").into_owned(doc);
+    doc.push_span(ktui::styled_span("ready", ktui::style().bold()));
+    doc.push_line("Run tests");
+    assert(doc.replace_span(1, 0, ktui::span("Tests passed")));
+
+    var buf = ktui::buffer(ktui::rect(0, 0, 12, 2));
+    buf.render_widget(doc, buf.area);
+    print(buf.render_to_string());
+}
+```
+
+Render the document directly or use `doc.with_text() { text => ... };` to pass a borrowed view to a paragraph or table. Keep that view inside the callback. Use `lines_mut()` and `line_spans_mut(row)` to edit styles and alignment. Leave storage offsets unchanged. `replace_span` uses zero-based indices and returns false for an invalid position. An empty document has zero lines. `raw_text("")` has one empty line.
+
 ## Borrowed widgets and composition
 
 `widget_ref` borrows a string or widget. `widget_stack` assigns children to layout slots, while `widget_layers` draws children in sequence over the same area. An empty reference reserves its slot. Keep the children and layout constraints alive for the entire draw.
@@ -357,10 +379,10 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 | Check | Result |
 | --- | --- |
 | Independent layer builds | 4 passed |
-| Windows 11 x64 | 8 console tests, 15 regressions, 5 compile checks, 13 snapshots and 4 lifetime checks passed |
+| Windows 11 x64 | 8 console tests, 16 regressions, 5 compile checks, 13 snapshots and 5 lifetime checks passed |
 | POSIX end-to-end | 69 scenarios each on macOS and Linux ARM64 |
 | Layout fixtures | 760 matched |
-| Formal verification | 409 model obligations passed. Layout certificates cover 163,841 inputs cumulatively |
+| Formal verification | 414 model obligations passed. Layout certificates cover 163,841 inputs cumulatively |
 
 When the available width of a horizontal split or the height of a vertical split is zero, all panes and spacers share the same origin. The solver preserves the other dimension and skips constraint allocation. See the [benchmark](PARITY.md#分割方向长度为零).
 
@@ -372,7 +394,7 @@ An earlier targeted run matched all 42,580 inputs across 17 suites on the first 
 
 A separate layout and application run matched 40,771 of 40,880 inputs across 13 suites on the first run. All 109 differences matched on replay, including three full application frames. The joint optimality audit failed. All 106 K layouts and 104 upstream layouts passed. The [two upstream exceptions](tests/audits/f711172-zero-runs/mixed-fills) were zero-weight layouts.
 
-**All 178,081 inputs matched across 73 suites with replay enabled.** On the first run, 177,621 matched. The remaining 460 matched a complete Ratatui frame on replay, including three application frames. The 14 previously unresolved layouts now match. Strict first-run equality and joint decimal optimality still fail. See the [SpaceBetween audit](PARITY.md#spacebetween-临界点).
+**All 179,377 inputs matched across 74 suites with replay enabled.** On the first run, 178,972 matched. The remaining 405 matched a complete Ratatui frame on replay, including four application frames. All 1,296 owned text cases matched on the first run. Strict first-run equality and joint decimal optimality still fail. See the [SpaceBetween audit](PARITY.md#spacebetween-临界点).
 
 Fixed targets and distributed gaps use cumulative fractions. At exact cell transitions, left-aligned fixed ratios also account for Ratatui’s binary64 arithmetic. A fresh [fixed ratio run](tests/audits/f711172-fixed-ratios/anchored) matched 716 of 756 frames immediately and the other 40 on replay. A separate [Start comparison](tests/fixed_ratio_edges.py) matched all 23,681 frames on the first run. The rational-only model accepted 752 of 756 emitted frames. The four exceptions matched both the IEEE 754 model and Ratatui. See [verification details](PARITY.md#固定比例与间隔取整).
 

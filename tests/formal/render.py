@@ -360,3 +360,29 @@ prove("paragraph scroll maps a visible row into the target", window,
       And(top <= top+row-scroll, top+row-scroll < top+height, row < 2**31))
 prove("the final clipped line lands on the last target row",
       window + [row+1 == scroll+height], top+row-scroll == top+height-1)
+
+# OwnedText uses half-open ranges into one packed byte array. A successful
+# edit keeps the original prefix and translates the whole suffix.
+start, end, size, replacement, a, b = Ints("text_start text_end text_size replacement suffix_a suffix_b")
+delta = replacement-(end-start)
+limit = 2**63-1
+edit = [0 <= start, start <= end, end <= size, size <= limit,
+        replacement >= 0, replacement <= limit, size+delta <= limit]
+prove("the owned span size change fits signed arithmetic", edit,
+      And(delta >= -limit, delta <= limit, size+delta >= 0))
+prove("the replacement joins the prefix and translated suffix", edit,
+      And(start <= end+delta, end+delta == start+replacement,
+          end+delta <= size+delta, size+delta-(end+delta) == size-end))
+prove("later owned spans stay ordered, in bounds and retain their lengths",
+      edit+[end <= a, a <= b, b <= size],
+      And(start+replacement <= a+delta, a+delta <= b+delta,
+          b+delta <= size+delta, (b+delta)-(a+delta) == b-a))
+prove("a translated suffix byte addresses the same payload",
+      edit+[end <= a, a < size],
+      And(a+delta >= start+replacement, a+delta < size+delta,
+          a+delta-(start+replacement) == a-end))
+first, stop, count, column = Ints("text_first text_stop text_count text_column")
+prove("an owned span edit cannot cross a line boundary",
+      [first >= 0, first <= stop, stop <= count, count <= limit,
+       column >= 0, column < stop-first],
+      And(first <= first+column, first+column < stop, first+column < limit))

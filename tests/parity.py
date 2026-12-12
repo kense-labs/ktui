@@ -1194,6 +1194,111 @@ fn main() {
 """ % (strings,widths)
 
 
+def owned_text():
+    samples = ["", "A", "ab", "A\nB", "\n", "\r\n", "hi\r\n界\n", "界", "a\u0301",
+               "👩‍💻", "\u200bA", "ab\tcd"]
+    widths = [1, 2, 3, 5, 8, 12]
+    modes = ["empty", "raw", "span", "line", "append", "replace"]
+    labels = [f"{s!r} {m} {align} {width}" for s in samples for m in modes
+              for align in ["Left","Center","Right"] for width in widths]
+    strings = json.dumps(samples, ensure_ascii=False)
+    return labels, r"""
+use ratatui_core::{buffer::Buffer, layout::{Alignment,Rect}, widgets::Widget,
+                   style::{Modifier, Style}, text::{Line,Span,Text}};
+fn main() {
+    for s in %s {
+        let bold = Style::default().add_modifier(Modifier::BOLD);
+        let dim = Style::default().add_modifier(Modifier::DIM);
+        for mode in 0..6 {
+            for align in [Alignment::Left,Alignment::Center,Alignment::Right] {
+                let source = s.to_owned();
+                let mut text = match mode {
+                    0 => Text::default(),
+                    1 => Text::raw(source.as_str()).into_owned(),
+                    2 => Text::from(Span::styled(source.as_str(),bold).into_owned()),
+                    3 => Text::from(Line::styled(source.as_str(),bold).into_owned()),
+                    _ => Text::styled(source.as_str(),dim).into_owned(),
+                }.alignment(align);
+                drop(source);
+                if mode >= 4 {
+                    text.push_span(Span::styled("!",bold));
+                    text.push_line(Line::from(vec![Span::raw("x"), Span::styled("界",dim)]));
+                    let row = text.iter_mut().last().unwrap();
+                    row.alignment = Some(Alignment::Right);
+                    let part = row.iter_mut().next().unwrap();
+                    part.style = bold;
+                    if mode == 5 { *part = Span::styled("edited",bold); }
+                }
+                for width in %s {
+                    let area = Rect::new(2,3,width,4);
+                    let mut buf = Buffer::empty(area);
+                    (&text).render(area,&mut buf);
+                    print!("{},{}|",text.width(),text.height());
+                    for c in &buf.content { print!("{}:{}|",c.symbol(),c.modifier.bits()); }
+                    println!();
+                }
+            }
+        }
+    }
+}
+""" % (strings, widths), r"""
+import ktui from "../..";
+fn copy(doc: ktui::OwnedText&, s: const u8[:], mode: i64) {
+    var source: u8[>..] = [];
+    source.append(s);
+    let bold = ktui::style().bold();
+    match mode {
+        0 => doc.clear(),
+        1 => ktui::raw_text(source).into_owned(doc),
+        2 => ktui::styled_span(source,bold).into_owned(doc),
+        3 => ktui::styled_line(source,bold).into_owned(doc),
+        _ => ktui::raw_text(source).styled_text(ktui::style().dim()).into_owned(doc),
+    }
+    source.clear();
+    source.append("overwritten");
+}
+fn main() {
+    let samples = %s;
+    let widths = %s;
+    var doc = ktui::OwnedText { .. };
+    let bold = ktui::style().bold();
+    for s in samples {
+        for mode in 6 {
+            for align in [ktui::Alignment.Left,ktui::Alignment.Center,ktui::Alignment.Right] {
+                copy(doc,s,mode);
+                doc.alignment = align;
+                if mode >= 4 {
+                    doc.push_span(ktui::styled_span("!",bold));
+                    let parts = [ktui::span("x"),ktui::styled_span("界",ktui::style().dim())];
+                    doc.push_line(ktui::spanned_line(parts));
+                    let last = doc.lines.len-1;
+                    doc.lines_mut()[last].has_alignment = true;
+                    doc.lines_mut()[last].alignment = ktui::Alignment.Right;
+                    doc.line_spans_mut(last)[0].style = bold;
+                    if mode == 5 { assert(doc.replace_span(last,0,ktui::styled_span("edited",bold))); }
+                }
+                for width in widths {
+                    let area = ktui::rect(2,3,width,4);
+                    var buf = ktui::buffer(area);
+                    buf.render_widget(doc,area);
+                    var out: u8[>..] = [];
+                    doc.with_text() { text => format(out,text.text_width(),",",text.text_height(),"|"); };
+                    for i in area.area() {
+                        let cell = buf.content[i];
+                        let p = buf.pos_of(i);
+                        if cell.skip && cell.symbol.len == 0 { out.push(' '); }
+                        else { out.append(buf.symbol_at(p.x,p.y)); }
+                        format(out,":",cell.style.effective_modifiers(),"|");
+                    }
+                    print(out);
+                }
+            }
+        }
+    }
+}
+""" % (strings, widths)
+
+
 def buffers():
     strings = ["    ", "abcd", "界  ", "a界b", "❤️ab", "x❤️ ", "界界", " XY "]
     variants = ["normal", "bg", "skip", "always", "forced2", "forced3"]
@@ -3735,7 +3840,7 @@ def main():
     def widget_container():
         return container_frames(upstream)
 
-    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, wide_ratios, fixed_ratios, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, paragraphs, paragraph_edges, paragraph_scroll,
+    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, wide_ratios, fixed_ratios, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, owned_text, paragraphs, paragraph_edges, paragraph_scroll,
               gauges, indicator_edges, bar_edges, widgets, border_edges, chart_edges, chart_overlays, canvas_segments, canvas_fills, canvas_circles, calendars, calendar_events, applications, advanced_widget, color_explorer, release_header, github, widget_container, input_apps, custom_buttons, table_app, tea_app, scrollbars, todo, gauge_app, hyperlink, inline_app, inline_resizable, canvas_app, mouse_drawing, chart_app, error_apps, colors_rgb, constraint_explorer, constraints_app, demo_app, demo2_app, flex_app, surface_app, dense_layouts)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", action="append", choices=[s.__name__ for s in suites],

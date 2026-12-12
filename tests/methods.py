@@ -108,7 +108,10 @@ def target_for(owner,fn,symbols,receivers):
     if owner in ADAPTERS:
         return "原生适配", "init" if fn == "new" else "flush_with"
     if owner in ("Line","Text","Span") and fn in ("into_owned","iter_mut","push_line","push_span"):
-        return "调用方管理存储",owner
+        target = ("lines_mut" if owner == "Text" else "line_spans_mut") if fn == "iter_mut" else fn
+        if target not in symbols:
+            raise ValueError(f"missing owned text entry {target}")
+        return "OwnedText",target
     target = ALIASES.get(owner,{}).get(fn)
     if target:
         if target not in symbols:

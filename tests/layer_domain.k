@@ -17,6 +17,10 @@ fn main() {
     var table = ktui::TableState { selected: 8, selected_column: 7, column_offset: 5, .. };
     table.reconcile(3,2,1);
     assert(table.selected == 2 && table.selected_column == 1 && table.column_offset == 0);
+    var doc = ktui::OwnedText { .. };
+    doc.push_line("A");
+    doc.push_span("B");
+    doc.with_text() { view => assert(view.text_height() == 1 && view.text_width() == 2); };
     let today = ktui::date(2024,2,28);
     assert(today.add_days(1).day == 29);
     assert(ktui::string_width("界") == 2);
