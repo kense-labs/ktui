@@ -374,6 +374,10 @@ fn solve_inner_layout(layout: Layout, area: Rect, extent: i64) -> Rect[>..] {
         result.resize(count,layout_rect(area,axis,0,extent));
         return result;
     }
+    if count >= 2 && count <= 65535 {
+        let fitting = solve_fitting_fills(layout,area,extent,spacing);
+        if fitting.len == count { return fitting; }
+    }
     if !legacy && spacing >= 0 && count >= 16 && count <= 65535 {
         let weighted = solve_heavy_fills(layout,area,extent,spacing);
         if weighted.len == count { return weighted; }
