@@ -31,7 +31,7 @@
 | `popup` | examples/gallery.k | popup | 打开浮层 |
 | `release-header` | examples/gallery.k | release-header | 固定 68×16 视口，分字母渐变标志、版本与边框合并菜单 |
 | `scrollbar` | examples/lists.k | scrollbar | 双轴滚动、四种轨道配置、自定义符号和遮罩文本 |
-| `table` | examples/lists.k | table | 20 名随机组合的联系人、跨列单元格、行列选择、四色主题。--offline 固定数据 |
+| `table` | examples/lists.k | table | 20 名随机组合的联系人、跨列单元格、行列选择、四色主题。`--offline` 固定数据，`--scroll-columns` 开启横向跟随，按 h 和 l 切换列 |
 | `table-detail-tea` | examples/lists.k | table-detail-tea | 按时钟加载、14 种茶及冲泡详情、空列表、失败与重试 |
 | `todo-list` | examples/lists.k | todo-list | 选择、详情换行、完成状态、循环模式与索引色回退 |
 | `tracing` | examples/errors.k | tracing | 最近十条事件按时间倒序显示，逐格对照。可加 `--log` 追加日志，未接入 Rust tracing |

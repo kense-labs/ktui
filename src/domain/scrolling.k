@@ -189,3 +189,23 @@ fn scaled_ratio(value: u64, scale: i64, a: u64, b: u64, round_half: i64) -> i64 
 }
 
 fn is_at_start(state: const ScrollbarState&) -> bool { state.position == 0 }
+
+// Horizontal scrolling is opt-in. Keep the current offset while the
+// selection fits. In a narrow table reserve one cell per visible column
+// before handing the window to the constraint solver.
+fn table_column_window(count: i64, offset: i64, selected: i64, width: i64,
+    spacing: i64, follow: bool) -> i64, i64 {
+    assert(count >= 0 && offset >= 0 && offset <= count && width >= 0 && width <= 65535 &&
+        spacing >= 0 && spacing <= 65535);
+    if width == 0 { return offset, offset; }
+    let tracking = follow && selected >= 0 && selected < count;
+    if !follow && offset == 0 { return 0, count; }
+    let limit = (width + spacing) / (1 + spacing);
+    var start = offset;
+    if tracking {
+        if selected < start { start = selected; }
+        if selected-start >= limit { start = selected-limit+1; }
+    }
+    let length = count-start;
+    return start, if length > limit { start+limit } else { count };
+}

@@ -257,7 +257,8 @@ frame.render_widget(ktui::table(rows, widths).with_flex(ktui::Flex.Center));
 列表和表格默认不画选中符号。旧界面要保留箭头，可在列表上调用 `.with_highlight("> ", ktui::style())`，在表格上调用 `.with_table_highlight("> ", ktui::style())`。两个方法还分别接受带样式的 `Line` 和多行 `Text`。表格的表头、表尾和未选中的行会保留符号区域的原有内容，叠绘时可先用 `Clear` 清空区域。
 
 - 列表默认只画完整条目。单个条目比视口高时，默认可能整屏留空。调用 `.with_partial_items()` 可显示最后一个条目的可见部分，反向排列时保留底部几行。
-- 表格允许最后一行被裁切。传入空的 `Constraint` 数组可根据表头、正文和表尾的最大单元格数自动分配列。手动横向偏移使用 `TableState.column_offset`，需要自动跟随选中列时设置 `table.auto_scroll_columns = true`。
+- 表格允许最后一行被裁切。传入空的 `Constraint` 数组可根据表头、正文和表尾的最大单元格数自动分配列。手动设置 `TableState.column_offset` 可指定首个显示列，左侧的选中列不再改变手动偏移。
+- 设置 `table.auto_scroll_columns = true` 可自动跟随选中列。此时跨列单元格按占用的列数计数，显式指定列宽时，导航范围受列宽数组长度限制。显式零宽列可能保持隐藏。在窄终端运行 `k run examples/lists.k -- table --offline --scroll-columns`，按 `h` 和 `l` 左右移动。
 - `ListState` 从最近一次绘制获取条目数。首次绘制前可用 `with_item_count` 指定数量。选择末项时若数量未知，选择值暂为最大有符号整数，绘制后再读取实际索引。表格的默认导航在绘制时校正越界选择，如需立即限制范围，可向导航方法传入行数或列数。
 - 标签栏可用两个 `Line` 设置左右留白，用 `Span` 设置分隔符。宽字放不下时，后续片段仍可使用剩余空间。
 - 横向柱状图默认从柱首显示值。调用 `.with_value_at_start(false)` 可恢复柱尾数值和分数刻度。柱状图和迷你图使用 `.with_max(0)` 显式设置零上限，省略时自动计算。用 `bar(value)` 创建无标签柱，`bar(value, "")` 会保留标签行，`.with_text_value("")` 隐藏数值。
@@ -405,9 +406,9 @@ git -C ../ratatui-reference checkout --detach f71117211185dc0116bbf69f1ae1fb3b2a
 | --- | --- |
 | DDD 分层独立构建 | 4 层通过 |
 | Windows 11 x64 | 8 项控制台测试、15 组回归、5 项编译检查、13 个快照和 4 项生命周期检查通过 |
-| POSIX 端到端 | macOS 和 Linux ARM64 各 67 个场景通过 |
+| POSIX 端到端 | macOS 和 Linux ARM64 各 68 个场景通过 |
 | 上游布局样例 | 760 项匹配 |
-| 形式化验证 | 342 项模型检查通过，布局证书累计覆盖 160,523 个输入 |
+| 形式化验证 | 349 项模型检查通过，布局证书累计覆盖 160,523 个输入 |
 
 两个窗格重叠时，分配器会在对齐后检查两端边界。如果窗格超出视口，求解器会一起调整窗格尺寸和间隔。双窗格重叠套件的 11,907 项用例与 Ratatui 首轮全部一致。
 
