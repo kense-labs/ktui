@@ -33,6 +33,30 @@ fn check_default_cache() {
     assert(ktui::layout_entries.len == 0 && ktui::layout_hits == 0);
 }
 
+fn check_layout_ties() {
+    ktui::init_layout_cache(2);
+    let cs = [ktui::ratio(10,200),ktui::ratio(57,200),ktui::ratio(133,200)];
+    let base = ktui::horizontal(cs);
+    let exact = base.with_ties(ktui::LayoutTies.Rational);
+    let area = ktui::rect(4,7,97,1);
+    assert(base.ties == ktui::LayoutTies.Ratatui);
+    assert(base.split(area)[2] == ktui::rect(36,7,65,1));
+    assert(exact.split(area)[2] == ktui::rect(37,7,64,1));
+    assert(base.split(area) == base.solve_layout(area));
+    assert(exact.split(area) == exact.solve_layout(area));
+    assert(ktui::layout_hits == 2);
+    ktui::init_layout_cache(0);
+
+    let wide = [ktui::ratio(524289,4194304),ktui::ratio(1572863,4194304),ktui::fill(139),ktui::fill(61)];
+    let spec = ktui::vertical(wide).with_flex(ktui::Flex.SpaceBetween).with_margin(1);
+    let target = ktui::rect(2,4,5,84);
+    let panes,gaps = spec.split_with_spacers(target);
+    let parts,spaces = spec.with_ties(ktui::LayoutTies.Rational).split_with_spacers(target);
+    assert(panes[2] == ktui::rect(3,46,3,28) && gaps[3].height == 1);
+    assert(parts[2] == ktui::rect(3,46,3,29) && spaces[3].height == 0);
+    assert(panes[3] == parts[3]);
+}
+
 fn check_cache() {
     let target = ktui::rect(2, 3, 23, 12);
     let ca = [ktui::length(3), ktui::fill()];
@@ -443,6 +467,7 @@ fn main() {
     check_heavy_fills();
     check_mixed_fills();
     check_default_cache();
+    check_layout_ties();
     check_between_projection();
     check_fixed_ratios();
     check_weighted_boundaries();

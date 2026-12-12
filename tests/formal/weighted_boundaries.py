@@ -120,6 +120,7 @@ def main():
     # Verify the emitted binary64 endpoints first. The LP and the
     # historical records describe the rational split before projection.
     rational, displaced = between_projection.verify(inputs, groups, frames)
+    differences.check_rational_frames(inputs, rational)
     rejected = []
     for i, ((cs, mode, gap, width), group, frame) in enumerate(zip(inputs, groups, rational)):
         _, *rules = group.splitlines()

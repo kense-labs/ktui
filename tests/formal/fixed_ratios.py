@@ -160,6 +160,7 @@ def main():
                 rejected.append(i)
             elif status != sat:
                 raise ValueError(f"case {i}: inconclusive captured model")
+    differences.check_rational_frames(parity.fixed_ratio_inputs(), rational)
     ties.certify(cases, groups, rational)
     print(f"certified {len(cases)} rational layouts and {starts} Start projections")
     decimal_witnesses.check("fixed_ratios", rejected, frames)

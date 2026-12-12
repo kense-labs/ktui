@@ -44,7 +44,12 @@ K = """
 import ktui from "../..";
 
 fn emit(cs: const ktui::Constraint[:], area: ktui::Rect) {
-    let panes,gaps = ktui::horizontal(cs).split_with_spacers(area);
+    let layout = ktui::horizontal(cs);
+    write_frame(layout,area);
+    write_frame(layout.with_ties(ktui::LayoutTies.Rational),area);
+}
+fn write_frame(layout: ktui::Layout, area: ktui::Rect) {
+    let panes,gaps = layout.split_with_spacers(area);
     var out: u8[>..] = [];
     for p in panes {format(out,p.x,",",p.width,"|");}
     for p in gaps {format(out,p.x,",",p.width,"|");}
@@ -86,6 +91,20 @@ def cases():
                     yield width, (first,second,total-first-second), "max"
 
 
+def rational_frame(width, numerators, last):
+    # All targets fit. Round each cumulative position once and leave
+    # the unused space after Max(0) in the trailing spacer.
+    points = [0]
+    total = 0
+    for numerator in numerators:
+        total += numerator
+        points.append((width*total+101)//200)
+    points.append(width if last == "remainder" else points[-1])
+    panes = [(a,b-a) for a,b in zip(points,points[1:])]
+    gaps = [(x,0) for x in points[:-1]] + [(points[-1],width-points[-1])]
+    return "".join(f"{x},{size}|" for x,size in panes+gaps)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("upstream", type=Path)
@@ -117,11 +136,16 @@ opt-level=3
         reference = run(["cargo","run","--quiet"])
         native = run(["k","run","edges.k","--debug"])
     inputs = list(cases())
-    if len(native) != len(inputs) or len(reference) != len(inputs) or len(inputs) != 23681:
+    if len(native) != 2*len(inputs) or len(reference) != len(inputs) or len(inputs) != 23681:
         raise ValueError("incomplete Start boundary scan")
+    for case, actual in zip(inputs, native[1::2]):
+        model = rational_frame(*case)
+        if actual != model:
+            raise ValueError(f"rational frame for {case}: K {actual} != model {model}")
+    print(f"{len(inputs)} rational Start frames matched the integer model")
     errors = []
     rational = matched = 0
-    for case, found, expected in zip(inputs, native, reference):
+    for case, found, expected in zip(inputs, native[::2], reference):
         width, numerators, _ = case
         def end(row):
             parts = row.rstrip("|").split("|")

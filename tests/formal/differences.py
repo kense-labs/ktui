@@ -133,6 +133,21 @@ def complete_frame(row, n, width, origin):
     return "".join(f"{x},{size}|" for x,size in panes+gaps)
 
 
+def check_rational_frames(inputs, expected):
+    """Compare actual pane and spacer output with the independent rational projection."""
+    labels, _, program = parity.layout_frames(inputs, rational=True)
+    with tempfile.TemporaryDirectory(dir=parity.TESTS) as tmp:
+        root = Path(tmp)
+        (root / "probe.k").write_text(program)
+        frames = subprocess.check_output(["k", "run", "probe.k", "--debug"], cwd=root, text=True).splitlines()
+    if not labels or len(labels) != len(frames) or len(frames) != len(expected):
+        raise ValueError("incomplete rational frame capture")
+    for i, (label, actual, model) in enumerate(zip(labels, frames, expected)):
+        if actual != model:
+            raise ValueError(f"rational tie case {i} {label}: K {actual} != model {model}")
+    print(f"checked {len(frames)} native rational frames")
+
+
 def capture_current(upstream, name):
     """Collect the full native probe and upstream rules, including matching rows."""
     suite, origin, marker, emit = PROBES[name]

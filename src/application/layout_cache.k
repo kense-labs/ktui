@@ -11,6 +11,7 @@ struct CachedSplit {
     direction: Direction,
     margin: Margin,
     flex: Flex,
+    ties: LayoutTies,
     spacing: i64,
     count: i64,
     first: i64,
@@ -71,7 +72,7 @@ fn target_bucket(layout: Layout, area: Rect) -> i64 {
         Start => 0, End => 1, Center => 2, SpaceBetween => 3,
         SpaceAround => 4, SpaceEvenly => 5, Legacy => 6,
     };
-    h = h*7 + mode;
+    h = (h*7 + mode)*2 + (if layout.ties == LayoutTies.Rational { 1 } else { 0 });
     for c in layout.constraints {
         let code = match c {
             Length v => (v.value as i64)*7,
@@ -98,7 +99,8 @@ fn find_in_bucket(layout: Layout, bucket: i64, area: Rect) -> i64 {
 fn matches_layout(layout: Layout, area: Rect, at: i64) -> bool {
     let entry = layout_entries[at];
     if entry.area == area && entry.direction == layout.direction && entry.margin == layout.margin &&
-       entry.flex == layout.flex && entry.spacing == layout.spacing && entry.count == layout.constraints.len {
+       entry.flex == layout.flex && entry.ties == layout.ties &&
+       entry.spacing == layout.spacing && entry.count == layout.constraints.len {
         var part = entry.first;
         for c in layout.constraints {
             if layout_parts[part].constraint != c { break; }
@@ -123,7 +125,7 @@ fn unlink_cached_split(index: i64) {
 fn remember_layout(layout: Layout, area: Rect, segments: const Rect[:], bucket: i64) {
     var index = layout_entries.len;
     var entry = CachedSplit { area: area, direction: layout.direction, margin: layout.margin,
-        flex: layout.flex, spacing: layout.spacing, count: segments.len, first: -1, bucket: bucket, .. };
+        flex: layout.flex, ties: layout.ties, spacing: layout.spacing, count: segments.len, first: -1, bucket: bucket, .. };
     if index == layout_capacity {
         index = layout_oldest;
         unlink_cached_split(index);

@@ -4,6 +4,10 @@ namespace ktui;
 enum Direction { Horizontal, Vertical }
 enum Flex { Start, End, Center, SpaceBetween, SpaceAround, SpaceEvenly, Legacy }
 
+// Only governs the final half-hundredth ties in fixed Start and
+// weighted SpaceBetween. It does not change feasibility or LP costs.
+enum LayoutTies { Ratatui, Rational }
+
 enum Constraint {
     Length { value: u16 },
     Percentage { value: u16 },
@@ -19,6 +23,7 @@ struct Layout {
     margin:      Margin = Margin { .. },
     flex:        Flex   = Flex.Start,
     spacing:     i64    = 0,
+    ties:        LayoutTies = LayoutTies.Ratatui,
 }
 
 fn length(value: i64) -> Constraint { Constraint.Length { value: value as u16 } }
@@ -51,6 +56,11 @@ fn with_overlap(layout: Layout, overlap: i64) -> Layout {
     assert(overlap >= 0 && overlap <= 65535);
     var out = layout;
     out.spacing = -overlap;
+    return out;
+}
+fn with_ties(layout: Layout, ties: LayoutTies) -> Layout {
+    var out = layout;
+    out.ties = ties;
     return out;
 }
 fn with_flex(layout: Layout, flex: Flex) -> Layout {
