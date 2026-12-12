@@ -76,10 +76,7 @@ fn render_tabs(buf: Buffer&, target: Rect, t: Tabs) {
     var area = target.intersection(buf.area);
     if area.is_empty() { return; }
     buf.set_style(area, t.style);
-    if t.has_block {
-        render_block(buf, area, t.container);
-        area = t.container.inner(area);
-    }
+    area = render_container(buf,area,t);
     if area.is_empty() { return; }
     let left = if t.has_padding_lines { t.left_line } else { raw_line(t.padding_left) };
     let right = if t.has_padding_lines { t.right_line } else { raw_line(t.padding_right) };
@@ -160,10 +157,7 @@ fn normalized_ratio(value: f64) -> f64 {
 fn render_gauge(buf: Buffer&, target: Rect, g: Gauge) {
     var area = target.intersection(buf.area);
     buf.set_style(area, g.style);
-    if g.has_block {
-        render_block(buf, area, g.container);
-        area = g.container.inner(area);
-    }
+    area = render_container(buf,area,g);
     if area.is_empty() { return; }
     let ratio_value = normalized_ratio(g.ratio);
     let width = area.width as i64;
@@ -305,10 +299,7 @@ fn spark_pattern(marker: Marker, ticks: i64, levels: i64, side: i64) -> u32 {
 
 fn render_sparkline(buf: Buffer&, target: Rect, s: Sparkline) {
     var area = target.intersection(buf.area);
-    if s.has_block {
-        render_block(buf, area, s.container);
-        area = s.container.inner(area);
-    }
+    area = render_container(buf,area,s);
     let len = if s.bars.len > 0 { s.bars.len } else { s.data.len };
     if area.is_empty() || len == 0 { return; }
     fn sample(i: i64) -> SparklineBar {
@@ -417,10 +408,7 @@ fn with_line_gauge_styles(g: LineGauge, filled_style: Style, unfilled_style: Sty
 fn render_line_gauge(buf: Buffer&, target: Rect, g: LineGauge) {
     var area = target.intersection(buf.area);
     buf.set_style(area, g.style);
-    if g.has_block {
-        render_block(buf, area, g.container);
-        area = g.container.inner(area);
-    }
+    area = render_container(buf,area,g);
     if area.is_empty() { return; }
 
     let ratio_value = normalized_ratio(g.ratio);

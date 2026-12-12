@@ -282,11 +282,8 @@ fn render_paragraph_line(buf: Buffer&, target: Rect, line: Line, p: Paragraph,
 
 fn render_paragraph(buf: Buffer&, target: Rect, p: Paragraph) {
     var area = target.intersection(buf.area);
-    if p.has_block {
-        buf.set_style(area,p.style);
-        render_block(buf, area, p.container);
-        area = p.container.inner(area);
-    }
+    if p.has_block { buf.set_style(area,p.style); }
+    area = render_container(buf,area,p);
     if area.is_empty() { return; }
     buf.set_style(area, p.style);
     let base = p.style.patch(p.text.style);

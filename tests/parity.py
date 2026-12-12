@@ -1920,6 +1920,103 @@ def indicator_edges():
     return widget_rows(cases, sizes)
 
 
+def block_titles(*, direct=False):
+    areas = [(3,4,0,0),(3,4,1,1),(3,4,2,1),(3,4,3,2),(3,4,6,3),(3,4,11,4),
+             (3,4,19,5),(65530,65530,5,4),(65535,65535,0,0)]
+    labels = [f"{mask} {side} {align} {mode} {area}" for mask in range(16)
+              for side in ("Top","Bottom") for align in ("Left","Center","Right")
+              for mode in ("absent","default","fixed","ordered","padded") for area in areas]
+    rects = ",".join("Rect::new(%d,%d,%d,%d)" % a for a in areas)
+    origin = "" if direct else "let area = if area.x == 65530 { Rect::new(0,0,area.width,area.height) } else { area };"
+    return labels, r"""
+use ratatui_core::{buffer::Buffer,layout::{Rect,Alignment},text::Line,style::Stylize,widgets::Widget};
+use ratatui_widgets::{block::{Block,BlockExt,Padding,TitlePosition},borders::Borders};
+fn main() {
+    for mask in 0..16 {
+        let mut borders = Borders::NONE;
+        for (i,b) in [Borders::LEFT,Borders::RIGHT,Borders::TOP,Borders::BOTTOM].into_iter().enumerate() {
+            if mask & (1<<i) != 0 { borders |= b; }
+        }
+        for side in [TitlePosition::Top,TitlePosition::Bottom] {
+            for align in [Alignment::Left,Alignment::Center,Alignment::Right] {
+                for mode in 0..5 {
+                    let base = Block::new().borders(borders);
+                    let block = match mode {
+                        0 => None,
+                        1 => Some(base.title("abc")),
+                        2 => Some(base.title("abc").title_top("T").title_bottom("status")),
+                        3 => Some(base.title_bottom("L").title("abc").title_top("T").title("界")
+                                     .title_bottom(Line::from("end").right_aligned().bold())),
+                        _ => Some(base.title("").padding(Padding::new(65535,2,1,65535))),
+                    }.map(|b| b.title_position(side).title_alignment(align));
+                    for area in [%s] {
+                        let r = block.inner_if_some(area);
+                        // Check geometry at the original origin. At the u16 edge the
+                        // upstream buffer can panic. See tests/block_edges.py.
+                        %s
+                        let mut buf = Buffer::empty(area);
+                        if let Some(b) = block.as_ref() { b.render(area,&mut buf); }
+                        print!("{},{},{},{}|",r.x,r.y,r.width,r.height);
+                        for c in &buf.content { print!("{}:{}|",c.symbol(),c.modifier.bits()); }
+                        println!();
+                    }
+                }
+            }
+        }
+    }
+}
+""" % (rects, origin), r"""
+import ktui from "../..";
+fn main() {
+    let areas = [%s];
+    let mixed = [ktui::block_title(ktui::raw_line("L"),ktui::TitlePosition.Bottom),
+        ktui::block_title(ktui::raw_line("abc")),
+        ktui::block_title(ktui::raw_line("T"),ktui::TitlePosition.Top),
+        ktui::block_title(ktui::raw_line("界")),
+        ktui::block_title(ktui::styled_line("end",ktui::style().bold()).aligned_line(ktui::Alignment.Right),
+            ktui::TitlePosition.Bottom)];
+    for mask in 16 {
+        for side in [ktui::TitlePosition.Top,ktui::TitlePosition.Bottom] {
+            for align in [ktui::Alignment.Left,ktui::Alignment.Center,ktui::Alignment.Right] {
+                for mode in 5 {
+                    let base = ktui::new_block().with_borders(mask as u8);
+                    var b = base;
+                    if mode == 1 { b = base.with_title(ktui::raw_line("abc")); }
+                    if mode == 2 { b = base.with_title(ktui::raw_line("abc"))
+                        .with_top_title(ktui::raw_line("T")).with_bottom_title(ktui::raw_line("status")); }
+                    if mode == 3 { b = base.with_positioned_titles(mixed); }
+                    if mode == 4 { b = base.with_title(ktui::raw_line("")).with_padding(ktui::Padding { 65535,2,1,65535 }); }
+                    b = b.with_title_position(side).with_title_alignment(align);
+                    var p = ktui::paragraph("").with_paragraph_block(b);
+                    p.has_block = mode != 0;
+                    for area in areas {
+                        let r = p.inner_if_some(area);
+                        var buf = ktui::buffer(area);
+                        assert(ktui::render_container(buf,area,p) == r);
+                        if area.x == 65530 {
+                            let local = ktui::rect(0,0,area.width,area.height);
+                            var translated = ktui::buffer(local);
+                            ktui::render_container(translated,local,p);
+                            assert(buf.render_to_string() == translated.render_to_string());
+                        }
+                        var out: u8[>..] = [];
+                        format(out,r.x,",",r.y,",",r.width,",",r.height,"|");
+                        for c,i in buf.content {
+                            let pos = buf.pos_of(i);
+                            if c.skip && c.symbol.len == 0 { out.push(' '); }
+                            else { out.append(buf.symbol_at(pos.x,pos.y)); }
+                            format(out,":",c.style.effective_modifiers(),"|");
+                        }
+                        print(out);
+                    }
+                }
+            }
+        }
+    }
+}
+""" % rects.replace("Rect::new","ktui::rect")
+
+
 def border_edges():
     rust = """
 use ratatui_core::{terminal::Terminal,backend::TestBackend,style::{Color,Stylize},
@@ -4010,7 +4107,7 @@ def main():
         return container_frames(upstream)
 
     suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, wide_ratios, fixed_ratios, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, owned_text, text_display, text_windows, paragraphs, paragraph_edges, paragraph_scroll,
-              gauges, indicator_edges, bar_edges, widgets, border_edges, chart_edges, chart_overlays, canvas_segments, canvas_fills, canvas_circles, calendars, calendar_events, applications, advanced_widget, color_explorer, release_header, github, widget_container, input_apps, custom_buttons, table_app, tea_app, scrollbars, todo, gauge_app, hyperlink, inline_app, inline_resizable, canvas_app, mouse_drawing, chart_app, error_apps, colors_rgb, constraint_explorer, constraints_app, demo_app, demo2_app, flex_app, surface_app, dense_layouts)
+              gauges, indicator_edges, bar_edges, widgets, block_titles, border_edges, chart_edges, chart_overlays, canvas_segments, canvas_fills, canvas_circles, calendars, calendar_events, applications, advanced_widget, color_explorer, release_header, github, widget_container, input_apps, custom_buttons, table_app, tea_app, scrollbars, todo, gauge_app, hyperlink, inline_app, inline_resizable, canvas_app, mouse_drawing, chart_app, error_apps, colors_rgb, constraint_explorer, constraints_app, demo_app, demo2_app, flex_app, surface_app, dense_layouts)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", action="append", choices=[s.__name__ for s in suites],
                         help="only run this comparison group (repeat for multiple groups)")

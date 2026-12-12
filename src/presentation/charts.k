@@ -455,10 +455,7 @@ fn render_chart(buf: Buffer&, target: Rect, c: Chart) {
     let outer = area;
     if area.is_empty() { return; }
     if c.style != style() { buf.set_style(area, c.style); }
-    if c.has_block {
-        render_block(buf, area, c.container);
-        area = c.container.inner(area);
-    }
+    area = render_container(buf,area,c);
     if area.is_empty() { return; }
     let original = buf.cell(outer.x, outer.y).style;
     let y_count = c.y_axis.labels.len;

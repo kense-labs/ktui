@@ -323,6 +323,33 @@ fn main() {
 
 `display()` 返回独立的字节数组，`ktui::write_display(out, value)` 将内容追加到已有缓冲区。两者都会移除样式。片段和单行去掉 LF 和 CRLF，多行文本以 LF 连接逻辑行。掩码值只输出替代字符。
 
+### 可选边框与标题位置
+
+用 `widget.inner_if_some(area)` 预留边框、内边距和标题所需的空间。组件没有配置 Block 时返回原区域。下例将默认位置改到底部后，Ready 随之移动，Build 仍在顶部。
+
+```k
+import ktui from "..";
+
+fn main() {
+    let titles = [
+        ktui::block_title(ktui::raw_line("Build"), ktui::TitlePosition.Top),
+        ktui::block_title(ktui::raw_line("Ready")),
+    ];
+    let panel = ktui::new_block().with_positioned_titles(titles)
+        .with_title_position(ktui::TitlePosition.Bottom);
+    let body = ktui::paragraph("done").with_paragraph_block(panel);
+    let area = ktui::rect(0, 0, 10, 3);
+    assert(body.inner_if_some(area) == ktui::rect(0, 1, 10, 1));
+    var buf = ktui::buffer(area);
+    buf.render_widget(body, area);
+    assert(buf.render_to_string() == "Build     \ndone      \nReady     ");
+}
+```
+
+`with_title` 和 `with_titles` 跟随默认位置，`with_top_title` 和 `with_bottom_title` 分别固定在顶部和底部。需要交错排列多个标题时，把有序切片传给 `with_positioned_titles`，并保留切片直到绘制结束。`with_title_alignment` 同时设置上下两行的对齐方式，随后可用 `with_bottom_title_alignment` 单独调整底部。
+
+执行 `k run examples/block_titles.k` 运行[交互示例](examples/block_titles.k)。按 `m` 移动状态文字，`b` 切换边框，`q` 退出。
+
 ## 借用组件与组合
 
 `Frame` 和独立的 `Buffer` 都可以调用 `render_widget(widget, area)` 和 `render_stateful_widget(widget, state, area)`。字符串组件在目标与缓冲区的交集内写一行，换行符不会移动到下一行。旧代码如果依赖字符串的多行显示，请改成 `frame.render_widget(ktui::paragraph("one\ntwo"))` 或 `frame.render_widget(ktui::raw_text("one\ntwo"))`。
@@ -465,10 +492,10 @@ git -C ../ratatui-reference checkout --detach f71117211185dc0116bbf69f1ae1fb3b2a
 | 检查 | 结果 |
 | --- | --- |
 | DDD 分层独立构建 | 4 层通过 |
-| Windows 11 x64 | 8 项控制台测试、17 组回归、5 项编译检查、14 个快照和 9 项生命周期检查通过 |
-| POSIX 端到端 | macOS 和 Linux ARM64 各 70 个场景通过 |
+| Windows 11 x64 | 8 项控制台测试、17 组回归、5 项编译检查、15 个快照和 10 项生命周期检查通过 |
+| POSIX 端到端 | macOS 和 Linux ARM64 各 71 个场景通过 |
 | 上游布局样例 | 760 项匹配 |
-| 形式化验证 | 423 项模型检查通过，布局证书累计覆盖 163,841 个输入 |
+| 形式化验证 | 430 项模型检查通过，布局证书累计覆盖 163,841 个输入 |
 
 两个窗格重叠时，分配器会在对齐后检查两端边界。如果窗格超出视口，求解器会一起调整窗格尺寸和间隔。双窗格重叠套件的 11,907 项用例与 Ratatui 首轮全部一致。
 
@@ -486,7 +513,7 @@ Ratatui 将 `Min` 的下界按 16 位有符号整数处理。在非 `Legacy` 模
 
 此前定向对照覆盖 13 组共 40,880 项。40,771 项首轮一致，109 项在相同输入下重放匹配。其中 3 项是 flex_app 整帧。106 项布局差异中，106 个 K 输出和 104 个上游输出通过独立最优性检查。上游 [zero_runs 编号 1603 和 1911](tests/audits/f711172-zero-runs/mixed-fills) 未通过，双方最优性审计失败。
 
-**76 组现场对照共 180,568 个输入。** 首轮一致 180,121 个，含全部 162 个纯文本转换用例。常规重放另匹配 446 个，其中 4 个为应用整帧。一个 SpaceAround 布局在 32 次重放后仍未匹配，本轮全量对照失败。独立抽样 512 次，有 31 次得到与 K 相同的完整布局。严格首轮一致性和双方十进制最优性检查仍未通过。详见 [固定比例与间隔取整](PARITY.md#固定比例与间隔取整)。
+**77 组现场对照共 184,888 个输入。** 首轮一致 184,477 个，其余 411 个重放后匹配，包括 2 个应用整帧。[标题对照](PARITY.md#标题位置与坐标上限)在坐标上限处使用平移后的上游画面。另按原坐标直接比较，4,280 帧一致，40 个输入触发上游越界。严格首轮一致性和双方十进制最优性检查仍未通过。
 
 固定目标和间隔按累计分数分配。左对齐的固定比例恰好落在单元格分界值时，还会考虑 Ratatui 的双精度运算。重新运行[固定比例套件](tests/audits/f711172-fixed-ratios/anchored)，756 帧中 716 帧首轮一致，40 帧重放匹配。独立的 [Start 扩展对照](tests/fixed_ratio_edges.py)共 23,681 帧，全部首轮一致。纯分数模型接受 752 个实际输出，另外 4 个与 IEEE 754 模型和上游一致。详见[验证细节](PARITY.md#固定比例与间隔取整)。
 

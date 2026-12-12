@@ -38,7 +38,7 @@ ALIASES = {
     "BarChart":"max=with_max new=bar_chart vertical=bar_chart horizontal=horizontal_bar_chart data=BarChart.bars block=with_barchart_block grouped=BarChart.groups",
     "Shadow":"overlay=Shadow block=FULL_BLOCK light_shade=Shadow.symbol medium_shade=Shadow.symbol dark_shade=Shadow.symbol custom=render_shadow_with new=render_shadow_with",
     "shadow":"dimmed=Shadow.dimmed",
-    "Block":"bordered=bordered new=new_block title_top=with_title title_bottom=with_bottom_title style=with_block_style title_position=with_bottom_title merge_borders=with_border_merging",
+    "Block":"bordered=bordered new=new_block title_top=with_top_title title_bottom=with_bottom_title style=with_block_style title_position=with_title_position merge_borders=with_border_merging",
     "BorderType":"border_symbols=border_set to_border_set=border_set",
     "Painter":"get_point=canvas_coordinates paint=draw_canvas_coordinate bounds=CanvasContext",
     "Context":"new=render_canvas marker=set_marker draw=draw layer=layer print=draw_label",
@@ -140,7 +140,7 @@ TRAIT_ENTRIES = {
     "Stylize":{"bg":"bg","fg":"fg","reset":"reset_style","add_modifier":"add_modifier","remove_modifier":"remove_modifier"},
     "ToLine":{"to_line":"to_line"}, "ToSpan":{"to_span":"to_span"}, "ToText":{"to_text":"to_text"},
     "CellWidth":{"cell_width":"string_width"}, "DateStyler":{"get_style":"render_monthly_with"},
-    "Shape":{"draw":"draw"}, "BlockExt":{"inner_if_some":"inner"},
+    "Shape":{"draw":"draw"}, "BlockExt":{"inner_if_some":"inner_if_some"},
     "LineComposer":{"next_line":"wrap_glyphs"}, "CellEffect":{"apply":"render_shadow_with"},
 }
 BACKEND_NAMES = {"draw":"draw_updates", "save_cursor_position":"save_cursor",
@@ -198,7 +198,7 @@ def generate(repo):
         f"按源码定位，另列出 {len(traits)} 处 trait 显式方法。未展开宏或重导出。表中列出可用于迁移的入口，未验证签名、参数和行为完全一致。字段读写需遵守 K 的借用规则。部分名称使用 K 的类型名以区分同名类型。", "",
         "更新命令为 `python3 tests/methods.py RATATUI --write`。行为验证见 [PARITY.md](PARITY.md)。",""]
     doc.extend(["## Trait 方法", "",
-                "后端列以 TestBackend 展示，自定义后端通过 terminal_for 和 draw_to 对接，单帧数据见 BackendFrame。Styled 以 Span 的字段操作为例。ToLine、ToSpan、ToText 在回调内提供无样式视图，可传入自定义格式化函数。BlockExt 需要调用方判断是否有边框组件。LineComposer 返回的行范围由调用方迭代。", "",
+                "后端列以 TestBackend 展示，自定义后端通过 terminal_for 和 draw_to 对接，单帧数据见 BackendFrame。Styled 以 Span 的字段操作为例。ToLine、ToSpan、ToText 在回调内提供无样式视图，可传入自定义格式化函数。含可选边框组件的控件通过 inner_if_some 计算内容区域。LineComposer 返回的行范围由调用方迭代。", "",
                 "| 上游源码 | 定位方式 | K 入口 |", "| --- | --- | --- |",*traits,""])
     for crate,rows in groups.items():
         doc.extend(["## "+crate,"","| 上游源码 | 定位方式 | K 入口 |","| --- | --- | --- |",*rows,""])
