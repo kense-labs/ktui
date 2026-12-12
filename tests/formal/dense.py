@@ -150,7 +150,7 @@ def coefficient(value):
     return int(value) if value.lstrip("-").isdigit() else Fraction(value)
 
 
-def certify(points, rules, *, unique=True, middle_tie=None, minimum_tie=None):
+def certify(points, rules, *, unique=True, middle_tie=None, minimum_tie=None, prune_pairs=True):
     solver = Solver()
     solver.set(timeout=30000)
     # Only the sign and zero set of each residual matter. Clear the
@@ -200,7 +200,7 @@ def certify(points, rules, *, unique=True, middle_tie=None, minimum_tie=None):
         elif residual == 0:
             # Zero is always a valid slope at a satisfied absolute penalty.
             # Fix redundant pair slopes at zero to keep the witness small.
-            if unique and equality and len(terms) == 4 and strength > 1 and min(j for j,c in terms) > 3:
+            if prune_pairs and unique and equality and len(terms) == 4 and strength > 1 and min(j for j,c in terms) > 3:
                 continue
             slope = Real(f"slope_{i}")
             # A known SpaceAround witness avoids a degenerate search over
@@ -255,22 +255,26 @@ def verify(labels, captured, actual):
         print(f"certified unique optimum {label} ({len(rules)} constraints)",flush=True)
 
 
-def verify_live(directory, labels, rows):
-    """Compare the live evidence with K rows already certified as unique optima."""
-    files = {f"dense_layouts.{i:02d}.json" for i in range(len(labels))}
-    if {f.name for f in directory.glob("dense_layouts.*.json")} != files:
+def verify_live(directory, labels, rows, name="dense_layouts", unique=None):
+    """Compare the live evidence with certified K rows."""
+    if unique is None:
+        unique = [True]*len(labels)
+    if len(rows) != len(labels) or len(unique) != len(labels):
+        raise ValueError("missing certified rows")
+    files = {f"{name}.{i:02d}.json" for i in range(len(labels))}
+    if {f.name for f in directory.glob(f"{name}.*.json")} != files:
         raise ValueError("incomplete or unexpected dense audit files")
     counts = dict(matched=0, different=0, exit=0, timeout=0)
     mode = None
     for i,(label,row) in enumerate(zip(labels,rows)):
-        report = json.loads((directory / f"dense_layouts.{i:02d}.json").read_text(encoding="utf-8"))
+        report = json.loads((directory / f"{name}.{i:02d}.json").read_text(encoding="utf-8"))
         if (report["revision"],report["index"],report["label"],report["ktui"]) != (parity.REV,i,label,row):
             raise ValueError(f"stale or inconsistent dense audit at {label}")
         if mode is None:
             mode = report["strict"]
         if type(mode) is not bool or report["strict"] is not mode:
             raise ValueError(f"invalid or mixed dense audit modes at {label}")
-        limits = [75] if mode else [5,10,20]
+        limits = [75] if mode else ([2] if name == "heavy_fills" else [5,10,20])
         attempts = report["attempts"]
         if not 1 <= len(attempts) <= len(limits):
             raise ValueError(f"invalid attempt count at {label}")
@@ -290,8 +294,9 @@ def verify_live(directory, labels, rows):
                 raise ValueError(f"invalid attempt history at {label}")
         counts[status] += 1
         if status == "different":
-            print(f"{label}: live output differs from the rounded unique optimum")
-    print("dense audit", "strict" if mode else "normal", counts)
+            kind = "unique optimum" if unique[i] else "certified optimum"
+            print(f"{name} input {i}: live output differs from the rounded {kind}")
+    print(name, "audit", "strict" if mode else "normal", counts)
     return len(labels)-counts["matched"]
 
 

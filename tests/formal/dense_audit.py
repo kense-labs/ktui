@@ -11,7 +11,7 @@ import dense
 import parity
 
 
-def exercise(directory, strict):
+def exercise(directory, strict, name):
     labels = ["success", "wrong row", "panic", "stalled", "slow"]
     rows = ["1,2|"]*len(labels)
 
@@ -24,20 +24,20 @@ def exercise(directory, strict):
                                           b"solver failed" if index == 2 else b"")
 
     def replay():
-        return dense.verify_live(directory,labels,rows)
+        return dense.verify_live(directory,labels,rows,name)
 
     with redirect_stdout(StringIO()), patch.object(subprocess,"run",side_effect=reference), \
             patch.object(subprocess,"check_output",return_value="\n".join(rows)):
-        failures = parity.compare_dense(directory,"probe",labels,False,strict,directory)
+        failures = parity.compare_dense(directory,"probe",labels,False,strict,directory,name)
         if failures != 3 or replay() != 3:
             raise AssertionError("failed dense comparisons must remain failures")
-        stalled = json.loads((directory/"dense_layouts.03.json").read_text())
-        if [a["limit"] for a in stalled["attempts"]] != ([75] if strict else [5,10,20]):
+        stalled = json.loads((directory/f"{name}.03.json").read_text())
+        if [a["limit"] for a in stalled["attempts"]] != ([75] if strict else [2] if name == "heavy_fills" else [5,10,20]):
             raise AssertionError("unexpected timeout schedule")
-        slow = json.loads((directory/"dense_layouts.04.json").read_text())
-        if [a["limit"] for a in slow["attempts"]] != ([75] if strict else [5,10]):
+        slow = json.loads((directory/f"{name}.04.json").read_text())
+        if [a["limit"] for a in slow["attempts"]] != ([75] if strict else [2] if name == "heavy_fills" else [5,10]):
             raise AssertionError("retried a completed comparison")
-        path = directory/"dense_layouts.01.json"
+        path = directory/f"{name}.01.json"
         original = path.read_text()
         for mutation in ("status","duplicate","revision","ktui","missing"):
             data = json.loads(original)
@@ -60,5 +60,6 @@ def exercise(directory, strict):
 if __name__ == "__main__":
     for strict in (True,False):
         with TemporaryDirectory() as tmp:
-            exercise(Path(tmp),strict)
+            for name in ("dense_layouts","heavy_fills"):
+                exercise(Path(tmp),strict,name)
     print("dense solver audit and rejection checks passed")

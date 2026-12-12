@@ -336,6 +336,78 @@ fn omitted_pairs_satisfied(spec: Layout, coords: const f64[:]) -> bool {
     return true;
 }
 
+// At fixed pane budget B write d[i] = size[i] - B*w[i]/W.
+// Summing |w[j]*d[i]-w[i]*d[j]| over pairs crossing from positive
+// to negative deviations (including zeros on either side) already
+// costs W*sum(d positive). The Min discount is at most 100000000
+// per transferred column and adjacent variation can save at most 4.
+// Above this threshold even one underfilled Min cannot break the ratio.
+fn solve_heavy_fills(spec: Layout, area: Rect, extent: i64, spacing: i64) -> Rect[>..] {
+    var empty: Rect[>..] = [];
+    var total = 0;
+    var minima = 0;
+    var variation = 0;
+    var previous = 0;
+    var minimum = 0;
+    var index = -1;
+    for c,i in spec.constraints {
+        var weight = 1;
+        match c {
+            Min m => {
+                if m.value > 0 && m.value <= 32767 { minima++; minimum = m.value; index = i; }
+            },
+            Fill f => { if f.weight == 0 { return empty; } weight = f.weight; },
+            _ => { return empty; },
+        }
+        if previous > 0 {
+            variation += if weight > previous { weight-previous } else { previous-weight };
+        }
+        total += weight;
+        previous = weight;
+    }
+    if minima == 0 { return empty; }
+    let n = spec.constraints.len;
+    let around = spec.flex == Flex.SpaceAround;
+    let even = spec.flex == Flex.SpaceEvenly;
+    // At equality the two slopes cancel. Adjacent widths decide the
+    // split, so keep every penalty in the bounded solver.
+    if total == 1000000 { return solve_conflict(spec,area,extent,spacing); }
+    if total < 1000000 {
+        // Below the proportional threshold a single Min absorbs the
+        // budget until satisfied. Its Fill neighbours reduce the gain
+        // of shrinking SpaceAround gaps even while they have zero size.
+        if !around || spacing == 0 || minima != 1 { return empty; }
+        let degree = if index == 0 || index == n-1 { 1 } else { 2 };
+        let gain = 100000000 - 100*(total-1) + 990 - degree;
+        if gain*n >= 100100100 || extent >= 2*n*spacing+minimum { return empty; }
+        let budget = if extent > 2*n*spacing { extent-2*n*spacing } else { 0 };
+        var sizes: i64[>..] = [];
+        sizes.resize(n,0);
+        sizes[index] = budget;
+        return project_around(spec,area,sizes,extent-budget,0);
+    }
+    var gap = spacing;
+    if around {
+        // Each Min gets B/W < 1, so its marginal benefit is constant.
+        // Reducing the outer half-gaps costs 100100100/n per column.
+        let benefit = 990*total + 100000000*minima - variation;
+        if benefit*n <= 100100100*total { gap *= 2; }
+    }
+    let reserved = gap*(if around { n } else if even { n+1 } else { n-1 });
+    if around && reserved >= extent {
+        var zeros: i64[>..] = [];
+        zeros.resize(n,0);
+        return project_around(spec,area,zeros,extent,0);
+    }
+    if reserved >= extent { return empty; }
+    var sizes: i64[>..] = [];
+    for c in spec.constraints {
+        let weight = match c { Fill f => f.weight as i64, _ => 1, };
+        sizes.push((extent-reserved)*weight);
+    }
+    return project_scaled(spec,area,sizes,total,gap,if even { gap } else { 0 },around);
+}
+
 // At zero width each Fill contributes at most 100*weight to the
 // slope of every Min. Even with 65534 Min neighbours, the remaining
 // Min price must exceed both Length and the two SpaceAround edge ties

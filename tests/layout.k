@@ -243,6 +243,7 @@ fn check_zero_overlaps() {
 }
 
 fn main() {
+    check_heavy_fills();
     check_default_cache();
     check_overlapping_pairs();
     check_legacy_overlap();
@@ -954,4 +955,36 @@ fn check_around_spacing() {
             }
         }
     }
+}
+
+fn check_heavy_fills() {
+    var cs: ktui::Constraint[>..] = [];
+    cs.resize(17,ktui::fill(65535));
+    cs[0] = ktui::constraint_min(4);
+    let area = ktui::rect(3,5,120,120);
+    let below = ktui::horizontal(cs[..16]).solve_layout(area);
+    assert(below[0].width == 4 && below[15].right() == 123);
+    let around = ktui::horizontal(cs[..16]).with_flex(ktui::Flex.SpaceAround).with_spacing(1);
+    let tight = around.solve_layout(ktui::rect(0,0,32,1));
+    assert(tight[0].x == 1 && tight[0].width == 0 && tight[15].x == 31);
+    let full = ktui::horizontal(cs).solve_layout(area);
+    assert(full[0].width == 0 && full[1].width == 8 && full[16].right() == 123);
+    let legacy = ktui::horizontal(cs).with_flex(ktui::Flex.Legacy).solve_layout(area);
+    assert(legacy[0].width == 4);
+    cs[16] = ktui::fill(16975);
+    let vertical = ktui::vertical(cs).solve_layout(area);
+    assert(vertical[0].height == 0 && vertical[16].bottom() == 125);
+    cs[16] = ktui::fill(16974);
+    let tied = ktui::horizontal(cs).solve_layout(ktui::rect(0,0,16,1));
+    assert(tied[0].width == 1 && tied[16].right() == 16);
+    // Largest supported pane count and a sum of weights beyond signed 32 bits.
+    cs.resize(65535,ktui::fill(65535));
+    let many = ktui::horizontal(cs).solve_layout(ktui::rect(0,0,65535,1));
+    assert(many.len == 65535 && many[0].width == 0 && many[65534].right() == 65535);
+    // With many positive minima the two edge penalties become cheaper
+    // than keeping the full double spacing between panes.
+    for i in 1200 { cs[i] = ktui::constraint_min(4); }
+    let dense = ktui::horizontal(cs[..1216]).with_flex(ktui::Flex.SpaceAround).with_spacing(1);
+    let reduced = dense.solve_layout(ktui::rect(0,0,2432,1));
+    assert(reduced[0].x == 1 && reduced[1200].width == 76 && reduced[1215].right() == 2432);
 }

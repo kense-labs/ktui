@@ -330,7 +330,7 @@ git -C ../ratatui-reference checkout --detach f71117211185dc0116bbf69f1ae1fb3b2a
 ./tests/verify.sh ../ratatui-reference --jobs 3
 ```
 
-Default comparisons allow a complete upstream replay to match an input with multiple observed outputs. `--strict` fails on first-run differences and includes the live dense-layout stress tests. `--live-dense` adds those stress tests to the default comparison. See [PARITY.md](PARITY.md) for the exact scope, counterexamples and reproduction commands.
+Default comparisons allow a complete upstream replay to match an input with multiple observed outputs. `--strict` fails on first-run differences and includes live stress tests for dense layouts and high Fill weights. `--live-dense` adds those stress tests to the default comparison. See [PARITY.md](PARITY.md) for the exact scope, counterexamples and reproduction commands.
 
 ## Migration status
 
@@ -340,6 +340,7 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 - With two overlapping panes, the allocator checks both boundaries after alignment. If either pane would extend outside the viewport, the solver adjusts the pane sizes and spacing together. All 11,907 cases in the overlapping pair suite matched Ratatui on the first run.
 - For three or more overlapping panes, `Flex.Legacy` accounts for the overlap at both edges and checks every pane after distributing spare space. If a run of minimum widths cannot fit, earlier panes take priority when the cost is equal.
 - Large `SpaceAround` layouts account for both the number of `Min` panes and their fixed `Length` neighbors. Tests cover positive gaps, overlap, partial-cell rounding and layouts with up to 65,535 panes.
+- In layouts containing only `Min` and positive `Fill` constraints, large weights can outweigh a minimum. For example, with 120 columns, `Min(4)` followed by sixteen `Fill(65535)` panes gives the first pane zero columns after rounding. The proportional calculation applies to nonnegative spacing outside `Legacy`.
 - Input uses synchronous polling. `poll_event_checked` distinguishes timeouts and input errors. Windows delivers pasted characters as keyboard records. Handle both press and repeat events for held keys.
 - Calendar dates range from year −9999 through 9999. Month and weekday names are in English.
 
@@ -351,10 +352,12 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 | Windows 11 x64 | 8 console tests, 15 regressions, 5 compile checks, 13 snapshots and 4 lifetime checks passed |
 | POSIX end-to-end | 68 scenarios each on macOS and Linux ARM64 |
 | Layout fixtures | 760 matched |
-| Formal verification | 354 model obligations passed. Layout certificates cover 160,523 inputs cumulatively |
+| Formal verification | 359 model obligations passed. Layout certificates cover 161,243 inputs cumulatively |
 
-The latest targeted run matched all 37,604 inputs across 17 suites on the first run. This includes 14,904 paragraph cases covering alignment, wrapping, Unicode and scrolling. Unwrapped paragraphs render the visible prefix without allocating a glyph array for the whole line. See the [benchmark](PARITY.md#段落换行性能).
+A targeted paragraph and widget run matched all 37,604 inputs across 17 suites on the first run. This includes 14,904 paragraph cases covering alignment, wrapping, Unicode and scrolling. Unwrapped paragraphs render the visible prefix without allocating a glyph array for the whole line. See the [benchmark](PARITY.md#段落换行性能).
 
-In the previous full run across 67 regular suites, 165,186 of 165,503 inputs matched on the first run. All 317 differences matched on replay with identical inputs. Strict first-run equality remains open. Of the 315 layout differences, all 315 K outputs and 312 Ratatui outputs passed the independent optimality check. The joint audit failed on [three upstream frames](tests/audits/f711172-zero-runs/triples). The other two differences were full application frames.
+Across 69 regular suites, 175,572 of 175,871 inputs matched on the first run. All 299 differences matched on replay with identical inputs. Both outputs for each of the 295 layout differences passed independent optimality checks. The remaining four differences were full application frames. Strict first-run equality remains open. [Earlier counterexamples](tests/audits/f711172-zero-runs/triples) are retained for regression testing.
+
+The [weighted layout check](tests/formal/heavy_fills.py) certified 720 optimal K frames, including 480 unique optima. The separate live stress test failed. Of 480 upstream calls, 314 matched, 138 exceeded two seconds, 20 exited with errors and [eight returned different coordinates](tests/audits/f711172-heavy-fills.json). The K results for those eight inputs matched the rounded unique optima.
 
 Full replacement remains in progress. In the latest live dense-layout run, 13 of 24 upstream calls matched, 10 timed out and one reported `ObjectiveUnbounded`. All 24 K frames had independent unique-optimum certificates for the captured constraints. These certificates cover the model and tested inputs. They do not establish first-run equality or verify every K and C execution path.
