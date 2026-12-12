@@ -32,6 +32,7 @@ static BOOL send_key(WCHAR ch, WORD repeats, BOOL down) {
     record.EventType = KEY_EVENT;
     record.Event.KeyEvent.bKeyDown = down;
     record.Event.KeyEvent.wRepeatCount = repeats;
+    if (ch == L'k') record.Event.KeyEvent.dwControlKeyState = NUMLOCK_ON | CAPSLOCK_ON;
     record.Event.KeyEvent.uChar.UnicodeChar = ch;
     record.Event.KeyEvent.wVirtualKeyCode = ch - L'a' + L'A';
     DWORD count = 0;

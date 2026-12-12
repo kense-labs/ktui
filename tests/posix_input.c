@@ -17,6 +17,47 @@ static int feed(uint8_t byte) {
     return ktui_feed_byte(byte,&kind,&code,&value,&mods,&detail,&x,&y,(k_rref){&header,&stack});
 }
 
+static int sequence(const char *bytes) {
+    while (bytes[1]) { assert(!feed((uint8_t)*bytes)); bytes++; }
+    return feed((uint8_t)*bytes);
+}
+
+static void extended_keys(void) {
+    char bytes[64];
+    // Every Kitty modifier mask, press/repeat/release and keypad identity.
+    for (int mask=0; mask<256; mask++) {
+        for (int action=1; action<=3; action++) {
+            snprintf(bytes,sizeof bytes,"\033[57403;%d:%du",mask+1,action);
+            assert(sequence(bytes) == 1 && kind == 0 && code == 24 && value == '4');
+            int expected = (mask & 57) | ((mask & 2)<<1) | ((mask & 4)>>1);
+            assert(mods == expected && detail == ((action-1)|4|((mask>>6)<<3)));
+        }
+    }
+    for (int i=57364; i<=57454; i++) {
+        snprintf(bytes,sizeof bytes,"\033[%du",i);
+        assert(sequence(bytes) == 1 && kind == 0);
+        if (i <= 57398) assert(code == 14 && value == (uint32_t)(i-57363));
+        else if (i <= 57427) {
+            assert(detail == 4);
+            if (i == 57414) assert(code == 1);
+            else if (i <= 57416) assert(code == 24 && value == (uint32_t)"0123456789./*-+\r=,"[i-57399]);
+            else {
+                static const int nav[] = {2,3,4,5,8,9,6,7,13,12,23};
+                assert(code == (uint32_t)nav[i-57417]);
+            }
+        } else if (i <= 57440) assert(code == 25 && value == (uint32_t)(i-57428) && !detail);
+        else {
+            assert(code == 26 && value == (uint32_t)(i-57441) && !detail);
+            assert(mods == (i < 57453 ? 1u << ((i-57441)%6) : 0u));
+        }
+    }
+    assert(!sequence("\033[?11u") && !sequence("\033[u"));
+    assert(!sequence("\033[55296u") && !sequence("\033[57343u") && !sequence("\033[1114112u"));
+    assert(sequence("\033[9;2u") && code == 11 && mods == 1);
+    assert(sequence("\033[27;5;57403~") && code == 24 && value == 57403 && !detail && mods == 2);
+    assert(sequence("\033[1;193:3A") && code == 4 && !mods && detail == 26);
+}
+
 static void scalar(uint32_t cp) {
     uint8_t bytes[4];
     int len = cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
@@ -166,6 +207,7 @@ int main(void) {
         }
         assert(!ktui_pending_len && ktui_pending_head == start);
     }
+    extended_keys();
     query_boundaries();
     poll_boundaries();
     puts("POSIX decoder passed all non-ASCII scalars, paste lengths 0..4096, 1024 ring positions and cursor query/poll boundaries");

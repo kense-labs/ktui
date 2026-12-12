@@ -147,10 +147,16 @@ def main():
         errors = build("errors")
         play(errors,["tracing","--log"],"Tracing example.",[
             (b"w","Char('w')"),
+            (b"\x1b[57403;193:2u","Char('4')"),
+            (b"\x1b[57439;1:3u","Media(RaiseVolume)"),
+            (b"\x1b[57448;1u","Modifier(RightControl)"),
             (b"1234567890",lambda s:"Char('0')" in s.display[1] and
              "Char('1')" in s.display[10] and "Char('w')" not in "\n".join(s.display))
         ],after=b"See the tracing.log",cwd=tmp)
         log = (pathlib.Path(tmp)/"tracing.log").read_text()
+        assert "Repeat, state: KeyEventState(KEYPAD | CAPS_LOCK | NUM_LOCK)" in log
+        assert "Media(RaiseVolume), modifiers: KeyModifiers(0x0), kind: Release" in log
+        assert "Modifier(RightControl), modifiers: KeyModifiers(CONTROL)" in log
         assert log.startswith("INFO Starting") and "Char('w')" in log and log.endswith("INFO Exiting tracing example\n")
         play(errors,["panic"],"currently: Enabled",quit_key=b"p",after=b"klang runtime error: intentional demo panic",expected_exit=1)
         play(errors,["panic"],"currently: Enabled",[(b"h","currently: Disabled")],

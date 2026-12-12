@@ -4,6 +4,8 @@ fn main() {
     var terminal = ktui::Terminal { .. };
     if !ktui::init(terminal) { return; }
     defer ktui::restore(terminal);
+    assert(terminal.set_extended_keyboard(true));
+    assert(terminal.set_extended_keyboard(true));
     assert(terminal.draw() { frame => frame.render_widget("❤️bc👩‍👩‍👩‍👩‍👩‍❤️de"); });
     let cpos, cok = ktui::cursor_position();
     assert(cok && cpos.x == 0 && cpos.y == 19);
@@ -34,6 +36,7 @@ fn main() {
     var ctrl_space = false;
     var kitty_slash_shift_press = false;
     var x10_up = false;
+    var advanced = 0;
     var running = true;
     while running {
         let event, ok = ktui::poll_event(2000);
@@ -41,6 +44,26 @@ fn main() {
         match event {
             Key key_event => {
                 let code = key_event.key.code;
+                let k = key_event.key;
+                let expected_f: ktui::KeyCode = ktui::KeyCode.F { number: 35 };
+                if code == expected_f {
+                    assert(advanced == 0 && k.state == ktui::CAPS_LOCK && k.kind == ktui::KeyEventKind.Repeat);
+                    advanced++;
+                }
+                if code.is_char('4') {
+                    assert(advanced == 1 && k.state == (ktui::KEYPAD | ktui::NUM_LOCK) && k.modifiers == 0);
+                    advanced++;
+                }
+                let expected_media: ktui::KeyCode = ktui::KeyCode.Media { code: ktui::MediaKeyCode.RaiseVolume };
+                if code == expected_media {
+                    assert(advanced == 2 && k.kind == ktui::KeyEventKind.Release && k.state == 0);
+                    advanced++;
+                }
+                let expected_modifier: ktui::KeyCode = ktui::KeyCode.Modifier { code: ktui::ModifierKeyCode.RightControl };
+                if code == expected_modifier {
+                    assert(advanced == 3 && k.modifiers == ktui::CONTROL && k.kind == ktui::KeyEventKind.Release);
+                    advanced++;
+                }
                 assert(code != ktui::KeyCode.Null && code != ktui::KeyCode.Esc);
                 if ktui::is_char(code, 'p') { pre_cpr_char = true; }
                 if code == ktui::KeyCode.Up && key_event.key.modifiers == 0 &&
@@ -90,6 +113,7 @@ fn main() {
             _ => {},
         }
     }
+    assert(advanced == 4);
     assert(pre_cpr_char && pre_cpr_up && mouse_middle && mouse_right && alt_o_count >= 2 && alt_lb_count >= 2 &&
         fast_right && fast_left && interrupted_down && kitty_ctrl_a && xterm_ctrl_x && ctrl_up_repeat &&
         wheel_up && wheel_left && moved && released && before_reply && pasted && utf8 && f6 && f12 && alt_enter &&

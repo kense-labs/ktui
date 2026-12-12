@@ -8,15 +8,32 @@ let SUPER:   u8 = 8;
 let HYPER:   u8 = 16;
 let META:    u8 = 32;
 
+// Physical key and lock state is independent of the modifier mask.
+let KEYPAD: u8 = 1;
+let CAPS_LOCK: u8 = 2;
+let NUM_LOCK: u8 = 4;
+
+enum MediaKeyCode {
+    Play, Pause, PlayPause, Reverse, Stop,
+    FastForward, Rewind, TrackNext, TrackPrevious, Record,
+    LowerVolume, RaiseVolume, MuteVolume,
+}
+enum ModifierKeyCode {
+    LeftShift, LeftControl, LeftAlt, LeftSuper, LeftHyper,
+    LeftMeta, RightShift, RightControl, RightAlt, RightSuper,
+    RightHyper, RightMeta, IsoLevel3Shift, IsoLevel5Shift,
+}
 enum KeyCode {
     Backspace, Enter, Left, Right, Up, Down, Home, End, PageUp, PageDown,
     Tab, BackTab, Delete, Insert, F { number: u8 }, Null, Esc, CapsLock,
     ScrollLock, NumLock, PrintScreen, Pause, Menu, KeypadBegin, Char { ch: u32 },
+    Media { code: MediaKeyCode }, Modifier { code: ModifierKeyCode },
 }
 enum KeyEventKind { Press, Repeat, Release }
 struct KeyEvent {
     code:      KeyCode      = KeyCode.Null,
     modifiers: u8           = 0,
+    state:     u8           = 0,
     kind:      KeyEventKind = KeyEventKind.Press,
 }
 

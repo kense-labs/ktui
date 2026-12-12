@@ -11,6 +11,7 @@ root struct Terminal {
     mouse_motion:      bool            = false,
     mouse_capture:     bool            = false,
     paste_capture:     bool            = false,
+    extended_keyboard: bool            = false,
     focus_capture:     bool            = false,
     testing:           bool            = false,
     active:            bool            = false,
@@ -72,6 +73,7 @@ fn terminal_with_options(t: Terminal&, width: i64, height: i64, options: Termina
     t.options = options;
     t.reset_buffers(test_viewport_area(options, width, height));
     t.last_known_size = Size { width: width as u16, height: height as u16 };
+    t.extended_keyboard = false;
     t.testing = true;
     t.active = true;
 }

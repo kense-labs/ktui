@@ -366,11 +366,15 @@ def main():
         os.close(slave)
         try:
             output = read_until(master, process, lambda data: b"\x1b[6n" in data)
+            assert output.count(b"\x1b[>11u") == 1, output
             assert "❤️\x1b[1;3Hbc".encode() in output, output
             assert "👩‍👩‍👩‍👩‍👩‍❤️\x1b[1;7Hde".encode() in output, output
             os.write(
                 master,
                 b"p\x1b[A\x1b[200~a\x1b[2;3Rb\x1b[201~\x1b[20;1R"
+                b"\x1b[?11u\x1b[55296u"  # mode reply and invalid Unicode scalar
+                b"\x1b[57398;65:2u\x1b[57403;129u"
+                b"\x1b[57439;1:3u\x1b[57448;1:3u"
                 b"\x1b[97;5u"  # kitty: Ctrl+A
                 b"\x1b[27;5;120~"  # xterm modifyOtherKeys: Ctrl+X
                 b"\x1b[1;5:2A"  # kitty event type: repeated Ctrl+Up
@@ -403,6 +407,8 @@ def main():
             os.write(master, b"\x1bO\x1b[C\x1b[\x1b[Dq")
             output = read_until(master, process, lambda data: b"native event probe passed" in data)
             assert process.wait(timeout=5) == 0
+            assert output.count(b"\x1b[<1u") == 1, output
+            assert output.index(b"\x1b[<1u") < output.index(b"\x1b[?1049l")
             print("native event PTY test passed")
         finally:
             if process.poll() is None:

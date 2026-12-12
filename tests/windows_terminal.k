@@ -37,6 +37,7 @@ fn await_repeats() {
         match event {
             Key k => {
                 assert(k.key.code.is_char('k'));
+                assert(k.key.state == (ktui::CAPS_LOCK | ktui::NUM_LOCK) && k.key.modifiers == 0);
                 if k.key.kind == ktui::KeyEventKind.Release {
                     assert(seen == 3);
                     return;
@@ -57,6 +58,7 @@ fn interactive_console(trace: bool) {
     if trace { assert(t.init_with_options(ktui::inline_options(16))); }
     else { assert(t.init()); }
     defer t.restore();
+    assert(!t.set_extended_keyboard(true) && !t.extended_keyboard);
     assert(t.draw() { frame =>
         assert(frame.area() == ktui::rect(0,0,60,16));
         frame.render_widget("READY");
