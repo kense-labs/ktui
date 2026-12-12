@@ -10,6 +10,7 @@ import dense
 import differences
 import parity
 import ties
+import weighted_projection
 
 
 def exact_ratio(rules, cs, gap):
@@ -130,6 +131,7 @@ def main():
     print(f"exact ratios: {len(frames)} weighted frames certified")
     print(f"captured decimals: {len(frames)-len(rejected)}/{len(frames)} certified, rejected {rejected}")
     check_recording(inputs, groups, frames)
+    weighted_projection.check(cases, groups, frames, rejected)
     if rejected and args.captured:
         raise SystemExit("captured decimal optimality check failed")
 
