@@ -66,7 +66,10 @@ fn push_slice_glyphs(out: Glyph[>..]&, s: const u8[:], style: Style, limit: i64 
         let end, width = next_grapheme(s, at);
         let cluster = s[at..end];
         let ws = is_breakable_whitespace(cluster);
-        if width > limit || (width == 0 && !ws) {
+        // Controls are removed by Span::styled_graphemes upstream.
+        // Keep other zero-cell clusters: they affect word boundaries
+        // even though the painter emits no cells for them.
+        if width > limit || control_cluster(s,at) {
             at = end;
             continue;
         }
@@ -173,6 +176,12 @@ fn wrap_glyphs(items: const Glyph[:], width: i64, trim: bool, do_wrap: bool) -> 
     return ranges;
 }
 
+fn paragraph_offset(alignment: Alignment, columns: i64, visible: i64) -> i64 {
+    // Paragraph centers the two midpoints independently, unlike Line.
+    return if alignment == Alignment.Center { columns/2 - visible/2 }
+                 else { aligned_offset(alignment,columns,visible) };
+}
+
 fn render_glyph_range(buf: Buffer&, target: Rect, y: i64, items: const Glyph[:], range: TextRange,
     alignment: Alignment, horizontal_scroll: i64) {
     if y < target.y || y >= target.bottom() { return; }
@@ -189,9 +198,7 @@ fn render_glyph_range(buf: Buffer&, target: Rect, y: i64, items: const Glyph[:],
         visible += items[last].width;
         last++;
     }
-    // Paragraph centers the two midpoints independently, unlike Line.
-    let offset = if alignment == Alignment.Center { target.width as i64/2 - visible/2 }
-                 else { aligned_offset(alignment,target.width,visible) };
+    let offset = paragraph_offset(alignment,target.width,visible);
     var cursor = target.x+offset;
     for i in first..last {
         let glyph = items[i];
@@ -201,19 +208,73 @@ fn render_glyph_range(buf: Buffer&, target: Rect, y: i64, items: const Glyph[:],
     }
 }
 
+// Unwrapped lines only need their visible prefix. Left alignment paints
+// directly. Center and right alignment first measure the same prefix.
+fn clipped_line_pass(buf: Buffer&, target: Rect, line: Line, base: Style, y: i64,
+    scroll: i64, offset: i64, stop_at_newline: bool) -> i64 {
+    var skip = scroll;
+    var visible = 0;
+    fn visit(content: const u8[:], style: Style) -> bool {
+        var at = 0;
+        while at < content.len {
+            let end, width = next_grapheme(content,at);
+            if stop_at_newline && content[end-1] == '\n' { return false; }
+            if width > 0 && width <= target.width && !control_cluster(content,at) {
+                if skip >= width { skip -= width; }
+                else {
+                    // A partial horizontal skip keeps the entire cluster.
+                    skip = 0;
+                    if visible+width > target.width { return false; }
+                    if offset >= 0 {
+                        buf.set_grapheme(target.x+offset+visible,y,content[at..end],width,style);
+                    }
+                    visible += width;
+                    if visible == target.width { return false; }
+                }
+            }
+            at = end;
+        }
+        true
+    }
+    let inherited = base.patch(line.style);
+    if line.spans.len == 0 { visit(line.content,inherited); }
+    else {
+        for part in line.spans {
+            if !visit(part.content,inherited.patch(part.style)) { break; }
+        }
+    }
+    visible
+}
+
+fn render_clipped_line(buf: Buffer&, target: Rect, line: Line, base: Style, y: i64,
+    alignment: Alignment, scroll: i64, stop_at_newline: bool) {
+    var offset = 0;
+    if alignment != Alignment.Left {
+        let width = clipped_line_pass(buf,target,line,base,y,0,-1,stop_at_newline);
+        offset = paragraph_offset(alignment,target.width,width);
+    }
+    clipped_line_pass(buf,target,line,base,y,if alignment == Alignment.Left { scroll } else { 0 },
+        offset,stop_at_newline);
+}
+
 fn render_paragraph_line(buf: Buffer&, target: Rect, line: Line, p: Paragraph,
     visual_row: i64&, base: Style) {
     if visual_row >= p.scroll.y as i64 + target.height { return; }
-    if !p.wrap && visual_row < p.scroll.y { visual_row++; return; }
-    let items = line.glyphs(base,target.width);
     let alignment = if line.has_alignment { line.alignment } else { p.text.alignment };
-    let ranges = wrap_glyphs(items, target.width, p.trim, p.wrap);
-    let horizontal_scroll = if p.wrap { 0 } else { p.scroll.x as i64 };
+    if !p.wrap {
+        if visual_row >= p.scroll.y {
+            render_clipped_line(buf,target,line,base,target.y+visual_row-p.scroll.y,alignment,p.scroll.x,false);
+        }
+        visual_row++;
+        return;
+    }
+    let items = line.glyphs(base,target.width);
+    let ranges = wrap_glyphs(items,target.width,p.trim,true);
     for range in ranges {
         let screen_row = visual_row - p.scroll.y;
         if screen_row >= 0 && screen_row < target.height {
             let y = target.y + screen_row;
-            render_glyph_range(buf, target, y, items, range, alignment, horizontal_scroll);
+            render_glyph_range(buf, target, y, items, range, alignment, 0);
         }
         visual_row++;
     }
@@ -230,14 +291,33 @@ fn render_paragraph(buf: Buffer&, target: Rect, p: Paragraph) {
     buf.set_style(area, p.style);
     let base = p.style.patch(p.text.style);
     var visual_row = 0;
-    if p.text.lines.len == 0 {
-        each_text_line(p.text.content) { content =>
-            let line = raw_line(content);
-            render_paragraph_line(buf, area, line, p, visual_row, base);
-        };
+    let stop = p.scroll.y as i64 + area.height;
+    if p.text.lines.len > 0 {
+        let first = if p.wrap { 0 } else { p.scroll.y as i64 };
+        if first >= p.text.lines.len { return; }
+        visual_row = first;
+        for i in first..p.text.lines.len {
+            if visual_row >= stop { break; }
+            render_paragraph_line(buf,area,p.text.lines[i],p,visual_row,base);
+        }
         return;
     }
-    for line in p.text.lines { render_paragraph_line(buf, area, line, p, visual_row, base); }
+    let content = p.text.content;
+    var start = 0;
+    while start < content.len && visual_row < stop {
+        // The final visible unwrapped row never needs the next line's
+        // starting byte. Let the truncator stop at the viewport edge.
+        if !p.wrap && visual_row+1 == stop {
+            render_clipped_line(buf,area,raw_line(content[start..]),base,area.bottom() as i64-1,
+                p.text.alignment,p.scroll.x,true);
+            break;
+        }
+        var end = start;
+        while end < content.len && content[end] != '\n' { end++; }
+        let last = if end < content.len && end > start && content[end-1] == '\r' { end-1 } else { end };
+        render_paragraph_line(buf,area,raw_line(content[start..last]),p,visual_row,base);
+        start = end+1;
+    }
 }
 
 fn line_width(p: Paragraph) -> i64 {

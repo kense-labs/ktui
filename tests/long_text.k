@@ -2,6 +2,7 @@ import ktui from "..";
 
 fn main() {
     test_iteration();
+    test_paragraph_window();
     var text: u8[>..] = [];
     text.append("e");
     for i in 90 { text.append("\xCC\x81"); }
@@ -111,4 +112,31 @@ fn test_iteration() {
         seen++;
     };
     assert(seen == 2);
+}
+
+fn test_paragraph_window() {
+    var b = ktui::buffer(ktui::rect(4,7,2,2));
+    let tabs = ktui::paragraph("a\tbcd").with_wrap(false);
+    assert(tabs.line_count(2) == 2);
+    ktui::render_paragraph(b,b.area,tabs);
+    assert(b.render_to_string() == "ab\ncd");
+    assert(ktui::paragraph("a\xE2\x80\x8B\xE2\x81\xA0").with_wrap(false).line_count(1) == 2);
+    b.reset();
+    ktui::render_paragraph(b,b.area,ktui::paragraph("first\n12\nx\r\nlast").with_scroll(0,1));
+    assert(b.render_to_string() == "12\nx ");
+    let parts = [ktui::span("a"),ktui::styled_span("界",ktui::style().bold()),ktui::span("b")];
+    let lines = [ktui::raw_line("first"),ktui::spanned_line(parts),ktui::raw_line("abc")];
+    let p = ktui::paragraph_from_text(ktui::text_from_lines(lines));
+    b.reset();
+    ktui::render_paragraph(b,b.area,p.with_scroll(2,1));
+    assert(b.render_to_string() == "界\nc ");
+    assert(b.cell(4,7).style.effective_modifiers() == ktui::BOLD);
+    b.reset();
+    ktui::render_paragraph(b,b.area,p.with_scroll(0,65535));
+    assert(b.render_to_string() == "  \n  ");
+    var long: u8[>..] = [];
+    long.resize(131072,'x');
+    long[65535] = 'A';
+    ktui::render_paragraph(b,ktui::rect(4,7,2,1),ktui::paragraph(long).with_scroll(65535,0));
+    assert(b.render_to_string() == "Ax\n  ");
 }

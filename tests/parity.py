@@ -1950,6 +1950,27 @@ use ratatui_widgets::{block::Block,table::{Row,Table,TableHighlightSpacing,Table
 def paragraphs():
     samples = ["hello","abc de","a bb cc","  hi world","hi abcdefg","界ab","x界ab","👩‍💻a",
                "a 界 b ","ab  c  ","ab\ncd","  ","A\u00a0B","a\u200bb"]
+    return paragraph_cases("paragraphs",samples)
+
+
+def paragraph_edges():
+    samples = ["a\tbcd", "a\rb c", "a\t \tb", "\t  a", "x\ty\tz", "a\tbc de",
+               "aa\u200b\u0301 b", "a\u200b\u0301", "\u0301 a", "a\u200b\u200d b",
+               "a\u200b\u200c b", "  \u200b \u0301", "a\u200b界界", "a　界b",
+               "a　　界", "ab　   cd", "  a　b  cd", "aa　aaa", "界　abcdef界",
+               "x\n\r\ny\n", "a\u00a0b　c", "x\u200b  \u200b", "a\u2060 b", "ab\u00ad c",
+               "a\u200b\u2060", "z\ufe0f abc", "x👩‍💻y🇨🇳z", "e\u0301界 text"]
+    return paragraph_cases("paragraph_edges",samples)
+
+
+def paragraph_scroll():
+    samples = ["a\nb\nc\nd\r\ne\nf", "\n\nx\n\ny\n\nz\n",
+               "first\nsecond\nthird\nfourth\nfifth\nsixth\nlast",
+               "ab cd\n界a\tb\nx\u200b y\n z\nx\r\nq"]
+    return paragraph_cases("paragraph_scroll",samples,[(0,1),(1,2),(2,3),(6,9)])
+
+
+def paragraph_cases(name,samples,scrolls=((0,0),(1,0),(2,0),(6,0))):
     values = json.dumps(samples,ensure_ascii=False)
     rust = """
 use ratatui_core::{backend::TestBackend,terminal::Terminal,layout::Alignment,style::Color};
@@ -1958,7 +1979,7 @@ use ratatui_widgets::paragraph::{Paragraph,Wrap};
     draw = """
         let text = %s[app];
         let align = [Alignment::Left,Alignment::Center,Alignment::Right][state%%3];
-        let mut p = Paragraph::new(text).alignment(align).scroll((0,state/9));
+        let mut p = Paragraph::new(text).alignment(align).scroll((state/63,state/9%%7));
         if state/3%%3 != 0 { p = p.wrap(Wrap { trim: state/3%%3 == 2 }); }
         print!("lines={}|",p.line_count(w));
         let rendered = term.draw(|frame| frame.render_widget(p,frame.area())).unwrap();""" % values
@@ -1967,13 +1988,13 @@ use ratatui_widgets::paragraph::{Paragraph,Wrap};
         let align = [ktui::Alignment.Left,ktui::Alignment.Center,ktui::Alignment.Right];
         let code = state[1];
         let text = ktui::raw_text(texts[state[0]]).aligned_text(align[code%%3]);
-        var p = ktui::paragraph_from_text(text).with_scroll(code/9,0);
+        var p = ktui::paragraph_from_text(text).with_scroll(code/9%%7,code/63);
         if code/3%%3 != 0 { p = p.with_wrap(code/3%%3 == 2); }
         format(out,"lines=",p.line_count(size[0]),"|");
         assert(t.draw() { f => f.render_widget(p); });""" % values
-    states = [(i,mode+offset*9) for i in range(len(samples))
-              for offset in (0,1,2,6) for mode in range(9)]
-    return compare_frames("paragraphs",states,rust,draw,'import ktui from "../..";\n',view,
+    states = [(i,mode+dx*9+dy*63) for i in range(len(samples))
+              for dx,dy in scrolls for mode in range(9)]
+    return compare_frames(name,states,rust,draw,'import ktui from "../..";\n',view,
                           sizes=[(w,4) for w in (1,2,3,4,5,6,7,8,12)])
 
 
@@ -3496,7 +3517,7 @@ def main():
     def widget_container():
         return container_frames(upstream)
 
-    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, paragraphs,
+    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, paragraphs, paragraph_edges, paragraph_scroll,
               gauges, indicator_edges, bar_edges, widgets, border_edges, chart_edges, chart_overlays, canvas_segments, canvas_fills, canvas_circles, calendars, calendar_events, applications, advanced_widget, color_explorer, release_header, github, widget_container, input_apps, custom_buttons, table_app, tea_app, scrollbars, todo, gauge_app, hyperlink, inline_app, inline_resizable, canvas_app, mouse_drawing, chart_app, error_apps, colors_rgb, constraint_explorer, constraints_app, demo_app, demo2_app, flex_app, surface_app, dense_layouts)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", action="append", choices=[s.__name__ for s in suites],
