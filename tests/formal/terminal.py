@@ -421,3 +421,28 @@ prove("cancelled and memory frames leave the native repaint pending",
       [Or(memory,Not(accepted))], And(pending,after_resume == physical))
 prove("failed resumed output requires a complete native retry",
       [attempt,Not(write_ok)], And(Not(valid_after), Not(known_after)))
+
+# A backend gets exactly one synchronous traversal. Model the first
+# rejection by its zero-based index, using length for an accepting sink.
+length, stop, traversals, prior_cursor, tail_cursor, requested = Ints(
+    "length stop traversals prior_cursor tail_cursor requested")
+sink_accepts, show = Bools("sink_accepts show")
+bounds = [length >= 0, stop >= 0, stop <= length, traversals >= 0]
+visits = If(traversals == 0, 0, If(stop == length, length, stop+1))
+complete = And(traversals == 1, stop == length)
+published = And(sink_accepts, complete)
+stream_count = If(published, count+1, count)
+stream_cursor = If(published, If(Or(show, length == 0), requested, tail_cursor), prior_cursor)
+prove("a rejected update ends traversal before the next callback",
+      bounds+[traversals > 0, stop < length], And(visits == stop+1, visits <= length))
+prove("an accepting backend cannot commit a skipped or repeated traversal",
+      bounds+[traversals != 1, sink_accepts], Not(published))
+prove("a rejected prefix or final flush preserves the committed cursor and count",
+      bounds+[Or(stop < length, Not(sink_accepts))],
+      And(stream_count == count, stream_cursor == prior_cursor))
+prove("an accepted empty traversal preserves the requested position",
+      bounds+[length == 0, traversals == 1, sink_accepts],
+      And(visits == 0, stream_cursor == requested, stream_count == count+1))
+prove("a committed stream uses the requested visible cursor or the last hidden write",
+      bounds+[published, length > 0],
+      And(visits == length, stream_cursor == If(show, requested, tail_cursor)))

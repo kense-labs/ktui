@@ -69,7 +69,17 @@ fn main() {{
 }}
 """)
             reject_escape(probe, f"to_{target}", "saved = view")
-    print(f"{len(CASES)+3+len(constructors)} borrowed widget and text lifetime checks passed")
+        probe.write_text("""import ktui from "../..";
+fn build() -> ktui::CellStream {
+    var local = ktui::Terminal { .. };
+    var last = ktui::Position { .. };
+    var state = ktui::StreamState.Fresh;
+    return ktui::CellStream { local.previous,local.current,last,state };
+}
+fn main() { let stream = build(); }
+""")
+        reject_escape(probe, "cell stream")
+    print(f"{len(CASES)+4+len(constructors)} borrowed widget, text and stream lifetime checks passed")
 
 
 if __name__ == "__main__":

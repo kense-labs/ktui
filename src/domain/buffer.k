@@ -496,23 +496,22 @@ fn track_write(state: DiffTracker&, previous: const Buffer&, index: i64, width: 
     }
 }
 
-fn each_diff<F>(previous: const Buffer&, current: const Buffer&) {
+fn try_each_diff<F>(previous: const Buffer&, current: const Buffer&) -> bool {
     let full = !previous.valid || previous.area != current.area;
     var tracker = DiffTracker { .. };
     let count = current.area.area();
     var pos = 0;
     while pos < count {
-        let i = pos;
-        // Advance both scanners through an aligned run of unchanged ASCII.
-        // Neither scanner has to revisit those cells on the next write.
-        if !full && tracker.old_cursor == i && i >= tracker.covered &&
-            current.content[i].symbol.len == 1 && current.content[i].chunks == 0 &&
-            current.content[i].diff_option == CellDiffOption.None &&
-            current.content[i] == previous.content[i] {
-            pos++;
-            tracker.old_cursor++;
-            continue;
+        // Advance both scanners together over unchanged ASCII runs.
+        if !full && tracker.old_cursor == pos && pos >= tracker.covered {
+            while pos < count && current.content[pos].symbol.len == 1 &&
+                current.content[pos].chunks == 0 &&
+                current.content[pos].diff_option == CellDiffOption.None &&
+                current.content[pos] == previous.content[pos] { pos++; }
+            tracker.old_cursor = pos;
+            if pos == count { break; }
         }
+        let i = pos;
         let value = current.diff_at(i);
         if value.skip_update() { pos++; continue; }
         let width = value.cell_width();
@@ -542,7 +541,7 @@ fn each_diff<F>(previous: const Buffer&, current: const Buffer&) {
                     tracker.track_write(previous,i,step,value);
                 }
             }
-            F(current.make_update(location.x,location.y,value));
+            if !F(current.make_update(location.x,location.y,value)) { return false; }
         }
         if force || defer_lead {
             var j = i+1;
@@ -557,7 +556,7 @@ fn each_diff<F>(previous: const Buffer&, current: const Buffer&) {
                     if force || full || j < tracker.force_until || !same_symbol(previous,old,current,tail) {
                         if !full { tracker.track_write(previous,j,advance,tail); }
                         let p = current.pos_of(j);
-                        F(current.make_update(p.x,p.y,tail));
+                        if !F(current.make_update(p.x,p.y,tail)) { return false; }
                     }
                 }
                 j = next;
@@ -565,9 +564,14 @@ fn each_diff<F>(previous: const Buffer&, current: const Buffer&) {
         }
         if defer_lead {
             if !full { tracker.track_write(previous,i,step,value); }
-            F(current.make_update(location.x,location.y,value));
+            if !F(current.make_update(location.x,location.y,value)) { return false; }
         }
     }
+    return true;
+}
+
+fn each_diff<F>(previous: const Buffer&, current: const Buffer&) {
+    previous.try_each_diff(current) { update => F(update); true };
 }
 
 fn diff(previous: const Buffer&, current: const Buffer&) -> CellUpdate[>..] {

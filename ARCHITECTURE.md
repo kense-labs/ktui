@@ -51,7 +51,8 @@
 1. 应用在 [try_submit](src/application/submission.k) 中通过 `Measure` 获取屏幕尺寸，再将 Frame 交给绘制回调。绘制失败就结束本次尝试。
 2. 应用层生成 FramePlan，确定视口、清理范围和光标可见性。编码回调 `Encode` 只取得输出缓冲区、计划值和只读差异切片。
 3. `Present` 同步接收 BackendFrame。后端在回调返回前消耗借用数据，只有完整接收后才返回成功。已有公开接口保留 `BackendFrame.ansi` 字段，默认由 [ANSI 编码器](src/infrastructure/ansi.k) 填充。
-4. `commit_frame` 统一处理失败回滚。写入失败可能已经改变物理屏幕，因此旧帧内容仍可查询，但不再作为有效的差异基线。单独使用 `flush_with` 只提交输出，不交换缓冲区。使用 `apply_buffer_with` 或绘制接口才会推进帧编号。
+4. 逐格后端通过 `draw_cells_to` 接收 FramePlan 和 CellStream。领域层的 `try_each_diff` 按原始顺序产生借用更新，写入失败就停止。应用层检查是否完整遍历一次，包含零差异帧。原生 ANSI 终端在同一遍历中生成输出，保留一次写出整帧字节的行为。`draw_to` 仍提供完整数组和 ANSI 字节。
+5. `commit_with` 统一处理失败回滚。写入失败可能已经改变物理屏幕，因此旧帧内容仍可查询，但不再作为有效的差异基线。单独使用 `flush_with` 只提交输出，不交换缓冲区。使用 `apply_buffer_with` 或绘制接口才会推进帧编号。
 
 [应用层测试](tests/layer_application.k) 使用固定时钟、单字节编码器和第一次拒绝写入的接收器，无需终端。接入现有 ANSI 兼容设备可参照 [自定义后端示例](tests/custom_backend.k)。内存后端见 [memory.k](src/infrastructure/memory.k)。
 

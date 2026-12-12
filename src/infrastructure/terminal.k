@@ -298,24 +298,24 @@ fn prepare_native_frame(t: Terminal&) {
     }
 }
 
+fn flush_native(t: Terminal&) -> bool {
+    let testing = t.testing;
+    return t.flush_stream() { out,plan,stream =>
+        out.encode_ansi_stream(plan,stream) &&
+            (testing || write_terminal_output(out[..],plan.cursor,plan.visible))
+    };
+}
+
 fn flush(t: Terminal&) -> bool {
     t.prepare_native_frame();
-    let testing = t.testing;
-    let cursor = t.cursor_position;
-    let visible = t.cursor_visible;
-    let ok = t.flush_with() { updates, bytes =>
-        testing || write_terminal_output(bytes,cursor,visible)
-    };
+    let ok = t.flush_native();
     if ok { t.publish_capture(); }
     return ok;
 }
 
 fn apply_buffer_with_cursor(t: Terminal&, position: Position, visible: bool = true) -> bool {
     t.prepare_native_frame();
-    let testing = t.testing;
-    let ok = t.commit_frame(position,visible,encode_ansi) { plan, updates, bytes =>
-        testing || write_terminal_output(bytes,position,visible)
-    };
+    let ok = t.commit_with(position,visible,flush_native);
     if ok { t.publish_capture(); }
     return ok;
 }

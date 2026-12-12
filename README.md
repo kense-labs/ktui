@@ -387,6 +387,38 @@ fn main() {
 
 An ANSI backend can write `packet.ansi` synchronously. A cell-oriented backend applies `clear_previous`, `clear_current`, the ordered updates, then cursor position and visibility. Rejection invalidates the baseline and cursor cache for the next draw. `terminal_for` leaves device modes alone. See the [mirror backend](tests/custom_backend.k) and [retry tests](tests/terminal.k).
 
+### Streaming cell updates
+
+For a backend that only needs cells, `draw_cells_to` skips the update array and ANSI encoding. This counter receives the same 12 updates as the example above. The second frame still calls `present` with an empty stream.
+
+```k
+import ktui from "..";
+
+struct Sink { writes: i64 = 0 }
+fn size(b: const Sink&) -> ktui::Size { ktui::Size { 12,1 } }
+fn present(b: Sink&, plan: ktui::FramePlan, stream: ktui::CellStream&) -> bool {
+    return stream.try_each_update() { update =>
+        b.writes++;
+        true
+    };
+}
+
+fn main() {
+    var t = ktui::Terminal { .. };
+    var sink = Sink { .. };
+    t.terminal_for(sink,ktui::fullscreen_options(),size);
+    defer t.restore();
+    for i in 2 {
+        assert(t.draw_cells_to(sink,size,present) { frame => frame.render_widget("steady"); });
+    }
+    assert(sink.writes == 12 && t.output_bytes().len == 0);
+}
+```
+
+Consume `stream.try_each_update` exactly once per submission, including empty frames. Each borrowed update is valid during its callback. A display should clear the regions in `plan` first, apply updates in order, then apply the cursor and flush. Return `false` on any failure. A rejected cell stops traversal immediately. A failed submission preserves the last completed frame and forces a full repaint on retry. Use `try_draw_cells_to` for cancellable drawing and `apply_cells_to` for a manually prepared frame.
+
+On the [640 × 240 benchmark](PARITY.md#逐格提交与原生-ansi-编码), streaming ANSI reduced median peak resident memory by 36%. Static 120 × 40 frames took about 7% longer than on the previous revision in the same test session.
+
 ## Examples
 
 From the repository root, try a dashboard, the layout explorer or a plot.
@@ -463,10 +495,10 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 | Check | Result |
 | --- | --- |
 | Independent layer builds | 4 passed |
-| Windows 11 x64 | 8 console tests, 18 regressions, 5 compile checks, 16 snapshots and 11 lifetime checks passed |
+| Windows 11 x64 | 8 console tests, 18 regressions, 5 compile checks, 16 snapshots and 12 lifetime checks passed |
 | POSIX end-to-end | 72 scenarios each on macOS and Linux ARM64 |
 | Layout fixtures | 760 matched |
-| Formal verification | 439 model obligations passed. Layout certificates cover 163,841 inputs cumulatively |
+| Formal verification | 444 model obligations passed. Layout certificates cover 163,841 inputs cumulatively |
 
 When the available width of a horizontal split or the height of a vertical split is zero, all panes and spacers share the same origin. The solver preserves the other dimension and skips constraint allocation. See the [benchmark](PARITY.md#分割方向长度为零).
 
@@ -478,7 +510,7 @@ An earlier targeted run matched all 42,580 inputs across 17 suites on the first 
 
 A separate layout and application run matched 40,771 of 40,880 inputs across 13 suites on the first run. All 109 differences matched on replay, including three full application frames. The joint optimality audit failed. All 106 K layouts and 104 upstream layouts passed. The [two upstream exceptions](tests/audits/f711172-zero-runs/mixed-fills) were zero-weight layouts.
 
-**78 suites covered 196,386 inputs.** The first run matched 195,966, including all 11,498 line composition cases. The other 420 matched complete Ratatui outputs on replay, including 3 application frames. The [title comparison](PARITY.md#标题位置与坐标上限) uses translated reference pixels at the coordinate limit. A separate original-coordinate run matched all 4,280 frames returned by Ratatui. The other 40 inputs triggered upstream panics. Strict first-run equality and [joint decimal optimality](PARITY.md#spacebetween-临界点) still fail.
+**79 suites covered 202,146 inputs.** The first run matched 201,739, including all 11,498 line composition cases. The other 407 matched complete Ratatui outputs on replay, including 5 application frames. The [title comparison](PARITY.md#标题位置与坐标上限) uses translated reference pixels at the coordinate limit. A separate original-coordinate run matched all 4,280 frames returned by Ratatui. The other 40 inputs triggered upstream panics. Strict first-run equality and [joint decimal optimality](PARITY.md#spacebetween-临界点) still fail.
 
 With `LayoutTies.Rational`, all [2,142 tested layouts](PARITY.md#分数临界值验证) passed the rational checks and produced identical panes and spacers on macOS, Linux ARM64 and Windows x64. Reading the upstream decimal approximations of 1/3 literally still rejects 18 of these frames.
 
