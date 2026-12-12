@@ -12,7 +12,7 @@ import dense
 import parity
 
 
-def build(upstream, root):
+def build(upstream, root, rust):
     copy = root / "upstream"
     subprocess.run(["git", "checkout-index", "-a", f"--prefix={copy.as_posix()}/"],
                    cwd=upstream, check=True)
@@ -36,7 +36,6 @@ ratatui-core={{path={core}}}
 [profile.dev.package.kasuari]
 opt-level=3
 ''')
-    _, rust, _ = parity.weighted_boundaries()
     (root / "src").mkdir()
     (root / "src/main.rs").write_text(rust)
     output = subprocess.check_output(["cargo", "build", "--quiet", "--message-format=json"],
@@ -73,17 +72,26 @@ def verify(line, n):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("upstream", type=Path)
+    suites = {"weighted_boundaries": (parity.weighted_boundaries, parity.weighted_inputs),
+              "wide_ratios": (parity.wide_ratios, parity.wide_ratio_inputs)}
+    parser.add_argument("--suite", choices=suites, default="weighted_boundaries")
+    parser.add_argument("--audit-dir", type=Path, help="directory with a saved replay for this suite")
     args = parser.parse_args()
+    suite, inputs = suites[args.suite]
     upstream = dense.pinned_upstream(args.upstream)
-    path = parity.TESTS / "audits/f711172-weighted-boundaries/weighted_boundaries.replay.json"
+    tag = args.suite.replace("_", "-")
+    directory = args.audit_dir or parity.TESTS / "audits" / f"f711172-{tag}"
+    path = directory / f"{args.suite}.replay.json"
     audit = json.loads(path.read_text())
     pending = {r["index"]:r for r in audit["differences"] if r["ktui"] not in r["replays"]}
-    labels, _, _ = parity.weighted_boundaries()
-    cases = list(parity.weighted_inputs())
+    labels, rust, _ = suite()
+    cases = list(inputs())
+    if (audit["revision"], audit["suite"], audit["total"]) != (parity.REV, args.suite, len(cases)):
+        raise ValueError("trace suite does not match the pinned audit")
     if not pending or any(labels[i] != r["label"] for i,r in pending.items()):
         raise ValueError("recorded inputs changed")
     with tempfile.TemporaryDirectory() as tmp:
-        binary = build(upstream, Path(tmp))
+        binary = build(upstream, Path(tmp), rust)
         rows = subprocess.check_output([binary], text=True).splitlines()
         if len(rows) != len(cases):
             raise ValueError("incomplete suite")
@@ -97,10 +105,13 @@ def main():
                 raise ValueError("incomplete replay")
             for i, line in zip(pending, rows):
                 coordinates, frame = verify(line, len(cases[i][0]))
-                counts[i][coordinates[0][1], coordinates[1][0], frame] += 1
+                # A fixed prefix can precede the first Fill boundary.
+                cs = cases[i][0]
+                weighted = next(k for k,c in enumerate(cs) if str(c).startswith("Fill("))
+                counts[i][coordinates[weighted][1], coordinates[weighted+1][0], frame] += 1
         for i, variants in counts.items():
             for (end, start, frame), count in variants.items():
-                print(f"case {i} count={count} first_end={end!r} next_start={start!r} frame={frame}")
+                print(f"case {i} count={count} first_fill_end={end!r} next_start={start!r} frame={frame}")
 
 
 if __name__ == "__main__":
