@@ -32,6 +32,7 @@ def main():
     check(upstream, directory / "full", 27, 1579, 1917)
     check(upstream, directory / "around", 22, 1407)
     check(upstream, directory / "mixed-min", 18, 1414)
+    check(upstream, directory / "pairs", 20, 1724)
 
 
 if __name__ == "__main__":

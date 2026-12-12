@@ -415,7 +415,9 @@ fn solve_layout(layout: Layout, target: Rect) -> Rect[>..] {
         SpaceEvenly => { gap = space / (count + 1); cursor = gap; },
         SpaceAround => { cursor = space / (2 * count); gap = 2.0 * cursor; },
     }
-    if gap < 0.0 && !legacy && count >= 3 && extent > 0 && (left > 0.0 || isolated) {
+    if gap < 0.0 && !legacy && count >= 2 && extent > 0 && (count == 2 || left > 0.0 || isolated) {
+        // A pair can spend its entire budget and still overrun an edge
+        // when overlap exceeds one pane. Check it even with no slack.
         // Alignment can move the last pane outside the viewport even
         // when the unaligned allocation fits. Check the actual gaps.
         var pos = cursor;

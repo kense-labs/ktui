@@ -90,39 +90,51 @@ fn main() {
 
 
 def layouts():
-    rust, k, labels = [], [], []
     inputs = CONSTRAINTS + [(f"Min({m})", f"constraint_min({m})") for m in (32767,32768,65535)]
+    return pair_layouts(inputs, FLEX, 0)
+
+
+PAIR_INPUTS = CONSTRAINTS + [("Length(0)", "length(0)"), ("Fill(0)", "fill(0)")]
+PAIR_OVERLAP = 5
+
+
+def overlapping_pairs():
+    return pair_layouts(PAIR_INPUTS, FLEX + ["Legacy"], PAIR_OVERLAP)
+
+
+def pair_layouts(inputs, modes, overlap):
+    rust, k, labels = [], [], []
     for a, ka in inputs:
         for b, kb in inputs:
             rust.append(f'probe([Constraint::{a}, Constraint::{b}]);')
             k.append(f'probe([ktui::{ka}, ktui::{kb}]);')
-            labels.extend(f'{a} {b} {flex} width={w}' for flex in FLEX for w in range(21))
-    rflex = ", ".join("Flex::" + f for f in FLEX)
-    kflex = ", ".join("ktui::Flex." + f for f in FLEX)
+            labels.extend(f'{a} {b} {flex} width={w}' for flex in modes for w in range(21))
+    rflex = ", ".join("Flex::" + f for f in modes)
+    kflex = ", ".join("ktui::Flex." + f for f in modes)
     return labels, """
 use ratatui_core::layout::{Constraint, Flex, Layout, Rect};
 fn probe(pair: [Constraint; 2]) {
     for flex in [%s] {
         for w in 0..=20 {
-            let r = Layout::horizontal(pair).flex(flex).split(Rect::new(3,2,w,1));
+            let r = Layout::horizontal(pair).flex(flex).spacing(ratatui_core::layout::Spacing::Overlap(%d)).split(Rect::new(3,2,w,1));
             println!("{},{},{},{}", r[0].x, r[0].width, r[1].x, r[1].width);
         }
     }
 }
 fn main() { %s }
-""" % (rflex, "\n".join(rust)), """
+""" % (rflex, overlap, "\n".join(rust)), """
 import ktui from "../..";
 fn probe(pair: const ktui::Constraint[:]) {
     let modes = [%s];
     for mode in modes {
         for w in 0..21 {
-            let r = ktui::horizontal(pair).with_flex(mode).split(ktui::rect(3,2,w,1));
+            let r = ktui::horizontal(pair).with_flex(mode).with_overlap(%d).split(ktui::rect(3,2,w,1));
             print(r[0].x, ",", r[0].width, ",", r[1].x, ",", r[1].width);
         }
     }
 }
 fn main() { %s }
-""" % (kflex, "\n".join(k))
+""" % (kflex, overlap, "\n".join(k))
 
 
 FLANKING_TRIPLES = [(9,8,7),(7,8,9),(9,8,9),(7,8,7),(6,4,6),(9,2,7),(3,8,5),
@@ -3477,7 +3489,7 @@ def main():
     def widget_container():
         return container_frames(upstream)
 
-    suites = (geometry, layouts, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, paragraphs,
+    suites = (geometry, layouts, overlapping_pairs, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, paragraphs,
               gauges, indicator_edges, bar_edges, widgets, border_edges, chart_edges, chart_overlays, canvas_segments, canvas_fills, canvas_circles, calendars, calendar_events, applications, advanced_widget, color_explorer, release_header, github, widget_container, input_apps, custom_buttons, table_app, tea_app, scrollbars, todo, gauge_app, hyperlink, inline_app, inline_resizable, canvas_app, mouse_drawing, chart_app, error_apps, colors_rgb, constraint_explorer, constraints_app, demo_app, demo2_app, flex_app, surface_app, dense_layouts)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", action="append", choices=[s.__name__ for s in suites],

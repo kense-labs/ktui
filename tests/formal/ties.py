@@ -31,13 +31,13 @@ SPECS = [
 ]
 
 
-def programs():
+def programs(specs, gaps, widths):
     rust = """
 fn main() {
     for (cs,flex) in [%s] {
         for spacing in %s {
             for width in %s {
-""" % (",\n".join(f"([{r}],Flex::{mode})" for mode,(r,_) in product(MODES,SPECS)), GAPS, WIDTHS)
+""" % (",\n".join(f"([{r}],Flex::{mode})" for mode,(r,_) in product(MODES,specs)), gaps, widths)
     k = """
 import ktui from "../..";
 fn main() {
@@ -57,7 +57,7 @@ fn main() {
       }
     }
 }
-""" % (",".join(f"[{k}]" for _,k in SPECS), ",".join(f"ktui::Flex.{m}" for m in MODES), GAPS, WIDTHS)
+""" % (",".join(f"[{k}]" for _,k in specs), ",".join(f"ktui::Flex.{m}" for m in MODES), gaps, widths)
     return rust,k
 
 
@@ -165,9 +165,24 @@ def certify(cases,groups,rows,progress=0):
     return problem
 
 
+def certify_pairs(upstream):
+    specs = [(f"{a},{b}", f"ktui::{ka},ktui::{kb}")
+             for (a,ka),(b,kb) in product(parity.PAIR_INPUTS, repeat=2)]
+    gaps, widths = [-parity.PAIR_OVERLAP], list(range(21))
+    groups,rows = capture_frames(upstream,*programs(specs,gaps,widths))
+    cases = [(2,mode,gap,width) for mode,_,gap,width in product(MODES,specs,gaps,widths)]
+    problem = certify(cases,groups,rows,len(specs)*len(widths))
+    # The last pair has two Fill(0) panes in Legacy. An empty frame with
+    # a positive gap cannot be optimal when overlap is requested.
+    if check(problem,20,"0,0|20,0|0,0|0,20|20,0|") != unsat:
+        raise ValueError("suboptimal overlapping pair accepted")
+    print(f"certified {len(rows)} overlapping pairs and rejected a suboptimal frame")
+
+
 def main():
     upstream = dense.pinned_upstream(sys.argv[1])
-    groups,rows = capture_frames(upstream,*programs())
+    certify_pairs(upstream)
+    groups,rows = capture_frames(upstream,*programs(SPECS,GAPS,WIDTHS))
     cases = [(3,mode,gap,width) for mode,_,gap,width in product(MODES,SPECS,GAPS,WIDTHS)]
     problem = certify(cases,groups,rows,len(WIDTHS)*len(GAPS))
     # A feasible frame covering the same area, with a deliberately worse

@@ -161,6 +161,27 @@ fn check_zero_runs() {
     }
 }
 
+fn check_overlapping_pairs() {
+    let area = ktui::rect(3,2,9,1);
+    let fixed = [ktui::length(6),ktui::length(0)];
+    let grow = [ktui::fill(),ktui::length(0)];
+    let end = ktui::horizontal(fixed).with_overlap(5).with_flex(ktui::Flex.End).split(area);
+    assert(end[0] == ktui::rect(6,2,6,1) && end[1] == ktui::rect(7,2,5,1));
+    let center = ktui::vertical(fixed).with_overlap(5).with_flex(ktui::Flex.Center)
+        .split(ktui::rect(2,3,1,9));
+    assert(center[0] == ktui::rect(2,8,1,4) && center[1] == ktui::rect(2,7,1,0));
+    let start = ktui::horizontal(grow).with_overlap(5).with_flex(ktui::Flex.Start).split(area);
+    assert(start[0] == area && start[1] == ktui::rect(7,2,0,1));
+    let between = ktui::horizontal(grow).with_overlap(5).with_flex(ktui::Flex.SpaceBetween).split(area);
+    assert(between[0] == area && between[1] == ktui::rect(12,2,0,1));
+    for depth in [1,5,32767,65535] {
+        let cs = [ktui::length(depth),ktui::length(depth)];
+        let target = ktui::rect(65534,0,1,1);
+        let parts = ktui::horizontal(cs).with_overlap(depth).with_flex(ktui::Flex.End).split(target);
+        assert(parts[0] == target && parts[1] == target);
+    }
+}
+
 fn check_zero_overlaps() {
     let z = ktui::fill(0);
     for n in [6,512,65535] {
@@ -194,6 +215,7 @@ fn check_zero_overlaps() {
 
 fn main() {
     check_default_cache();
+    check_overlapping_pairs();
     check_zero_overlaps();
     check_zero_runs();
     check_zero_fills();

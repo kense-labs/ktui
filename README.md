@@ -335,6 +335,7 @@ Default comparisons allow a complete upstream replay to match an input with mult
 The K API uses constructors, static overloads and borrowed callbacks. Port applications through [the API index](API.md) and [method index](METHODS.md). The [optional Rust package](compat/README.md) supports a subset of layout, style, text, buffer and widget APIs. Rust terminal backends and arbitrary third-party trait objects still require porting.
 
 - The layout solver handles common cases analytically and uses a weighted simplex solver for selected conflicts. The tableau has an 8 MiB limit. Unsupported or nonconvergent cases can fall back to analytic allocation.
+- With two overlapping panes, the allocator checks both boundaries after alignment. If either pane would extend outside the viewport, the solver adjusts the pane sizes and spacing together. All 11,907 cases in the overlapping pair suite matched Ratatui on the first run.
 - Large `SpaceAround` layouts account for both the number of `Min` panes and their fixed `Length` neighbors. Tests cover positive gaps, overlap, partial-cell rounding and layouts with up to 65,535 panes.
 - Input uses synchronous polling. `poll_event_checked` distinguishes timeouts and input errors. Windows delivers pasted characters as keyboard records. Handle both press and repeat events for held keys.
 - Calendar dates range from year −9999 through 9999. Month and weekday names are in English.
@@ -347,8 +348,8 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 | Windows 11 x64 | 8 console tests, 15 regressions, 5 compile checks, 13 snapshots and 4 lifetime checks passed |
 | POSIX end-to-end | 67 scenarios each on macOS and Linux ARM64 |
 | Layout fixtures | 760 matched |
-| Formal verification | 332 model obligations passed. Layout certificates cover 41,453 inputs cumulatively |
+| Formal verification | 335 model obligations passed. Layout certificates cover 53,360 inputs cumulatively |
 
-In the latest run of 65 regular suites, 137,995 of 138,287 inputs matched on the first completed comparison. All 292 differences matched on replay with the same inputs. Two upstream timeouts required retries. Strict first-run equality remains open. Of the 287 layout differences, all 287 K outputs and 286 upstream outputs passed the independent optimality check. The joint audit failed on [one upstream frame](tests/audits/f711172-zero-runs/mixed-min).
+Across 66 regular suites, 149,922 of 150,194 inputs matched on the first run. All 272 differences matched on replay with identical inputs. Strict first-run equality remains open. Of the 267 layout differences, all 267 K outputs and 266 Ratatui outputs passed the independent optimality check. The joint audit failed on [one upstream frame](tests/audits/f711172-zero-runs/pairs). The other five differences were full application frames.
 
 Full replacement remains in progress. In the latest live dense-layout run, 13 of 24 upstream calls matched, 10 timed out and one reported `ObjectiveUnbounded`. All 24 K frames had independent unique-optimum certificates for the captured constraints. These certificates cover the model and tested inputs. They do not establish first-run equality or verify every K and C execution path.
