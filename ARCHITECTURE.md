@@ -30,7 +30,7 @@
 
 ## 领域边界
 
-- **布局**。给定 Layout 和 Rect，[solve_layout](src/domain/layout.k) 根据约束、间距和 Flex 计算分区。[领域求解器](src/domain/layout_solver.k) 在固定目标和下界可满足且分母在支持范围内时，用整数累计权重计算边界。其他情况交给原有分配和冲突求解逻辑。调用 [split](src/application/layout_cache.k) 可以复用同一输入的结果。关闭缓存不应改变布局。缓存拥有约束和矩形副本，不能保留调用方切片。领域层在选择求解器之前统一处理超出有符号范围的 Min 下界。该转换只作用于非 Legacy 求解过程，不修改调用方约束或应用层缓存键。
+- **布局**。给定 Layout 和 Rect，[solve_layout](src/domain/layout.k) 根据约束、间距和 Flex 计算分区。[领域求解器](src/domain/layout_solver.k) 在固定目标和下界可满足且分母在支持范围内时，用整数累计权重计算边界。固定目标的间隔分摊、越界判定与左对齐临界值投影也由领域层负责。其他情况交给原有分配和冲突求解逻辑。调用 [split](src/application/layout_cache.k) 可以复用同一输入的结果。关闭缓存不应改变布局。缓存拥有约束和矩形副本，不能保留调用方切片。领域层在选择求解器之前统一处理超出有符号范围的 Min 下界。该转换只作用于非 Legacy 求解过程，不修改调用方约束或应用层缓存键。
 - **文本与屏幕**。[Buffer](src/domain/buffer.k) 持有单元格和长字素尾部数据，负责跨缓冲区复制与差异计算。组件只通过缓冲区操作写入内容。宽字符的后续单元格、样式与尾部数据必须随同一字素更新。
 - **集合导航**。[ListState 和 TableState](src/domain/navigation.k) 管理选择、偏移和跟随末项。列表与表格从实际内容计算维度后调用 `reconcile`。领域中的 [measured_bounds](src/domain/scrolling.k) 通过测量回调获取内容高度和实际占用高度，无需了解行、边距或具体组件。表格的数据列数和布局列数可以不同，分别约束所选列与水平偏移。
 - **日历**。[Date 与 CalendarEventStore](src/domain/calendar.k) 表达日期运算与事件样式。[add_today_with](src/application/calendar.k) 从传入的时钟取得日期，失败时保持事件集合不变。默认 [add_today](src/infrastructure/clock.k) 绑定本地时钟。[Monthly](src/presentation/calendar.k) 只使用传入的日期和事件。

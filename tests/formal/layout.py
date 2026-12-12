@@ -892,3 +892,52 @@ prove("split weighted quotient has the same product and remainder", division,
       (whole*p+extra)*t+tail == (whole*t+r)*p)
 prove("split weighted quotient is bounded by the input scale", division,
       whole*p+extra <= whole*t+r)
+
+# Fixed pane targets leave an exact surplus for the gaps. A single
+# cumulative fraction translates both ends of each pane.
+count, pane_index = Ints("fixed_count fixed_pane_index")
+fixed_domain = [count >= 2, count <= 65535, pane_index >= 0, pane_index < count]
+for flex, first, stride, slots in [
+        ("SpaceBetween", 0, 1, count-1),
+        ("SpaceEvenly", 1, 1, count+1),
+        ("SpaceAround", 1, 2, 2*count)]:
+    part = first + stride*pane_index
+    prove(f"{flex} cumulative gap shares partition the fixed layout surplus", fixed_domain,
+          And(slots > 0, part >= 0, part <= slots, 2*first+(count-1)*stride == slots))
+origin, pane_size, move = Reals("fixed_origin fixed_pane_size fixed_translation")
+prove("cumulative gap projection preserves exact pane sizes",
+      [pane_size >= 0, move >= 0], (origin+pane_size+move)-(origin+move) == pane_size)
+prove("negative fixed starts are rejected before rounding",
+      [shift <= 0, move >= 0], (shift+ToInt(200*move)/200 < 0) == (shift+move < 0))
+prove("fixed overlap end test detects subcell overruns",
+      [shift >= 0, pool >= 0, move >= 0, move <= pool, scale > 0],
+      (shift+pool-ToInt(pool-move) > scale) == (shift+move > scale))
+
+# In Start mode, only the 99/200 transition can select the preceding
+# cell. Divisibility by 200 follows because 99 and 200 are coprime.
+exact_offset, qcell = Ints("exact_fixed_offset reference_cell")
+tie = [scale > 0, exact_offset >= 0, qcell >= 0,
+       200*exact_offset == 200*qcell*scale+99*scale]
+prove("a fixed half-hundredth requires a denominator divisible by 200",
+      tie, scale%200 == 0)
+prove("the fixed tie remainder identifies the preceding cell",
+      tie+[scale%200 == 0],
+      And(exact_offset-qcell*scale == 99*(scale/200),
+          qcell*scale <= exact_offset, exact_offset < (qcell+1)*scale))
+integer_gap, last_cell = Ints("anchored_gap selected_end")
+prove("either tie choice preserves an integral following gap in bounds",
+      [qcell >= 0, qcell+1 <= extent, qcell+integer_gap >= 0,
+       qcell+1+integer_gap <= extent, last_cell >= qcell, last_cell <= qcell+1],
+      And(last_cell+integer_gap >= 0,last_cell+integer_gap <= extent,
+          last_cell+integer_gap-last_cell == integer_gap))
+
+# The first-order cost of absorbing a small deficit in an equal-priority
+# ratio depends on the change in absolute differences with its neighbors.
+here, neighbor, loss = Reals("ratio_here ratio_neighbor ratio_loss")
+distance = lambda x: If(x < 0, -x, x)
+prove("ratio deficit saves one unit per strictly lower neighbor before a crossing",
+      [loss > 0, neighbor >= 0, here >= neighbor+loss],
+      distance(here-neighbor)-distance(here-loss-neighbor) == loss)
+prove("ratio deficit costs one unit per equal or higher neighbor",
+      [loss > 0, here >= loss, neighbor >= here],
+      distance(here-neighbor)-distance(here-loss-neighbor) == -loss)

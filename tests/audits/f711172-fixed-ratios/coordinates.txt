@@ -1,0 +1,5 @@
+verified upstream bit patterns against 756 full frames
+case 676 count=32 ratio_pair_end=3249.4999999999995 next_start=3249.4999999999995 frame=0,5|5,27|32,65|0,0|5,0|32,0|97,0|
+case 677 count=32 ratio_pair_end=3149.4999999999995 next_start=3049.4999999999995 frame=0,5|4,27|30,5|0,0|5,0|31,0|35,60|
+case 678 count=32 ratio_pair_end=3249.4999999999995 next_start=3249.4999999999995 frame=0,5|5,27|32,5|0,0|5,0|32,0|37,60|
+case 679 count=32 ratio_pair_end=3349.4999999999995 next_start=3449.4999999999995 frame=0,5|6,27|34,5|0,0|5,1|33,1|39,60|

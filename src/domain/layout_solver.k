@@ -361,6 +361,123 @@ fn weighted_prefix(scale: i64, prefix: i64, total: i64) -> i64 {
     return value;
 }
 
+fn fixed_hundredths(c: Constraint, basis: i64) -> f64 {
+    match c {
+        Ratio r => {
+            let den = if r.denominator > 0 { r.denominator as i64 } else { 1 };
+            return (100.0*basis)*(1.0*r.numerator/den);
+        },
+        Percentage p => { return (100.0*basis)*(1.0*p.value/100.0); },
+        Length l => { return 100.0*l.value; },
+        Max m => { return 100.0*m.value; },
+        _ => { return 0.0; },
+    }
+}
+
+// When equal-priority ratios exactly fill the area, subtracting their
+// binary64 targets in order can leave a small deficit. Shrinking a
+// local maximum saves one unit of adjacent variation per lower neighbor.
+// Break equal marginal costs in source order.
+fn ratio_deficit(cs: const Constraint[:], basis: i64) -> i64, f64 {
+    var left = 100.0*basis;
+    var previous = 0.0;
+    var best = -3;
+    var at = 0;
+    for c,i in cs {
+        match c { Ratio => {}, _ => { return 0,0.0; }, }
+        let size = fixed_hundredths(c,basis);
+        left -= size;
+        var gain = 0;
+        if i > 0 { gain += if size > previous { 1 } else { -1 }; }
+        if i+1 < cs.len {
+            gain += if size > fixed_hundredths(cs[i+1],basis) { 1 } else { -1 };
+        }
+        if gain > best && size > 0.0 { best = gain; at = i; }
+        previous = size;
+    }
+    return at,(if left < 0.0 { left } else { 0.0 });
+}
+
+// Fixed targets can leave a fractional amount for alignment or gaps.
+// Keep one cumulative share of that surplus for both endpoints of each
+// pane, so no rounding error from a previous pane can propagate.
+fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit: i64,
+    surplus: i64, edge: i64, gap: i64) -> Rect[>..] {
+    var panes: Rect[>..] = [];
+    let n = spec.constraints.len;
+    var grow = -1;
+    var before = 0;
+    var stride = 0;
+    var total = 1;
+    match spec.flex {
+        Start => {},
+        End => { before = 1; },
+        Center => { before = 1; total = 2; },
+        SpaceBetween => { stride = 1; total = n-1; },
+        SpaceEvenly => { before = 1; stride = 1; total = n+1; },
+        SpaceAround => { before = 1; stride = 2; total = 2*n; },
+        // Legacy pins the outer gaps. Prefer the latest weakest
+        // target. Exceeding Max costs more than growing Length.
+        Legacy => {
+            if surplus > 0 {
+                var best = -1;
+                for c,i in spec.constraints {
+                    let rank = match c {
+                        Ratio => 3, Percentage => 2, Length => 1, Max => 0, _ => -1,
+                    };
+                    if rank >= best { grow = i; best = rank; }
+                }
+            }
+        },
+    }
+    let axis = spec.direction == Direction.Horizontal;
+    // Start fixes the leading edge and each internal gap. In that
+    // order Ratatui evaluates the ratio coefficient in binary64 and
+    // accumulates hundredths. Consult it only at exact half-hundredths
+    // that separate two cells. Keep all feasibility decisions integral.
+    let anchored = spec.flex == Flex.Start && unit%200 == 0;
+    var reduction = 0.0;
+    var from_index = 0;
+    if anchored && surplus == 0 {
+        let at,loss = ratio_deficit(spec.constraints,basis);
+        from_index = at;
+        reduction = loss;
+    }
+    var cursor = 0.0;
+    var next = 0;
+    var offset = edge*unit;
+    for c,i in spec.constraints {
+        let prefix = before+i*stride;
+        let scaled = weighted_prefix(200*surplus,prefix,total);
+        if gap < 0 && offset+scaled/200 < 0 {
+            panes.clear();
+            return panes;
+        }
+        let start = if anchored { next } else { (200*offset+scaled+101*unit)/(200*unit) };
+        let num,den = target_fraction(c,basis);
+        offset += num*(unit/den);
+        if i == grow { offset += surplus; }
+        if gap < 0 && offset+surplus-weighted_prefix(surplus,total-prefix,total) > extent*unit {
+            panes.clear();
+            return panes;
+        }
+        var end = (200*offset+scaled+101*unit)/(200*unit);
+        if anchored {
+            cursor += fixed_hundredths(c,basis);
+            if offset%unit == 99*(unit/200) {
+                let boundary = if i >= from_index { cursor+reduction } else { cursor };
+                let rounded = ((boundary+0.5) as! i64 + 50)/100;
+                if rounded == end-1 { end = rounded; }
+            }
+            next = end+gap;
+            cursor += 100.0*gap;
+        }
+        panes.push(layout_rect(area,axis,start,end));
+        offset += gap*unit;
+    }
+    return panes;
+}
+
 // If every fixed target fits and the proportional sizes meet every Min,
 // no priority competes for space. Keep targets in a common integer unit
 // and project cumulative weights only at the final cell boundary.
@@ -402,10 +519,14 @@ fn solve_fitting_fills(spec: Layout, area: Rect, extent: i64, spacing: i64) -> R
                     unit *= multiple;
                 }
                 fixed = fixed*multiple + num*(unit/den);
-                if fixed >= budget*unit { return panes; }
+                if fixed > budget*unit { return panes; }
             },
         }
     }
+    if weight == 0 && zeros == 0 {
+        return project_fixed_targets(spec,area,extent,basis,unit,budget*unit-fixed,edge,gap);
+    }
+    if fixed == budget*unit { return panes; }
     // A pool consisting only of Fill(0) next to fixed anchors can
     // trade proportionality for lower variation across the anchors.
     if weight == 0 && zeros != n { return panes; }

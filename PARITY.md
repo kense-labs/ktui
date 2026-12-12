@@ -50,7 +50,7 @@ python3 -m pip install -r tests/requirements.txt
 
 Cargo 集成测试覆盖并发请求、缓存淘汰、极端坐标、类型转换、256 段布局、文本借用与所有权、样式记录、宏、缓冲区合并、差异刷新、动态组件、嵌套边框、指示器、段落、表格和列表状态。开启全部特性时 32 项通过，禁用默认特性时 28 项通过。启用宏时还会编译并运行兼容包 README 中的四个示例。进入 K 的布局、文本和缓冲区请求通过同一把锁串行执行。
 
-### 常规差异测试共 177,325 个输入
+### 常规差异测试共 178,081 个输入
 
 Ratatui 将 `Min` 的下界按 16 位有符号整数处理。在非 `Legacy` 模式下，32,768 到 65,535 的下界等效于 `Min(0)`，窗格仍参与剩余空间分配。`Legacy` 保留单独的无符号尺寸偏好。新增的 [68 个边界用例](tests/formal/signed_minima.py) 首轮均匹配，并通过独立最优性检查。macOS、Linux ARM64 和 Windows 11 x64 上的分区和间隔坐标逐字节一致。
 
@@ -64,11 +64,13 @@ Ratatui 将 `Min` 的下界按 16 位有符号整数处理。在非 `Legacy` 模
 
 此前定向对照覆盖 13 组共 40,880 项。40,771 项首轮一致，109 项在相同输入下重放匹配。其中 3 项是 flex_app 整帧。106 项布局差异中，106 个 K 输出和 104 个上游输出通过独立最优性检查。上游 [zero_runs 编号 1603 和 1911](tests/audits/f711172-zero-runs/mixed-fills) 未通过，双方最优性审计失败。
 
-**72 组全量对照未通过。** 共 177,325 个输入，176,942 个首轮一致，369 个重放匹配。重放 32 次后仍有 14 个 `SpaceBetween` 布局存在差异，包括[3 个权重边界](tests/audits/f711172-weighted-boundaries/wide-ratios)和[11 个大分母布局](tests/audits/f711172-wide-ratios/full)。
+**73 组对照仍有 14 个 `SpaceBetween` 布局未匹配。** 对同一批 Ratatui 记录，178,081 个输入中 177,636 个首轮一致，431 个重放匹配。修正 `Start` 后重新生成了全部 K 输出，仅有 4 个变化，均与上游一致。
+
+固定目标和间隔按累计分数分配。左对齐的固定比例恰好落在单元格分界值时，还会考虑 Ratatui 的双精度运算。重新运行[固定比例套件](tests/audits/f711172-fixed-ratios/anchored)，756 帧中 716 帧首轮一致，40 帧重放匹配。独立的 [Start 扩展对照](tests/fixed_ratio_edges.py)共 23,681 帧，全部首轮一致。纯分数模型接受 752 个实际输出，另外 4 个与 IEEE 754 模型和上游一致。
 
 求解器根据可用空间和 64 位有符号整数范围确定公分母上限。以 82 列为例，两个比例合计占一半，余下 41 列由 `Fill(139)` 和 `Fill(61)` 分配。即使分母达到 2³¹，首个窗格也能分到 29 列。[378 个大分母布局](tests/formal/wide_ratios.py)全部通过两种最优性检查，在 macOS、Linux ARM64 和 Windows x64 上输出一致。
 
-383 个首轮差异中，3 个 flex_app 整帧在重放时匹配。其余 380 个布局中，按原始十进制模型检查，K 有 379 个通过，上游有 298 个通过。K 未通过的是 weighted_boundaries 编号 809，包含在下文 18 个十进制反例中。上游 82 个失败包括 46 个 weighted_boundaries 和 36 个 wide_ratios。双方联合最优性检查未通过。
+完整运行时仍采用纯分数取整，177,632 个首轮匹配，431 个重放匹配，18 个未匹配。449 个首轮差异中，2 个 flex_app 整帧在重放时匹配。其余 447 个布局按原始十进制模型检查，K 有 444 个通过，上游有 357 个通过。未通过的 K 输出均在 weighted_boundaries 套件。修正后按相同记录重新比较全部 K 输出，fixed_ratios 编号 676 至 679 与上游一致，其余 14 个未匹配项来自 weighted_boundaries 3 个和 wide_ratios 11 个。重放结果按原始记录计算。
 
 此前对段落、富文本、宽字符缓冲区、组件和应用整帧等 17 组执行严格对照，37,604 项首轮全部一致。新增的 paragraph_edges 在修复前有 168 项差异。制表符等控制字符曾被当作断词点，其他零宽字素又在换行前被删除。修正后，三个段落套件共 14,904 项首轮一致。可用 `python3 tests/parity.py ../ratatui-reference --strict --suite paragraphs --suite paragraph_edges --suite paragraph_scroll` 复测。
 
@@ -107,6 +109,7 @@ Ratatui 将 `Min` 的下界按 16 位有符号整数处理。在非 `Legacy` 模
 | 组 | 样例数 | 检查的维度 |
 | --- | ---: | --- |
 | geometry | 5,880 | 矩形对、边距和偏移的组合，覆盖空矩形、坐标上限、交并、夹取和移动 |
+| fixed_ratios | 756 | 9 组比例 × 7 种 Flex × 3 种宽度 × 4 种末项及间距组合 |
 | wide_ratios | 378 | 3 个分母 × 2 组权重 × 3 种顺序 × 7 种 Flex × 3 种宽度 |
 | weighted_boundaries | 1,008 | 16 种权重组合 × 7 种 Flex × 3 种间距 × 3 种宽度 |
 | signed_minima | 68 | 17 个混合约束反例分别取 Min(32768)、Min(65535)、Min(0) 和 Min(32767)，检查全部分区和间隔 |
@@ -207,16 +210,16 @@ Ratatui 将 `Min` 的下界按 16 位有符号整数处理。在非 `Legacy` 模
 python3 tests/formal/differences.py ../ratatui-reference tests/audits/f711172
 python3 tests/formal/differences.py ../ratatui-reference tests/audits/f711172-mixed
 python3 tests/parity.py ../ratatui-reference --strict --audit-dir /tmp/ktui-layout-audit \
-  --suite layouts --suite overlapping_pairs --suite legacy_overlaps --suite weighted_boundaries --suite wide_ratios --suite signed_minima --suite isolated_lengths --suite length_runs --suite anchored_lengths --suite overlapping_lengths --suite overlapping_minima --suite mixed_shortages --suite proportional_shortages --suite zero_fills --suite zero_runs --suite zero_overlaps --suite capped_minima \
+  --suite layouts --suite overlapping_pairs --suite legacy_overlaps --suite weighted_boundaries --suite wide_ratios --suite fixed_ratios --suite signed_minima --suite isolated_lengths --suite length_runs --suite anchored_lengths --suite overlapping_lengths --suite overlapping_minima --suite mixed_shortages --suite proportional_shortages --suite zero_fills --suite zero_runs --suite zero_overlaps --suite capped_minima \
   --suite flanking_lengths --suite grid --suite long_layouts
 python3 tests/formal/differences.py ../ratatui-reference /tmp/ktui-layout-audit
 ```
 
-`--audit-dir` 指向一个新目录，保存各常规套件首轮差异和按次序记录的重放结果。配合 `--strict` 时仍会在有首轮差异时返回非零退出码。以上最后一条命令可以单独执行。验证程序支持上述十七个可重放的布局套件，遇到其他套件的差异会报错。密集布局压力测试单独报告。
+`--audit-dir` 指向一个新目录，保存各常规套件首轮差异和按次序记录的重放结果。配合 `--strict` 时仍会在有首轮差异时返回非零退出码。以上最后一条命令可以单独执行。验证程序支持上述十八个可重放的布局套件，遇到其他套件的差异会报错。密集布局压力测试单独报告。
 
 包含 flex_app 的常规对照记录可用 `python3 tests/formal/differences.py ../ratatui-reference /tmp/ktui-full-audit --flex-replays` 复核。此选项要求同时存在布局记录与 flex_app 记录，检查应用帧的尺寸、单元格数量和重放命中，单独报告应用结果。其他未支持的差异仍会报错。
 
-上游约束求解器可能对相同输入选择不同最优解。例如 SpaceAround 中两个等长 Length 夹一个 Fill，在空间不足时可能选择不同端点。默认仅对 grid、flanking_lengths、isolated_lengths、length_runs、anchored_lengths、overlapping_lengths、overlapping_minima、mixed_shortages、proportional_shortages、zero_fills、zero_runs、zero_overlaps、legacy_overlaps、signed_minima、weighted_boundaries、wide_ratios、long_layouts 和 flex_app 首轮不一致的输入执行上游重放。grid 和 flanking_lengths 重放 32 次，isolated_lengths、length_runs、anchored_lengths、overlapping_lengths、overlapping_minima、mixed_shortages、proportional_shortages、zero_fills、zero_runs、zero_overlaps、legacy_overlaps、signed_minima、weighted_boundaries、wide_ratios、long_layouts 和 flex_app 逐轮排除已匹配的输入，最多重放 32 次。只有完整一行或整帧与其中一个实际输出一致，才计为上游变体。报告同时保留首轮匹配数、变体数和未解决数。该规则无法保证任意单次运行都逐格一致。若常规套件的上游进程在 75 秒内没有跑完，默认模式会记录已输出行数并重新执行相同命令，最多三次尝试。严格模式在首次超时时失败。完成的对照不触发超时重试。
+上游约束求解器可能对相同输入选择不同最优解。例如 SpaceAround 中两个等长 Length 夹一个 Fill，在空间不足时可能选择不同端点。默认仅对 grid、flanking_lengths、isolated_lengths、length_runs、anchored_lengths、overlapping_lengths、overlapping_minima、mixed_shortages、proportional_shortages、zero_fills、zero_runs、zero_overlaps、legacy_overlaps、signed_minima、weighted_boundaries、wide_ratios、fixed_ratios、long_layouts 和 flex_app 首轮不一致的输入执行上游重放。grid 和 flanking_lengths 重放 32 次，isolated_lengths、length_runs、anchored_lengths、overlapping_lengths、overlapping_minima、mixed_shortages、proportional_shortages、zero_fills、zero_runs、zero_overlaps、legacy_overlaps、signed_minima、weighted_boundaries、wide_ratios、fixed_ratios、long_layouts 和 flex_app 逐轮排除已匹配的输入，最多重放 32 次。只有完整一行或整帧与其中一个实际输出一致，才计为上游变体。报告同时保留首轮匹配数、变体数和未解决数。该规则无法保证任意单次运行都逐格一致。若常规套件的上游进程在 75 秒内没有跑完，默认模式会记录已输出行数并重新执行相同命令，最多三次尝试。严格模式在首次超时时失败。完成的对照不触发超时重试。
 
 ### 端到端与形式化验证
 
@@ -224,7 +227,7 @@ python3 tests/formal/differences.py ../ratatui-reference /tmp/ktui-layout-audit
 - [K 回归](tests/run.sh) 包含 144,060 组三段布局不变量、766 条 Unicode 分段用例、400 年的月历检查、长字素反复改写、1,764 组宽字符双帧回放与 486 组逐个截断更新后重试、失败注入和示例内存渲染。
 - [借用检查](tests/widget_lifetimes.py) 用 K 编译器拒绝四种返回局部存储引用的错误程序，覆盖组件描述、子组件切片、约束切片和字符串。[组件回归](tests/widget_refs.k) 比较 22 类内置组件在三种区域上的直接与借用绘制，检查独立缓冲区、同一描述的多份状态、借用容器和共享子树中 514 次有序调用。
 - [原生 PTY](tests/native_pty.py) 的 18 个场景覆盖输入捕获切换、全屏和内联视口的嵌套失败、真实子进程、Inline 下载完成与 q 或 Ctrl+C 取消、已知光标与查询光标初始化、清屏时保存和恢复光标、阻塞缩放、像素尺寸、事件解析、短字素与长字素 VS16 输出后的光标重定位及独立示例。[应用 PTY](tests/apps_pty.py) 的 51 个场景补充 GitHub 分块响应、异常重试、空结果、加载中退出、自定义后端部分写入失败、完整重试、光标恢复、按键、中文输入、表单 JSON 转义和取消、鼠标拖动和可恢复异常。检查恢复序列和 termios，部分用 pyte 重建屏幕。
-- [布局模型](tests/formal/layout.py)、[绘制模型](tests/formal/render.py)、[组件模型](tests/formal/widgets.py)、[滚动模型](tests/formal/scrolling.py)、[图表与月历模型](tests/formal/plot_calendar.py)、[终端事务模型](tests/formal/terminal.py) 和 [下载队列模型](tests/formal/downloads.py) 共 392 个证明义务。3 项检查商与余数分拆的乘积上限、等价性及商的取值范围。4 项检查动态公分母上限、最小公倍数运算、坐标投影和固定目标累加的整数范围。5 项检查权重累计值的两步取整、临界值、缩放取整、重叠边界和整数范围。3 项检查 Min 有符号下界和 Legacy 的尺寸偏好。2 项检查分割方向长度为零时的坐标和间隔，5 项检查嵌套屏幕切换、外层重绘与失败重试。6 项检查输入捕获状态与事件过滤。5 项检查混合权重的整数除法、余数、取整和坐标范围。5 项检查高权重分配的偏差代价、最小宽度和 64 位计算范围。5 项检查段落裁剪的列宽上限、滚动余量、扫描进度、行坐标与末行位置。7 项检查表格横向窗口容量、选中列范围、手动偏移、两侧裁剪边界与终止性。7 项检查 Legacy 重叠预算、首尾宽度、增长上限、边界、最小宽度的分配顺序和代价守恒。3 项检查两窗格重叠时的可行条件、视口不足与末端对齐越界。5 项检查按键类型和状态编码、重复判定、锁定键与快捷键标志分离，以及键盘模式切换和失败时的状态。6 项检查混合 Min 与 Length 的边际收益、正负间隔价格范围、固定邻居的影响以及两个发生分配变化的具体规模。4 项检查负间距下 1,411 段的临界点、跳过求解的价格条件、整数范围和末端位置。4 项检查大规模 Min 分配的整数范围、边际收益单调性、997 段临界点和分数宽度下的总预算。3 项检查受管会话的恢复次数、致命错误报告前的释放和输出失败时的原始模式恢复请求。下载队列的 6 项检查任务归属、完成后重新分配、过期消息、取消计数、退出条件和进度上限。模型假设提交成功且单个工作线程发出的消息按顺序到达，线程调度与退出由实际运行验证。4 项检查零权重比例约束的等价变换、重叠预算和累计坐标的整数范围及末端位置。6 项检查零权重区间的成对代价、合并阈值和整数范围。3 项证明两个零权重窗格在固定邻居和剩余空间时的最优分配。10 项覆盖比例约束的整数缩放、权重顺序和重叠边界。5 项覆盖混合约束下的权重、边际代价与整数范围。8 项覆盖最小宽度不足时的重叠代价、间隔约束与整数边界。5 项覆盖负间距下的临界价格、坐标取整及单纯形枢轴顺序。11 项检查 POSIX 输入环形队列、光标回复移除后的前缀保留与容量边界、粘贴缓冲区和结束标记、转义等待时间及 UTF-8 标量范围。5 项检查 Windows 重复计数、后续记录的读取时机、原始模式嵌套与 UTF-16 代理对解码。11 项检查最小长度冲突时的成对代价、优先级、二分查找、整数舍入和 SpaceAround 的间隔斜率。4 项检查隔离长度的相邻差、剩余容量、两端优先的最优性和逆序索引范围。4 项检查同列填充区间合并前后的像素覆盖、边界和列切换。6 项检查表格分区、超高选中项和段落换行的数据边界。7 项覆盖文本写入、标题裁剪、迷你图缩放与位移、进度条标签的位置。其中 3 项检查帧头、变长符号和边框查表的访问边界。新增 5 项检查下划线归一化、样式合并和空掩码，3 项检查字素扫描在每步前进且不越过输入末尾的前提下保持输出边界并终止。4 项检查 Rust 与 K 之间的布局请求长度、约束索引、区块与间隔的输出边界，仅涉及整数模型。其中 6 项检查 SpaceAround 的间距权重、11 段分界和最小宽度条件。另有 5 项验证大布局中相邻宽度差的斜率传播、Length 与 Min 的惩罚权重和固定间距的权重界限。样式记录模型检查具名色索引、通道编码往返和未知修饰符位拒绝。新增检查包括固定中间段后两侧区间投影的最优性、销毁动画的坐标边界与增量更新等价性、下载队列计数与进度分母安全。曲面投影在精确实数、非恒定有限高度和正交旋转假设下检查高度、旋转半径、透视除数与索引边界。每项先确认前提可满足，再要求结论的否定与前提不可同时满足。滚动模型以非负高度、已校正的选择和可表示的总高度为前提，检查循环步进、对称留白、可见区间、前缀高度单调性和反向裁切。图表与月历模型检查实数线段裁切、整数栅格化误差与端点、圆形扫描的边界与整数乘法进位、鼠标坐标范围、半格颜色缓存寻址与分界值二分搜索、图例位置、日期索引和重复事件覆盖。组件模型假设组件树展开后有限，子组件的状态独立，并且回调遵守约定。证明覆盖逆序入栈和绘制顺序、叠绘覆盖、字符串裁剪、几何、分配、单纯形变换、成对变量压缩、较弱目标缩为零后分段收缩的相邻宽度代价与唯一最小值、精简目标的最优性条件、支撑直线与严格互补条件、缓存哈希与容量、跨列索引、单列快速路径、旧字素行边界、延迟写入的终止性、长字素存储、VS16 光标重定位、修饰符、滚动条、迷你图缩放、柱宽边界和标签空间、点阵、日期、扫描线、颜色计算、帧提交、失败重试、视口锚定、插入行顺序、ANSI 与内存后端遮挡范围、历史记录容量、Windows UTF-8 分块和控制台坐标转换。段落检查覆盖居中边距、字素跨列、滚动剩余量、换行分段边界与分隔符循环的递减量。鼠标模型检查捕获、移动跟踪、拖动模式切换及写入失败时的缓存状态。终端事务模型假设后端成功时应用了所有更新，另对完整字素覆盖一行的重试建立前缀归纳模型。这些证明针对抽象模型，未覆盖完整 K/C 代码、浮点舍入、任意字节处中断的 ANSI 解析器、Skip 单元格或所有物理终端。
+- [布局模型](tests/formal/layout.py)、[绘制模型](tests/formal/render.py)、[组件模型](tests/formal/widgets.py)、[滚动模型](tests/formal/scrolling.py)、[图表与月历模型](tests/formal/plot_calendar.py)、[终端事务模型](tests/formal/terminal.py) 和 [下载队列模型](tests/formal/downloads.py) 共 403 个证明义务。11 项检查固定比例间隔分配、平移、重叠时的边界、左对齐取整临界值及相邻尺寸差的变化。3 项检查商与余数分拆的乘积上限、等价性及商的取值范围。4 项检查动态公分母上限、最小公倍数运算、坐标投影和固定目标累加的整数范围。5 项检查权重累计值的两步取整、临界值、缩放取整、重叠边界和整数范围。3 项检查 Min 有符号下界和 Legacy 的尺寸偏好。2 项检查分割方向长度为零时的坐标和间隔，5 项检查嵌套屏幕切换、外层重绘与失败重试。6 项检查输入捕获状态与事件过滤。5 项检查混合权重的整数除法、余数、取整和坐标范围。5 项检查高权重分配的偏差代价、最小宽度和 64 位计算范围。5 项检查段落裁剪的列宽上限、滚动余量、扫描进度、行坐标与末行位置。7 项检查表格横向窗口容量、选中列范围、手动偏移、两侧裁剪边界与终止性。7 项检查 Legacy 重叠预算、首尾宽度、增长上限、边界、最小宽度的分配顺序和代价守恒。3 项检查两窗格重叠时的可行条件、视口不足与末端对齐越界。5 项检查按键类型和状态编码、重复判定、锁定键与快捷键标志分离，以及键盘模式切换和失败时的状态。6 项检查混合 Min 与 Length 的边际收益、正负间隔价格范围、固定邻居的影响以及两个发生分配变化的具体规模。4 项检查负间距下 1,411 段的临界点、跳过求解的价格条件、整数范围和末端位置。4 项检查大规模 Min 分配的整数范围、边际收益单调性、997 段临界点和分数宽度下的总预算。3 项检查受管会话的恢复次数、致命错误报告前的释放和输出失败时的原始模式恢复请求。下载队列的 6 项检查任务归属、完成后重新分配、过期消息、取消计数、退出条件和进度上限。模型假设提交成功且单个工作线程发出的消息按顺序到达，线程调度与退出由实际运行验证。4 项检查零权重比例约束的等价变换、重叠预算和累计坐标的整数范围及末端位置。6 项检查零权重区间的成对代价、合并阈值和整数范围。3 项证明两个零权重窗格在固定邻居和剩余空间时的最优分配。10 项覆盖比例约束的整数缩放、权重顺序和重叠边界。5 项覆盖混合约束下的权重、边际代价与整数范围。8 项覆盖最小宽度不足时的重叠代价、间隔约束与整数边界。5 项覆盖负间距下的临界价格、坐标取整及单纯形枢轴顺序。11 项检查 POSIX 输入环形队列、光标回复移除后的前缀保留与容量边界、粘贴缓冲区和结束标记、转义等待时间及 UTF-8 标量范围。5 项检查 Windows 重复计数、后续记录的读取时机、原始模式嵌套与 UTF-16 代理对解码。11 项检查最小长度冲突时的成对代价、优先级、二分查找、整数舍入和 SpaceAround 的间隔斜率。4 项检查隔离长度的相邻差、剩余容量、两端优先的最优性和逆序索引范围。4 项检查同列填充区间合并前后的像素覆盖、边界和列切换。6 项检查表格分区、超高选中项和段落换行的数据边界。7 项覆盖文本写入、标题裁剪、迷你图缩放与位移、进度条标签的位置。其中 3 项检查帧头、变长符号和边框查表的访问边界。新增 5 项检查下划线归一化、样式合并和空掩码，3 项检查字素扫描在每步前进且不越过输入末尾的前提下保持输出边界并终止。4 项检查 Rust 与 K 之间的布局请求长度、约束索引、区块与间隔的输出边界，仅涉及整数模型。其中 6 项检查 SpaceAround 的间距权重、11 段分界和最小宽度条件。另有 5 项验证大布局中相邻宽度差的斜率传播、Length 与 Min 的惩罚权重和固定间距的权重界限。样式记录模型检查具名色索引、通道编码往返和未知修饰符位拒绝。新增检查包括固定中间段后两侧区间投影的最优性、销毁动画的坐标边界与增量更新等价性、下载队列计数与进度分母安全。曲面投影在精确实数、非恒定有限高度和正交旋转假设下检查高度、旋转半径、透视除数与索引边界。每项先确认前提可满足，再要求结论的否定与前提不可同时满足。滚动模型以非负高度、已校正的选择和可表示的总高度为前提，检查循环步进、对称留白、可见区间、前缀高度单调性和反向裁切。图表与月历模型检查实数线段裁切、整数栅格化误差与端点、圆形扫描的边界与整数乘法进位、鼠标坐标范围、半格颜色缓存寻址与分界值二分搜索、图例位置、日期索引和重复事件覆盖。组件模型假设组件树展开后有限，子组件的状态独立，并且回调遵守约定。证明覆盖逆序入栈和绘制顺序、叠绘覆盖、字符串裁剪、几何、分配、单纯形变换、成对变量压缩、较弱目标缩为零后分段收缩的相邻宽度代价与唯一最小值、精简目标的最优性条件、支撑直线与严格互补条件、缓存哈希与容量、跨列索引、单列快速路径、旧字素行边界、延迟写入的终止性、长字素存储、VS16 光标重定位、修饰符、滚动条、迷你图缩放、柱宽边界和标签空间、点阵、日期、扫描线、颜色计算、帧提交、失败重试、视口锚定、插入行顺序、ANSI 与内存后端遮挡范围、历史记录容量、Windows UTF-8 分块和控制台坐标转换。段落检查覆盖居中边距、字素跨列、滚动剩余量、换行分段边界与分隔符循环的递减量。鼠标模型检查捕获、移动跟踪、拖动模式切换及写入失败时的缓存状态。终端事务模型假设后端成功时应用了所有更新，另对完整字素覆盖一行的重试建立前缀归纳模型。这些证明针对抽象模型，未覆盖完整 K/C 代码、浮点舍入、任意字节处中断的 ANSI 解析器、Skip 单元格或所有物理终端。
 
 ### 受管会话的致命错误
 
@@ -337,7 +340,7 @@ python3 tests/formal/mixed_fills.py ../ratatui-reference --live-audit /tmp/ktui-
 
 另有 24 组相邻等宽区块，包含 11、512、1024 段及正反方向。99,176 条约束验证了这些解的唯一最优性，8 组 11 段的完整帧也与上游直接求解一致。新增的 24 组混合布局包含 6、512 和 1024 段，覆盖正反排列、零长度、半列取整和不同剩余宽度。98,976 条约束验证了这些解的唯一最优性，8 组 6 段布局的完整帧也与上游直接求解一致。
 
-布局证书累计覆盖 163,111 组。包括 378 组大分母布局、990 组权重边界、68 组有符号最小长度边界、432 组混合权重布局、720 组高权重布局、107,163 组三窗格重叠、11,907 组双窗格重叠、19,110 组三段、80 组长布局、24 组密集布局、82 组大布局、5 组大规模 Min 间隔分配、4 组混合 Min 和 Length 的间隔分配、24 组相邻等宽区块、24 组混合大布局、1,152 组隔离长度、1,296 组带上限的最小长度、1,440 组连续固定长度、1,440 组混合长度、1,680 组重叠布局、8 组负间距临界布局、1,440 组重叠最小宽度、42 组密集最小宽度、2,160 组混合优先级、24 组含次级约束的长布局、3,780 组比例与上限约束、18 组比例长布局、2,304 组零权重布局、2,880 组零权重区间、12 组零权重长布局、2,400 组重叠零权重布局和 24 组重叠零权重长布局。结果限于所测输入。
+布局证书累计覆盖 163,863 组。包括 752 组固定比例布局、378 组大分母布局、990 组权重边界、68 组有符号最小长度边界、432 组混合权重布局、720 组高权重布局、107,163 组三窗格重叠、11,907 组双窗格重叠、19,110 组三段、80 组长布局、24 组密集布局、82 组大布局、5 组大规模 Min 间隔分配、4 组混合 Min 和 Length 的间隔分配、24 组相邻等宽区块、24 组混合大布局、1,152 组隔离长度、1,296 组带上限的最小长度、1,440 组连续固定长度、1,440 组混合长度、1,680 组重叠布局、8 组负间距临界布局、1,440 组重叠最小宽度、42 组密集最小宽度、2,160 组混合优先级、24 组含次级约束的长布局、3,780 组比例与上限约束、18 组比例长布局、2,304 组零权重布局、2,880 组零权重区间、12 组零权重长布局、2,400 组重叠零权重布局和 24 组重叠零权重长布局。结果限于所测输入。
 
 负间距修复后使用默认限时重新运行 24 项密集布局对照。上游正常返回的 13 组与 K 完全一致，10 组超时，48 段 SpaceBetween、间距 1 在上游报告 ObjectiveUnbounded。现场对照和记录复核均返回失败。独立最优性验证覆盖了全部 24 个 K 输出。
 
@@ -385,7 +388,7 @@ python3 tests/formal/dense.py ../ratatui-reference --live-audit /tmp/ktui-dense-
 | --- | --- |
 | macOS | K 回归、示例、69 个 PTY 场景、Z3、Rust 对照 |
 | Linux ARM64 容器 | K 回归、示例、69 个 PTY 场景 |
-| Windows 11 x64 原生，版本 10.0.22631.4890 | [八项控制台测试](tests/windows.py) 从源码构建并通过，含 ConPTY 下的 inline 下载完成和取消。四层独立构建、15 组回归、5 项编译检查、13 个示例快照和 4 项借用生命周期检查通过。主屏幕测试核对查询光标前后的中文、代理对、重复按键、释放和窗口变化。[ConPTY 全屏测试](tests/windows_conpty.c) 确认子进程收到按键、从 60×16 缩至 37×9 后重绘并正常退出。七个 Z3 模型的 392 项证明均通过。 |
+| Windows 11 x64 原生，版本 10.0.22631.4890 | [八项控制台测试](tests/windows.py) 从源码构建并通过，含 ConPTY 下的 inline 下载完成和取消。四层独立构建、15 组回归、5 项编译检查、13 个示例快照和 4 项借用生命周期检查通过。主屏幕测试核对查询光标前后的中文、代理对、重复按键、释放和窗口变化。[ConPTY 全屏测试](tests/windows_conpty.c) 确认子进程收到按键、从 60×16 缩至 37×9 后重绘并正常退出。七个 Z3 模型的 403 项证明均通过。 |
 | Windows x64 程序经 Wine 执行 | 15 组 K 回归、13 个示例程序的快照、[记录注入](tests/windows_input.c)、[独立控制台](tests/windows_console.c)、[K 连续绘制](tests/windows_terminal.k)。记录注入覆盖 65,535 次重复、带修饰键的功能键、重复表情字符、按下和释放之间不完整的代理对及菜单通知。通过 Wine 控制台验证嵌套原始模式保留重复次数、最终恢复后保留下条控制台记录、中文缓冲区读回、窗口缩放、光标与代码页恢复。[窗口变化](tests/windows_viewport.c) 通过实际控制台发送一条重复三次的按下记录和一条释放记录，由 K 子进程核对事件顺序，再将窗口从 60×16 缩至 37×9，独立管道核对 K 子进程提交的帧字节。五项 Windows 专项测试通过四项。[ConPTY](tests/windows_conpty.c) 已收到 K 子进程的 READY 和 INPUT-OK，Wine 6.0.3 的 ResizePseudoConsole 返回 E_NOTIMPL (0x80004001)，该测试未通过。Wine 9.0 上 Rosetta 报错，子进程未能发出 READY。单独用不链接 ktui 的 Win32 探针确认该环境的 CreatePseudoConsole 成功，但 ResizePseudoConsole 同样返回 E_NOTIMPL。[Wine 的当前实现](https://github.com/wine-mirror/wine/blob/master/dlls/kernelbase/console.c#L2157) 仍未执行实际缩放。 |
 
 此前在 Windows 11 x64 和 macOS 上逐字节核对了 2,400 组纵向 zero_overlaps 和同样数量的横向布局及间隔。此前核对了 2,880 组纵向 zero_runs 和同样数量的横向布局及间隔。此前核对了 2,304 组纵向 zero_fills 和同样数量的横向布局与间隔，统一为 LF 后全部相同。此前已核对 3,780 组纵向 proportional_shortages 输出及同样数量的横向布局与间隔。此前已核对 2,160 组纵向 mixed_shortages 输出和同样数量的横向窗格及间隔。上轮对照了 1,440 组纵向 overlapping_minima 布局和同样数量的横向布局及间隔，统一换行后逐字节相同。此前在这两个平台上分别执行 [纵向重叠对照](tests/parity.py) 和 [横向重叠验证](tests/formal/isolated.py) 生成的 K 程序。每个方向各 1,680 行，统一为 LF 后逐字节相同。横向输出包含所有间隔。Windows 使用原生可执行文件，macOS 使用调试模式。
@@ -517,6 +520,24 @@ Windows 11 原生运行同一新版基准，三个规模分别为 268、266、26
 | 100 | 42,210 | 1,360 |
 | 500 | 205,626 | 1,516 |
 | 1,000 | 412,234 | 1,333 |
+
+### 固定比例与间隔取整
+
+以 9 列中的连续 Ratio(1,200) 为例，第 11 个窗格的右边界为 0.495。先取到百分位得到 0.50，再取整到第 1 列。旧版累计浮点宽度后得到第 0 列。现在固定目标和空余间隔按分数计算。Start、End 和 Center 采用统一平移，SpaceBetween、SpaceEvenly 和 SpaceAround 分别按内间隔、全部间隔和半宽外间隔分摊余量。Legacy 优先扩大最后一个优先级最低的目标。负间隔在取整前检查是否越界。
+
+Start 的前端和各间隔固定，求解器按源顺序累计以百分之一列为单位的双精度目标。只有分数恰好为 99/200 的单元格分界值才查询这个结果。如果等优先级比例恰好占满视口，逐项扣减后可能产生微小负余量。此时优先缩小能最大程度减少相邻尺寸差的窗格，平局时取最早的一个。[上游坐标追踪](tests/audits/f711172-fixed-ratios/coordinates.txt)显示，97 列中 Ratio(10,200) 和 Ratio(57,200) 的累计边界为 3249.4999999999995 个百分之一列，所以上游取第 32 列，精确分数则取第 33 列。
+
+[验证程序](tests/formal/fixed_ratios.py)分别检查 756 个分数布局和 108 个 Start 二进制投影。后者用 Z3 浮点运算独立求值，按调整后的相邻差总和选择承担负余量的位置。实际输出中 752 帧符合纯分数取整，编号 676 至 679 仅符合双精度投影。纯分数强制检查保留非零退出码。这 4 帧与另一个套件中的 18 个十进制系数反例分开计算。
+
+独立扩展检查遍历 1 至 200 列中分母为 200、累计端点恰在 99/200 临界值的双比例与三比例组合。23,681 个完整布局的每个窗格和间隔均与上游一致。macOS、Linux ARM64 和 Windows x64 的 K 输出相同。另用任意精度分数检查三种分散对齐各 65,535 个纵向窗格，共 196,605 个。扩展检查不计入常规对照或累计证书数。
+
+```sh
+python3 tests/parity.py ../ratatui-reference --suite fixed_ratios
+python3 tests/fixed_ratio_edges.py ../ratatui-reference
+python3 tests/formal/fixed_ratios.py ../ratatui-reference
+python3 tests/formal/fixed_ratios.py ../ratatui-reference --captured
+python3 tests/formal/weighted_trace.py ../ratatui-reference --suite fixed_ratios
+```
 
 ### 大分母布局
 
