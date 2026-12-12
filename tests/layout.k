@@ -161,6 +161,35 @@ fn check_zero_runs() {
     }
 }
 
+fn check_legacy_overlap() {
+    let m = ktui::constraint_min(4);
+    let l = ktui::length(6);
+    let f = ktui::fill();
+    let area = ktui::rect(3,2,15,1);
+    let fixed = [m,m,l];
+    let spec = ktui::horizontal(fixed).with_flex(ktui::Flex.Legacy).with_overlap(5);
+    let panes, gaps = spec.split_with_spacers(area);
+    assert(panes == [ktui::rect(3,2,5,1),ktui::rect(3,2,14,1),ktui::rect(12,2,6,1)]);
+    assert(gaps.len == 4 && gaps[1].width == 0 && gaps[2].width == 0);
+    let weighted = [m,f,f];
+    let rows = ktui::vertical(weighted).with_flex(ktui::Flex.Legacy).with_overlap(5)
+        .split(ktui::rect(2,3,1,15));
+    assert(rows == [ktui::rect(2,3,1,5),ktui::rect(2,3,1,10),ktui::rect(2,8,1,10)]);
+    // Equal shortage costs still preserve Legacy input order.
+    let uniform = [m,m,m,m];
+    let mixed = [m,m,f,ktui::fill(2)];
+    for row in [uniform,mixed] {
+        let narrow = ktui::horizontal(row).with_flex(ktui::Flex.Legacy).with_overlap(1)
+            .split(ktui::rect(0,0,5,1));
+        assert(narrow == [ktui::rect(0,0,4,1),ktui::rect(3,0,2,1),
+                          ktui::rect(4,0,1,1),ktui::rect(4,0,1,1)]);
+    }
+    let four = [m,m,l,l];
+    let parts = ktui::horizontal(four).with_flex(ktui::Flex.Legacy).with_overlap(5).split(area);
+    assert(parts == [ktui::rect(3,2,5,1),ktui::rect(3,2,13,1),
+                     ktui::rect(11,2,6,1),ktui::rect(12,2,6,1)]);
+}
+
 fn check_overlapping_pairs() {
     let area = ktui::rect(3,2,9,1);
     let fixed = [ktui::length(6),ktui::length(0)];
@@ -216,6 +245,7 @@ fn check_zero_overlaps() {
 fn main() {
     check_default_cache();
     check_overlapping_pairs();
+    check_legacy_overlap();
     check_zero_overlaps();
     check_zero_runs();
     check_zero_fills();

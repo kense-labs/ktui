@@ -179,9 +179,24 @@ def certify_pairs(upstream):
     print(f"certified {len(rows)} overlapping pairs and rejected a suboptimal frame")
 
 
+def certify_overlapping_triples(upstream):
+    # Batch by leading constraint to bound memory for the captured LPs.
+    inputs = parity.TRIPLE_INPUTS
+    total = 0
+    for first in inputs:
+        specs = [parity.length_constraints([first,a,b]) for a,b in product(inputs, repeat=2)]
+        widths = list(range(21))
+        groups,rows = capture_frames(upstream,*programs(specs,[-5],widths))
+        cases = [(3,mode,-5,width) for mode,_,width in product(MODES,specs,widths)]
+        certify(cases,groups,rows)
+        total += len(rows)
+        print(f"certified {total} overlapping triples", flush=True)
+
+
 def main():
     upstream = dense.pinned_upstream(sys.argv[1])
     certify_pairs(upstream)
+    certify_overlapping_triples(upstream)
     groups,rows = capture_frames(upstream,*programs(SPECS,GAPS,WIDTHS))
     cases = [(3,mode,gap,width) for mode,_,gap,width in product(MODES,SPECS,GAPS,WIDTHS)]
     problem = certify(cases,groups,rows,len(WIDTHS)*len(GAPS))

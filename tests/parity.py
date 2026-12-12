@@ -1,7 +1,7 @@
 """Compare ktui output to a pinned local ratatui checkout. No Rust dependency for ktui."""
 import argparse
 import json
-from itertools import zip_longest
+from itertools import product, zip_longest
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from threading import Event, Thread
@@ -283,14 +283,21 @@ def capped_minima():
     return length_probes(CAPPED_PATTERNS, [0,1,2], 1)
 
 
-def length_probes(patterns, spacings, around, widths=12):
+TRIPLE_INPUTS = [6, Min(4), "Max(5)", "Fill(1)", "Fill(2)", "Ratio(1,3)", "Percentage(50)", 0, Z]
+
+
+def legacy_overlaps():
+    return length_probes(product(TRIPLE_INPUTS, repeat=3), [-5], 0, 21, ["Legacy"])
+
+
+def length_probes(patterns, spacings, around, widths=12, modes=FLEX):
     labels, rust, k = [], [], []
     for pattern in patterns:
         rc,kc = length_constraints(pattern)
         rust.append(f"probe(&mut index,&replay,&[{rc}]);")
         k.append(f"probe([{kc}]);")
         labels.extend(f"{pattern} {mode} gap={gap} {'width' if gap < 0 else 'budget'}={w}"
-                      for mode in FLEX for gap in spacings for w in range(widths))
+                      for mode in modes for gap in spacings for w in range(widths))
     return labels, """
 use ratatui_core::layout::{Constraint::{self,*},Flex,Layout,Rect};
 fn probe(index: &mut usize, replay: &[usize], cs: &[Constraint]) {
@@ -315,7 +322,7 @@ fn main() {
     let mut index = 0;
     %s
 }
-""" % (",".join("Flex::"+mode for mode in FLEX), spacings, around, widths, "\n".join(rust)), """
+""" % (",".join("Flex::"+mode for mode in modes), spacings, around, widths, "\n".join(rust)), """
 import ktui from "../..";
 fn probe(cs: const ktui::Constraint[:]) {
     for mode in [%s] {
@@ -333,7 +340,7 @@ fn probe(cs: const ktui::Constraint[:]) {
     }
 }
 fn main() { %s }
-""" % (",".join("ktui::Flex."+mode for mode in FLEX), spacings, around, widths, "\n".join(k))
+""" % (",".join("ktui::Flex."+mode for mode in modes), spacings, around, widths, "\n".join(k))
 
 
 def flanking_lengths():
@@ -3371,7 +3378,7 @@ def run(root, suite, prepared, verbose, strict=False, audit=None):
             raise RuntimeError("reference replay row count changed")
         for n, index in enumerate(mismatches):
             alternatives[index] = replay[32*n:32*(n+1)]
-    if (suite in (isolated_lengths,length_runs,anchored_lengths,overlapping_lengths,overlapping_minima,mixed_shortages,proportional_shortages,zero_fills,zero_runs,zero_overlaps,long_layouts) or suite.__name__ == "flex_app") and diagnose:
+    if (suite in (isolated_lengths,length_runs,anchored_lengths,overlapping_lengths,overlapping_minima,mixed_shortages,proportional_shortages,zero_fills,zero_runs,zero_overlaps,legacy_overlaps,long_layouts) or suite.__name__ == "flex_app") and diagnose:
         # Repeated layout solves can be expensive. Stop replaying a row once it matches.
         alternatives = {i:[] for i in mismatches}
         pending = mismatches
@@ -3489,7 +3496,7 @@ def main():
     def widget_container():
         return container_frames(upstream)
 
-    suites = (geometry, layouts, overlapping_pairs, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, paragraphs,
+    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, paragraphs,
               gauges, indicator_edges, bar_edges, widgets, border_edges, chart_edges, chart_overlays, canvas_segments, canvas_fills, canvas_circles, calendars, calendar_events, applications, advanced_widget, color_explorer, release_header, github, widget_container, input_apps, custom_buttons, table_app, tea_app, scrollbars, todo, gauge_app, hyperlink, inline_app, inline_resizable, canvas_app, mouse_drawing, chart_app, error_apps, colors_rgb, constraint_explorer, constraints_app, demo_app, demo2_app, flex_app, surface_app, dense_layouts)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", action="append", choices=[s.__name__ for s in suites],

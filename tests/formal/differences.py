@@ -15,6 +15,8 @@ import ties
 PROBES = {
     "isolated_lengths": (parity.isolated_lengths, 1, "let r = spec.split(",
                          "emit(cs, mode, gap as i16, w+gaps*gap.max(0) as u16)"),
+    "legacy_overlaps": (parity.legacy_overlaps, 1, "let r = spec.split(",
+                        "emit(cs, mode, gap as i16, w)"),
     "overlapping_minima": (parity.overlapping_minima, 1, "let r = spec.split(",
                            "emit(cs, mode, gap as i16, w)"),
     "overlapping_lengths": (parity.overlapping_lengths, 1, "let r = spec.split(",
