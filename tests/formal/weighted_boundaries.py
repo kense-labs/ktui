@@ -85,15 +85,14 @@ fn main() {
     print(f"verified {sum(counts)} boundaries with arbitrary-precision integers")
 
 
-def check_recording(inputs, groups, frames):
+def check_recording(inputs, groups, frames, directory, count):
     # Regression for the original counterexamples, independent of live
     # parity. Never treat a failed replay as a matching reference row.
-    directory = parity.TESTS / "audits/f711172-weighted-boundaries"
     labels, _, _ = parity.weighted_boundaries()
     failures = []
     rows = differences.read_audit(directory, "weighted_boundaries", labels, failures=failures)
     expected = [f"weighted_boundaries: no matching full replay at {i}" for i in (721,724,727)]
-    if failures != expected or len(rows) != 39:
+    if failures != expected or len(rows) != count:
         raise ValueError("weighted replay records changed")
     for row in rows:
         i = row["index"]
@@ -130,7 +129,9 @@ def main():
             raise ValueError(f"case {i} {cs} {mode} gap={gap} width={width}: {result}")
     print(f"exact ratios: {len(frames)} weighted frames certified")
     print(f"captured decimals: {len(frames)-len(rejected)}/{len(frames)} certified, rejected {rejected}")
-    check_recording(inputs, groups, frames)
+    directory = parity.TESTS / "audits/f711172-weighted-boundaries"
+    check_recording(inputs, groups, frames, directory, 39)
+    check_recording(inputs, groups, frames, directory / "wide-ratios", 46)
     weighted_projection.check(cases, groups, frames, rejected)
     if rejected and args.captured:
         raise SystemExit("captured decimal optimality check failed")

@@ -14,6 +14,8 @@ import ties
 # Reuse the live input loops, replacing just the solve with constraint
 # capture. Row indices come from the audit, never from formatted labels.
 PROBES = {
+    "wide_ratios": (parity.wide_ratios, 0, "let (panes,gaps) = layout.split_with_spacers",
+                    "emit(cs,mode,gap,width)"),
     "weighted_boundaries": (parity.weighted_boundaries, 0, "let (panes,gaps) = layout.split_with_spacers",
                             "emit(cs,mode,gap,width)"),
     "signed_minima": (parity.signed_minima, 0, "let (panes,gaps) = layout.split_with_spacers",

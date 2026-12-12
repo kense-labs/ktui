@@ -860,3 +860,35 @@ prove("largest overlap prefix and offset fit signed 64-bit projection",
       [scale >= 1, scale <= 1000000, pool >= 0, pool <= limit*scale,
        shift >= -limit*scale, shift <= limit*scale],
       And(shift*200 > -(2**63), shift*200+pool*200+101*scale < 2**63))
+
+# The fixed target accumulator and projected offset share a dynamic
+# denominator. Multiplication is guarded before extending the common unit.
+ratio_basis, lcm_factor, ratio_cap, fixed_target = Ints("ratio_basis lcm_factor ratio_cap fixed_target")
+max64 = 2**63-1
+prove("wide ratio scaling keeps all previous units admissible",
+      [ratio_basis >= 1, ratio_basis <= limit], (400*ratio_basis+101)*1000000 <= max64)
+prove("wide ratio lcm guard prevents multiplication overflow",
+      [scale >= 1, lcm_factor >= 1, ratio_cap >= 1, ratio_cap <= max64,
+       lcm_factor <= ratio_cap/scale], scale*lcm_factor <= ratio_cap)
+prove("wide ratio projection reserves space for offset, pool and rounding",
+      [ratio_basis >= 1, scale >= 1, (400*ratio_basis+101)*scale <= max64,
+       shift >= -ratio_basis*scale, shift <= ratio_basis*scale,
+       pool >= 0, pool <= ratio_basis*scale],
+      And(shift*200 >= -max64, shift*200+pool*200+101*scale <= max64))
+prove("wide ratio fixed target addition and minimum test stay representable",
+      [ratio_basis >= 1, scale >= 1, (400*ratio_basis+101)*scale <= max64,
+       fixed_target >= 0, fixed_target <= ratio_basis*scale, pool >= 0, pool <= ratio_basis],
+      fixed_target + pool*scale <= max64)
+
+# With scale = q*t+r and prefix p <= t, decompose (scale*p)/t.
+# Model the second division by its integer quotient and remainder.
+whole, t, r, p, extra, tail = Ints("whole_pools total_weights pool_rem prefix_weights extra_cells final_rem")
+split = [whole >= 0, t > 0, t <= 3037000499, r >= 0, r < t, p >= 0, p <= t,
+         whole*t+r <= max64]
+prove("split weighted products fit signed 64 bits", split,
+      And(whole*p <= max64, r*p <= max64))
+division = split + [extra >= 0, tail >= 0, tail < t, r*p == extra*t+tail]
+prove("split weighted quotient has the same product and remainder", division,
+      (whole*p+extra)*t+tail == (whole*t+r)*p)
+prove("split weighted quotient is bounded by the input scale", division,
+      whole*p+extra <= whole*t+r)

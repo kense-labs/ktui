@@ -322,7 +322,7 @@ def mixed_shortages():
 def length_constraints(pattern):
     def pair(x):
         if isinstance(x,str):
-            if x.startswith("Fill("):
+            if x.startswith(("Fill(", "Ratio(")):
                 return x,x.lower()
             return x,SECONDARY[x]
         if isinstance(x,Min):
@@ -488,6 +488,24 @@ def weighted_inputs():
 
 def weighted_boundaries():
     return layout_frames(weighted_inputs())
+
+
+def wide_ratio_inputs():
+    # Two dyadic targets add to one half. Perturb the width around the
+    # half-hundredth tie and place the pair before, after or across Fill.
+    for den in (2**22, 2**26, 2**31):
+        x = f"Ratio({den//8+1},{den})"
+        y = f"Ratio({3*den//8-1},{den})"
+        for width, weight in WEIGHT_TIES[:2]:
+            a, b = f"Fill({weight})", f"Fill({200-weight})"
+            for cs in ([a,b,x,y], [x,y,a,b], [a,x,b,y]):
+                for mode in FLEX + ["Legacy"]:
+                    for delta in (-1, 0, 1):
+                        yield cs, mode, 0, 2*width+delta
+
+
+def wide_ratios():
+    return layout_frames(wide_ratio_inputs())
 
 
 def signed_minima():
@@ -3583,7 +3601,7 @@ def run(root, suite, prepared, verbose, strict=False, audit=None):
             raise RuntimeError("reference replay row count changed")
         for n, index in enumerate(mismatches):
             alternatives[index] = replay[32*n:32*(n+1)]
-    if (suite in (isolated_lengths,length_runs,anchored_lengths,overlapping_lengths,overlapping_minima,mixed_shortages,proportional_shortages,zero_fills,zero_runs,zero_overlaps,legacy_overlaps,signed_minima,weighted_boundaries,long_layouts) or suite.__name__ == "flex_app") and diagnose:
+    if (suite in (isolated_lengths,length_runs,anchored_lengths,overlapping_lengths,overlapping_minima,mixed_shortages,proportional_shortages,zero_fills,zero_runs,zero_overlaps,legacy_overlaps,signed_minima,weighted_boundaries,wide_ratios,long_layouts) or suite.__name__ == "flex_app") and diagnose:
         # Repeated layout solves can be expensive. Stop replaying a row once it matches.
         alternatives = {i:[] for i in mismatches}
         pending = mismatches
@@ -3701,7 +3719,7 @@ def main():
     def widget_container():
         return container_frames(upstream)
 
-    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, paragraphs, paragraph_edges, paragraph_scroll,
+    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, wide_ratios, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, paragraphs, paragraph_edges, paragraph_scroll,
               gauges, indicator_edges, bar_edges, widgets, border_edges, chart_edges, chart_overlays, canvas_segments, canvas_fills, canvas_circles, calendars, calendar_events, applications, advanced_widget, color_explorer, release_header, github, widget_container, input_apps, custom_buttons, table_app, tea_app, scrollbars, todo, gauge_app, hyperlink, inline_app, inline_resizable, canvas_app, mouse_drawing, chart_app, error_apps, colors_rgb, constraint_explorer, constraints_app, demo_app, demo2_app, flex_app, surface_app, dense_layouts)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", action="append", choices=[s.__name__ for s in suites],
