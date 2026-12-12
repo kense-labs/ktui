@@ -319,6 +319,26 @@ fn check_weighted_boundaries() {
     let below = ktui::horizontal([a,b,z]).solve_layout(area);
     let above = ktui::horizontal([z,a,b]).solve_layout(area);
     assert(below[0].right() == 28 && above[1].right() == 29);
+    // The ratio pair totals half the viewport. Its large common unit
+    // must not force the weighted 28.495 boundary back to floating point.
+    for d in [2000006,4194304,1000000000,2147483648,4294967294] {
+        let cs = [a,b,ktui::ratio(1,d),ktui::ratio(d/2-1,d)];
+        let target = ktui::rect(8,7,82,82);
+        let wide = ktui::horizontal(cs);
+        let parts = wide.solve_layout(target);
+        assert(parts == wide.solve_fitting_fills(target,82,0));
+        assert(parts[0].width == 29 && parts[1].right() == 49 && parts[3].right() == 90);
+        let down = ktui::vertical(cs).solve_layout(target);
+        assert(down[0].height == 29 && down[3].bottom() == 89);
+    }
+    let tiny = ktui::rect(0,0,1,1);
+    let coprime = [ktui::ratio(1,50000017),ktui::ratio(1,50000047),a,b];
+    let narrow = ktui::horizontal(coprime).solve_fitting_fills(tiny,1,0);
+    assert(narrow.len == 4 && narrow[2].width == 1);
+    let pressure = [coprime[0],coprime[1],ktui::constraint_min(32767),b];
+    assert(ktui::horizontal(pressure).solve_fitting_fills(tiny,1,0).len == 0);
+    let large = [ktui::ratio(1,1000000007),ktui::ratio(1,1000000009),a,b];
+    assert(ktui::horizontal(large).solve_fitting_fills(tiny,1,0).len == 0);
     let mixed = [a,ktui::percentage(25),b,ktui::ratio(1,4)];
     let panes = ktui::horizontal(mixed).solve_layout(ktui::rect(0,0,82,1));
     assert(panes[0].width == 29 && panes[1].width == 20 && panes[3].right() == 82);
@@ -1094,6 +1114,12 @@ fn check_heavy_fills() {
 }
 
 fn check_mixed_fills() {
+    assert(ktui::weighted_prefix(9223372036854775807,3037000498,3037000499) == 9223372033817775306);
+    assert(ktui::weighted_prefix(9223372036854775807,3037000499,3037000500) == 9223372033817775307);
+    assert(ktui::weighted_prefix(9223372036854775807,65533,65534) == 9223231295071322106);
+    assert(ktui::weighted_prefix(4611686018427387600,3037000498,3037000499) == 4611686016908887349);
+    assert(ktui::weighted_prefix(4611686018427387600,3037000499,3037000500) == 4611686016908887350);
+    assert(ktui::weighted_prefix(4611686018427387600,65533,65534) == 4611615647535660750);
     let max_weight = 4294836225000000;
     let scale = 13107000000000;
     assert(ktui::weighted_prefix(scale,0,max_weight) == 0);

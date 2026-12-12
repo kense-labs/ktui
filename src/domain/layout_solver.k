@@ -342,6 +342,11 @@ fn omitted_pairs_satisfied(spec: Layout, coords: const f64[:]) -> bool {
 fn weighted_prefix(scale: i64, prefix: i64, total: i64) -> i64 {
     if scale == 0 || prefix == 0 { return 0; }
     if prefix <= 9223372036854775807/scale { return scale*prefix/total; }
+    // Split scale into whole pools and a remainder. Below sqrt(i64::MAX)
+    // even the largest remainder times prefix fits a signed word.
+    if total <= 3037000499 {
+        return scale/total*prefix + (scale%total)*prefix/total;
+    }
     var bit = 1;
     while bit <= scale/2 { bit *= 2; }
     var value = 0;
@@ -388,8 +393,14 @@ fn solve_fitting_fills(spec: Layout, area: Rect, extent: i64, spacing: i64) -> R
                 if n > 32768 && spacing != 0 { return panes; }
                 let num,den = target_fraction(c,basis);
                 let multiple = if den == 1 { 1 } else { den/layout_gcd(unit,den) };
-                if multiple > 1000000/unit { return panes; }
-                unit *= multiple;
+                // The basis bounds both the pane budget and every fixed
+                // target, including overlap. Allow large common denominators
+                // while reserving room for two scaled terms and rounding.
+                if multiple > 1 {
+                    let limit = 9223372036854775807/(400*basis+101);
+                    if multiple > limit/unit { return panes; }
+                    unit *= multiple;
+                }
                 fixed = fixed*multiple + num*(unit/den);
                 if fixed >= budget*unit { return panes; }
             },
@@ -401,6 +412,7 @@ fn solve_fitting_fills(spec: Layout, area: Rect, extent: i64, spacing: i64) -> R
     let factor = if zeros > 0 { 1000000 } else { 1 };
     let total = weight*factor+zeros;
     let pool = budget*unit-fixed;
+    if minimum > budget { return panes; }
     if minimum > 0 && weighted_prefix(pool,factor,total) < minimum*unit { return panes; }
 
     var prefix = 0;
