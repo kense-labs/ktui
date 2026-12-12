@@ -7,6 +7,7 @@ import tempfile
 
 from z3 import sat, unsat
 import dense
+import decimal_witnesses
 import differences
 import parity
 import ties
@@ -132,7 +133,8 @@ def main():
         if result != sat:
             raise ValueError(f"case {i} {cs} {mode} gap={gap} width={width}: {result}")
     print(f"exact ratios: {len(rational)} rational layouts certified")
-    raw_failures = sorted(set(rejected+displaced))
+    raw_failures = sorted([i for i in rejected if rational[i] == frames[i]] + displaced)
+    decimal_witnesses.check("weighted_boundaries", raw_failures, frames)
     print(f"captured decimals: {len(frames)-len(raw_failures)}/{len(frames)} emitted frames certified, rejected {raw_failures}")
     directory = parity.TESTS / "audits/f711172-weighted-boundaries"
     if displaced != [661, 721, 724, 727]:

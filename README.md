@@ -372,7 +372,7 @@ An earlier targeted run matched all 42,580 inputs across 17 suites on the first 
 
 A separate layout and application run matched 40,771 of 40,880 inputs across 13 suites on the first run. All 109 differences matched on replay, including three full application frames. The joint optimality audit failed. All 106 K layouts and 104 upstream layouts passed. The [two upstream exceptions](tests/audits/f711172-zero-runs/mixed-fills) were zero-weight layouts.
 
-**All 178,081 inputs matched across 73 suites with replay enabled.** On the first run, 177,653 matched. The remaining 428 matched a complete Ratatui frame on replay, including two application frames. The 14 previously unresolved layouts now match. Strict first-run equality and joint decimal optimality still fail. See the [SpaceBetween audit](PARITY.md#spacebetween-临界点).
+**All 178,081 inputs matched across 73 suites with replay enabled.** On the first run, 177,621 matched. The remaining 460 matched a complete Ratatui frame on replay, including three application frames. The 14 previously unresolved layouts now match. Strict first-run equality and joint decimal optimality still fail. See the [SpaceBetween audit](PARITY.md#spacebetween-临界点).
 
 Fixed targets and distributed gaps use cumulative fractions. At exact cell transitions, left-aligned fixed ratios also account for Ratatui’s binary64 arithmetic. A fresh [fixed ratio run](tests/audits/f711172-fixed-ratios/anchored) matched 716 of 756 frames immediately and the other 40 on replay. A separate [Start comparison](tests/fixed_ratio_edges.py) matched all 23,681 frames on the first run. The rational-only model accepted 752 of 756 emitted frames. The four exceptions matched both the IEEE 754 model and Ratatui. See [verification details](PARITY.md#固定比例与间隔取整).
 
@@ -383,6 +383,8 @@ After the full run, we optimized division for large ratios. All 103,138 geometry
 With 41 columns, `Fill(139)` and `Fill(61)` put the first boundary at 28.495. Rounding to hundredths and then to cells gives 29. The solver now computes cumulative shares with integers. For 20,000 equal panes, median time per uncached split fell from 279 to 93 µs on macOS. All 1,008 new layouts produced identical output on macOS, Linux ARM64 and Windows x64.
 
 The rational splits passed all 1,008 [weighted](tests/formal/weighted_boundaries.py) and 378 [wide-ratio](tests/formal/wide_ratios.py) checks before projection. The captured decimal model certified 986 and 360 emitted frames respectively. Only those count toward the cumulative total. The 40 exceptions include 18 cases involving one third and 22 affected by intermediate rounding.
+
+**Ratatui reproduced all 44 frames rejected by the decimal model.** In a [separate run](tests/audits/f711172-decimal-witnesses.json), 39 matched immediately and five matched on replay. The [Z3 binary64 model](tests/formal/ieee64.py) agreed numerically with all 1,254 native coordinates in 159 weighted layouts on macOS, Linux ARM64 and Windows x64. At 240 coordinates only the sign of zero differed, with no effect on the cells. The strict decimal checks still fail. See [verification details](PARITY.md#十进制反例与浮点验证).
 
 The [earlier projection](tests/formal/weighted_projection.py) converted only the final coordinates to binary64. The [coordinate trace](tests/audits/f711172-weighted-boundaries/coordinates.txt) shows why intermediate rounding matters. See the [benchmark and counterexamples](PARITY.md#权重分配与边界取整).
 

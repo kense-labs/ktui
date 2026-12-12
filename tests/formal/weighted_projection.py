@@ -5,6 +5,7 @@ import struct
 
 from z3 import sat
 import ties
+from ieee64 import rounded
 
 
 def binary_rules(rules):
@@ -47,6 +48,9 @@ def solve(rules, n, width):
         raise ValueError(f"no certified optimum: {status}")
     model = solver.model()
     coordinates = [model[p].as_fraction() for p in points]
+    for p in coordinates:
+        if rounded(str(p)) != float(p):
+            raise ValueError(f"IEEE conversion differs from host for {p}")
     cells = [project(p) for p in coordinates]
     rects = [f"{a},{max(0,b-a)}|" for a,b in zip(cells, cells[1:])]
     return "".join(rects[1::2] + rects[::2])

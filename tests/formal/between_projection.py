@@ -9,14 +9,17 @@ import math
 import re
 
 from z3 import sat, unsat
+import between_bits
+from ieee64 import divide, plus, rounded, times
 import ties
+from weighted_projection import project
 
 
 def add(row, other, scale):
-    row[0] += other[0]*scale
+    row[0] = plus(row[0], times(other[0], scale))
     for k, value in other.items():
         if k:
-            updated = row.get(k, 0.0) + value*scale
+            updated = plus(row.get(k, 0.0), times(value, scale))
             if abs(updated) < 1e-8:
                 row.pop(k, None)
             else:
@@ -32,9 +35,9 @@ def coordinates(rules, n):
     objectives = [cost]
 
     def pivot(row, symbol):
-        factor = -1.0/row.pop(symbol)
+        factor = divide(-1.0, row.pop(symbol))
         for k in row:
-            row[k] *= factor
+            row[k] = times(row[k], factor)
         for other in [*rows.values(), *objectives]:
             if symbol in other:
                 add(other, row, other.pop(symbol))
@@ -45,7 +48,7 @@ def coordinates(rules, n):
             entering = min((k for k,v in target.items() if k and k not in dummy and v < 0), default=None)
             if entering is None:
                 return
-            _, leaving = min((-r[0]/r[entering],i) for i,r in rows.items()
+            _, leaving = min((divide(-r[0], r[entering]),i) for i,r in rows.items()
                              if i > last and r.get(entering,0) < 0)
             row = rows.pop(leaving)
             row[leaving] = -1.0
@@ -54,14 +57,14 @@ def coordinates(rules, n):
 
     for rule in rules:
         relation, weight, constant, *fields = rule.split()
-        weight = float(weight)
-        row = {0: float(constant)}
+        weight = rounded(weight)
+        row = {0: rounded(constant)}
         for col, value in zip(fields[::2], fields[1::2]):
             symbol = int(col)+1
             if symbol in rows:
-                add(row, rows[symbol], float(value))
+                add(row, rows[symbol], rounded(value))
             else:
-                row[symbol] = row.get(symbol,0.0)+float(value)
+                row[symbol] = plus(row.get(symbol,0.0), rounded(value))
         index += 1
         marker = index
         if relation == "Equal" and weight < 0:
@@ -142,7 +145,7 @@ def rational_points(cs, gap, width):
 
 def verify(inputs, groups, frames):
     ideal = frames.copy()
-    changed, checked = [], 0
+    changed, probes, expected = [], [], []
     if not len(inputs) == len(groups) == len(frames):
         raise ValueError("incomplete weighted projection")
     for i, ((cs, mode, gap, width),group,actual) in enumerate(zip(inputs,groups,frames)):
@@ -157,14 +160,14 @@ def verify(inputs, groups, frames):
         modeled = coordinates(rules,len(cs))
         if any(not math.isfinite(x) for x in modeled):
             raise ValueError(f"nonfinite projected coordinate at {i}")
-        result = frame([(math.floor(x+0.5)+50)//100 for x in modeled])
+        projected = [project(Fraction(x)) for x in modeled]
+        result = frame(projected)
         if result != actual:
             raise ValueError(f"case {i}: incremental projection {result} differs from K {actual}")
         if actual != ideal[i]:
             # Require every changed coordinate to sit exactly on a
             # half-hundredth transition in the true rational solution.
-            for x, p, cell in zip(modeled,points,cells):
-                observed = (math.floor(x+0.5)+50)//100
+            for observed, p, cell in zip(projected,points,cells):
                 if observed != cell and (observed+1 != cell or p%100 != Fraction(99,2)):
                     raise ValueError(f"non-tie displacement at {i}")
             status = ties.check(ties.prepare(rules,len(cs)),width,actual)
@@ -172,8 +175,10 @@ def verify(inputs, groups, frames):
                 raise ValueError(f"inconclusive raw model for {i}")
             if status == unsat:
                 changed.append(i)
-        checked += 1
-    print(f"independent SpaceBetween projection: {checked} full frames, decimal rejections {changed}")
+        probes.append(inputs[i])
+        expected.append(modeled)
+    between_bits.check_coordinates(probes, expected)
+    print(f"independent SpaceBetween projection: {len(probes)} full frames, decimal rejections {changed}")
     return ideal, changed
 
 

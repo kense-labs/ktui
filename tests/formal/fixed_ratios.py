@@ -128,6 +128,7 @@ def start_projection(cs, gap, width):
 
 def main():
     import dense
+    import decimal_witnesses
     import differences
     import ties
     from z3 import sat, unsat
@@ -161,6 +162,7 @@ def main():
                 raise ValueError(f"case {i}: inconclusive captured model")
     ties.certify(cases, groups, rational)
     print(f"certified {len(cases)} rational layouts and {starts} Start projections")
+    decimal_witnesses.check("fixed_ratios", rejected, frames)
     print(f"captured decimals: {len(cases)-len(rejected)}/{len(cases)} emitted frames certified, rejected {rejected}")
 
     labels, _, _ = parity.fixed_ratios()
