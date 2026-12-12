@@ -15,6 +15,7 @@ fn main() {
     check_test_backend();
     check_capture();
     check_stream();
+    check_sparse_commit();
     check_backend_viewports();
     var t = ktui::Terminal { .. };
     ktui::terminal(t, 5, 2);
@@ -226,4 +227,64 @@ fn check_stream() {
     assert(t.output.len == 0 && t.frame_count == 6);
     t.restore();
     assert(!t.apply_cells_to(b));
+}
+
+fn check_sparse_commit() {
+    var t = ktui::Terminal { .. };
+    t.terminal(80,4);
+    defer t.restore();
+    assert(t.draw() { f => f.render_widget("first"); });
+    // Manual flush preserves history. A style reset changes the stored
+    // description even though there is no visible change to encode.
+    t.current.content[2].style = ktui::reset_style();
+    assert(t.flush() && t.output.len == 0);
+    assert(t.completed_frame().buffer.content[2].style == ktui::style());
+    assert(t.apply_buffer() && t.output.len == 0 && t.frame_count == 2);
+    assert(t.completed_frame().buffer.content[2].style == ktui::reset_style());
+    // A cancelled scan must not authorize partial copying, even if
+    // the same scratch list previously described a successful scan.
+    var scratch = ktui::BufferEdits { .. };
+    let record: ktui::EditTracking = ktui::EditTracking.Record { edits: scratch };
+    assert(t.previous.scan_diff(t.current,record) { update => true });
+    assert(!scratch.full && scratch.indices.len == 0);
+    t.current.content[80].symbol = "*";
+    assert(!t.previous.scan_diff(t.current,record) { update => false });
+    assert(scratch.full);
+    t.current.content[80].symbol = " ";
+    assert(t.previous.scan_diff(t.current,record) { update => true });
+    assert(!scratch.full && scratch.indices.len == 0);
+    let cap = ktui::MAX_FRAME_EDITS;
+    for n in [0,1,cap-1,cap,cap+1,320] {
+        for i in n {
+            if t.current.content[i].symbol == "x" { t.current.content[i].symbol = "y"; }
+            else { t.current.content[i].symbol = "x"; }
+        }
+        var edits = ktui::BufferEdits { .. };
+        let tracking: ktui::EditTracking = ktui::EditTracking.Record { edits: edits };
+        assert(t.previous.scan_diff(t.current,tracking) { update => true });
+        assert(edits.full == (n > cap));
+        if !edits.full {
+            assert(edits.indices.len == n);
+            for i in n { assert(edits.indices[i] == i); }
+        }
+        assert(t.apply_buffer());
+        assert(t.completed_frame().buffer.content[..320] == t.current.content[..320]);
+    }
+    let saved = t.frame_count;
+    let area = t.current.area;
+    var b = ktui::TestBackend { .. };
+    b.test_backend(80,4);
+    b.screen.copy_buffer(t.previous);
+    t.current.content[319].symbol = "!";
+    assert(!t.apply_cells_to(b) { device,plan,stream =>
+        assert(device.present_cells(plan,stream));
+        false
+    });
+    assert(t.frame_count == saved && t.previous.content[319].symbol == "x" && !t.previous.valid);
+    assert(t.apply_cells_to(b) && t.previous.content[319].symbol == "!");
+    assert(t.frame_count == saved+1 && t.completed_frame().area == area);
+    assert(t.draw_cells_to(b) { f => f.render_widget("界👩‍👩‍👩‍👩‍👩‍❤️"); });
+    assert(t.previous.used > area.area());
+    assert(t.draw_cells_to(b) { f => f.render_widget("short"); });
+    assert(t.previous.used == area.area() && t.previous.content[..320] == t.current.content[..320]);
 }

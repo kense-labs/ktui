@@ -3802,6 +3802,76 @@ fn main() {
 """ % (len(cases),"\n".join(f"{i} => {{ {k} }}," for i,(_,_,k) in enumerate(cases)))
 
 
+def sparse_frames():
+    """Check committed buffers and device state on both sides of the sparse limit."""
+    labels = [f"edits={n} {stage}" for n in range(289)
+              for stage in ("text", "style", "steady", "clear")]
+    return labels, """
+use ratatui_core::{terminal::Terminal,backend::TestBackend,style::{Style,Color}};
+fn main() {
+    let mut t = Terminal::new(TestBackend::new(32,9)).unwrap();
+    for n in 0..=288 {
+        for stage in 0..4 {
+            let done = t.draw(|f| {
+                let style = if stage == 0 { Style::default() } else { Style::default().fg(Color::Red) };
+                if stage != 3 {
+                    for i in 0..n {
+                        let p = (i*73+17)%288;
+                        f.buffer_mut().set_string(p%32,p/32,"x",style);
+                    }
+                }
+            }).unwrap();
+            let snapshot = done.buffer.clone();
+            print!("{}|",done.count);
+            for c in &done.buffer.content {
+                print!("{}{}",c.symbol(),if c.fg == Color::Red { "r" } else { "-" });
+            }
+            assert_eq!(&snapshot,t.backend().buffer());
+            println!();
+        }
+    }
+}
+""", """
+import ktui from "../..";
+fn paint(f: ktui::Frame&, n: i64, stage: i64) {
+    let style = if stage == 0 { ktui::style() } else { ktui::styled(ktui::Color.Red) };
+    if stage != 3 {
+        for i in n {
+            let p = (i*73+17)%288;
+            f.buffer.set_string(p%32,p/32,"x",style);
+        }
+    }
+}
+fn main() {
+    var b = ktui::TestBackend { .. };
+    b.test_backend(32,9);
+    var t = ktui::Terminal { .. };
+    t.terminal_for(b);
+    defer t.restore();
+    var ansi = ktui::Terminal { .. };
+    ansi.terminal(32,9);
+    defer ansi.restore();
+    for n in 289 {
+        for stage in 4 {
+            assert(t.draw_cells_to(b) { f => paint(f,n,stage); });
+            assert(ansi.draw() { f => paint(f,n,stage); });
+            let done = t.completed_frame();
+            assert(done.buffer.content[..288] == b.screen.content[..288]);
+            assert(done.buffer.content[..288] == ansi.completed_frame().buffer.content[..288]);
+            assert(done.count == ansi.completed_frame().count);
+            var out: u8[>..] = [];
+            format(out,done.count,"|");
+            for c in done.buffer.content[..288] {
+                out.append(c.symbol);
+                out.push(if c.style.fg == ktui::Color.Red { 'r' } else { '-' });
+            }
+            print(out);
+        }
+    }
+}
+"""
+
+
 def viewports(*, stream=False):
     """Trace inline lifecycle against a real Terminal<TestBackend>."""
     stages = ("open","draw","insert","redraw","height","paint","clear","restore","resize")
@@ -4314,7 +4384,7 @@ def main():
     def widget_container():
         return container_frames(upstream)
 
-    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, wide_ratios, fixed_ratios, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, ascii_buffers, wide_buffers, backends, viewports, streamed_viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, owned_text, line_composer, text_display, text_windows, paragraphs, paragraph_edges, paragraph_scroll,
+    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, wide_ratios, fixed_ratios, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, ascii_buffers, wide_buffers, backends, sparse_frames, viewports, streamed_viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, owned_text, line_composer, text_display, text_windows, paragraphs, paragraph_edges, paragraph_scroll,
               gauges, indicator_edges, bar_edges, widgets, block_titles, border_edges, chart_edges, chart_overlays, canvas_segments, canvas_fills, canvas_circles, calendars, calendar_events, applications, advanced_widget, color_explorer, release_header, github, widget_container, input_apps, custom_buttons, table_app, tea_app, scrollbars, todo, gauge_app, hyperlink, inline_app, inline_resizable, canvas_app, mouse_drawing, chart_app, error_apps, colors_rgb, constraint_explorer, constraints_app, demo_app, demo2_app, flex_app, surface_app, dense_layouts)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", action="append", choices=[s.__name__ for s in suites],

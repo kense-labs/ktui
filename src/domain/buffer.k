@@ -496,11 +496,12 @@ fn track_write(state: DiffTracker&, previous: const Buffer&, index: i64, width: 
     }
 }
 
-// With no continuation chunks, only the first byte of a one-byte
-// symbol participates in equality. Tail offsets and widths are unused.
+// Compare only the live byte of a one-byte symbol. Include even inactive
+// tail metadata because a matching slot is reused in the completed frame.
 fn identical_single_byte(a: const Cell&, b: const Cell&) -> bool {
     return a.symbol.len == 1 && b.symbol.len == 1 && a.symbol[0] == b.symbol[0] &&
         a.chunks == 0 && b.chunks == 0 && a.skip == b.skip &&
+        a.extra == b.extra && a.extended_width == b.extended_width &&
         a.diff_option == CellDiffOption.None && b.diff_option == CellDiffOption.None &&
         a.style == b.style;
 }
@@ -510,10 +511,54 @@ fn plain_ascii(cell: const Cell&) -> bool {
         cell.chunks == 0 && !cell.skip && cell.diff_option == CellDiffOption.None;
 }
 
+// Physical cell changes for a successful frame commit. Even a change
+// with no visible output (e.g. an explicit style reset) must be copied.
+let MAX_FRAME_EDITS = 128;
+struct BufferEdits {
+    full: bool = true,
+    indices: u32[..MAX_FRAME_EDITS] = [],
+}
+
+enum EditTracking {
+    Off,
+    Record { edits: BufferEdits& },
+}
+
+// Only a completed scan may authorize a partial snapshot. A failed
+// callback or an interrupted scan leaves the full-copy default intact.
+fn begin_tracking(tracking: EditTracking) -> bool {
+    match tracking {
+        Record payload => {
+            var target = payload;
+            target.edits.indices.clear();
+            target.edits.full = true;
+            return true;
+        },
+        Off => { return false; },
+    }
+}
+
+fn record_change(tracking: EditTracking, index: i64) -> bool {
+    match tracking {
+        Record payload => {
+            var target = payload;
+            if target.edits.indices.len == MAX_FRAME_EDITS { return false; }
+            target.edits.indices.push(index as u32);
+            return true;
+        },
+        Off => { return false; },
+    }
+}
+
 fn try_each_diff<F>(previous: const Buffer&, current: const Buffer&) -> bool {
+    return previous.scan_diff(current,EditTracking.Off,F);
+}
+
+fn scan_diff<F>(previous: const Buffer&, current: const Buffer&, tracking: EditTracking) -> bool {
     let full = !previous.valid || previous.area != current.area;
     var tracker = DiffTracker { .. };
     let count = current.area.area();
+    var sparse = tracking.begin_tracking() && !full && current.used == count && previous.used == count;
     var pos = 0;
     while pos < count {
         // force_until never exceeds covered. At an aligned boundary a
@@ -526,6 +571,7 @@ fn try_each_diff<F>(previous: const Buffer&, current: const Buffer&) -> bool {
                     continue;
                 }
                 if !plain_ascii(current.content[pos]) || (!full && !plain_ascii(previous.content[pos])) { break; }
+                if sparse { sparse = tracking.record_change(pos); }
                 if full || current.content[pos].symbol[0] != previous.content[pos].symbol[0] ||
                     !same_cell_style(current.content[pos].style,previous.content[pos].style) {
                     let point = current.pos_of(pos);
@@ -536,6 +582,9 @@ fn try_each_diff<F>(previous: const Buffer&, current: const Buffer&) -> bool {
             tracker.old_cursor = pos;
             if pos == count { break; }
         }
+        // The general scanner can skip or revisit continuation cells.
+        // Preserve them and any glyph storage with a complete snapshot.
+        sparse = false;
         let i = pos;
         let value = current.diff_at(i);
         if value.skip_update() { pos++; continue; }
@@ -592,6 +641,15 @@ fn try_each_diff<F>(previous: const Buffer&, current: const Buffer&) -> bool {
             if !F(current.make_update(location.x,location.y,value)) { return false; }
         }
     }
+    if sparse {
+        match tracking {
+            Record payload => {
+                var target = payload;
+                target.edits.full = false;
+            },
+            Off => {},
+        }
+    }
     return true;
 }
 
@@ -617,6 +675,13 @@ fn copy_buffer(destination: Buffer&, source: const Buffer&) {
     if existing < source.used { destination.content.append(source.content[existing..source.used]); }
     destination.used = source.used;
     destination.valid = true;
+}
+
+// Consume the scan result only for the same pair of unmodified buffers.
+// Full snapshots also relocate the tail storage used by long graphemes.
+fn copy_buffer(destination: Buffer&, source: const Buffer&, edits: const BufferEdits&) {
+    if edits.full { destination.copy_buffer(source); return; }
+    for index in edits.indices { destination.content[index] = source.content[index]; }
 }
 
 fn clear_cut_wide_edges(buf: Buffer&, region: Rect) {
