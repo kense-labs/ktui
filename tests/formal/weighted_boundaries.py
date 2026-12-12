@@ -1,5 +1,6 @@
 """Compare exact Ratio semantics and the decimal coefficients emitted by Ratatui."""
 import argparse
+import json
 from fractions import Fraction
 from pathlib import Path
 import subprocess
@@ -106,6 +107,29 @@ def check_recording(inputs, groups, frames, directory, count):
     print(f"recorded reference: {len(rows)} non-optimal first frames, {len(failures)} failed replays")
 
 
+def check_space_evenly_tie(directory, cases, groups, frames):
+    # At 41 * 139 / 200, the first Fill lands on a rounding threshold.
+    # Keep the exhausted replay and the independent sample separate.
+    record = json.loads((directory / "space-evenly.json").read_text(encoding="utf-8"))
+    labels = parity.weighted_boundaries()[0]
+    i = record["index"]
+    if (record["revision"] != parity.REV or record["suite"] != "weighted_boundaries"
+            or record["total"] != len(labels) or i != 682 or record["label"] != labels[i]
+            or record["ktui"] != frames[i]):
+        raise ValueError("SpaceEvenly witness does not describe the current input and output")
+    full, isolated = record["full"], record["isolated"]
+    if (len(full) != 33 or len(isolated) != 6 or frames[i] in full
+            or frames[i] in isolated[:-1] or frames[i] != isolated[-1]):
+        raise ValueError("SpaceEvenly replay histories changed")
+    n, _, _, width = cases[i]
+    rules = groups[i].splitlines()[1:]
+    for row in set(full + isolated):
+        status = ties.check(ties.prepare(rules, n), width, row)
+        if status != (sat if row == frames[i] else unsat):
+            raise ValueError(f"unexpected SpaceEvenly certificate for {row}: {status}")
+    print("SpaceEvenly 682: 32 replays missed, independent replay 5 matched the certified frame")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("upstream", type=Path)
@@ -138,6 +162,7 @@ def main():
     decimal_witnesses.check("weighted_boundaries", raw_failures, frames)
     print(f"captured decimals: {len(frames)-len(raw_failures)}/{len(frames)} emitted frames certified, rejected {raw_failures}")
     directory = parity.TESTS / "audits/f711172-weighted-boundaries"
+    check_space_evenly_tie(directory, cases, groups, frames)
     if displaced != [661, 721, 724, 727]:
         raise ValueError(f"unexpected decimal rejections after projection: {displaced}")
     between_projection.check_replays(directory, "weighted_boundaries", parity.weighted_boundaries()[0], frames, 45)

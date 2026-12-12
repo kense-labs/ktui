@@ -32,4 +32,8 @@ fn bench(mode: i64, frames: i64) {
     print(names[mode], " ns/frame=", elapsed / frames, " bytes/frame=", bytes / frames);
 }
 
-fn main() { for mode in 3 { bench(mode, 200); } }
+fn main() {
+    var frames = 200;
+    for arg in args() { if arg == "--long" { frames = 2500; } }
+    for mode in 3 { bench(mode,frames); }
+}

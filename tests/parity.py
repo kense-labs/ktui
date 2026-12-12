@@ -1755,6 +1755,97 @@ fn main() {
 """ % inputs
 
 
+def ascii_buffers():
+    """Check transitions into and out of aligned runs at nonzero origins."""
+    rows = ["        ", "01234567", "~123456!", "0123AB67", "0123456!",
+            "a界bcdef", "abc界def", "abcdef界", "abc❤️def", "abc界"+"\u0301"*24+"def"]
+    modes = ["plain", "fg", "bg", "bold", "skip", "always", "forced", "reverse"]
+    states = [f"{row!r} {mode}" for row in rows for mode in modes]
+    labels = [f"{a} -> {b}" for a in states for b in states]
+    inputs = json.dumps(rows,ensure_ascii=False)
+    return labels, """
+use ratatui_core::{buffer::{Buffer,CellDiffOption},layout::Rect,style::{Color,Modifier,Style}};
+""" + RUST_COLOR + """
+fn main() {
+    let mut states = Vec::new();
+    for text in %s {
+        for mode in 0..8 {
+            let mut b = Buffer::empty(Rect::new(7,9,8,2));
+            b.set_string(7,9,text,Style::default());
+            b.set_string(7,10,"abcdefgh",Style::default());
+            let style = match mode {
+                1 => Style::default().fg(Color::Indexed(29)),
+                2 => Style::default().bg(Color::Blue),
+                3 => Style::default().add_modifier(Modifier::BOLD),
+                7 => Style::default().add_modifier(Modifier::REVERSED),
+                _ => Style::default(),
+            };
+            for i in [0,7,8,15] { b.content[i].set_style(style); }
+            match mode {
+                4 => { b.content[2].set_diff_option(CellDiffOption::Skip); }
+                5 => { b.content[8].set_diff_option(CellDiffOption::AlwaysUpdate); }
+                6 => { b.content[9].set_diff_option(CellDiffOption::ForcedWidth(3.try_into().unwrap())); }
+                _ => {}
+            }
+            states.push(b);
+        }
+    }
+    for a in &states {
+        for b in &states {
+            for (x,y,c) in a.diff_iter(b) {
+                print!("{x},{y}:{}:{},{},{}|",c.symbol(),color(c.fg),color(c.bg),c.modifier.bits());
+            }
+            println!(".");
+        }
+    }
+}
+""" % inputs, """
+import ktui from "../..";
+""" + K_COLOR + """
+fn state(text: const u8[:], mode: i64) -> ktui::Buffer {
+    var b = ktui::buffer(ktui::rect(7,9,8,2));
+    b.set_string(7,9,text,ktui::style());
+    b.set_string(7,10,"abcdefgh",ktui::style());
+    let style = match mode {
+        1 => ktui::styled(ktui::Color.Indexed { index: 29 }),
+        2 => ktui::style().on(ktui::Color.Blue),
+        3 => ktui::style().bold(),
+        7 => ktui::add_modifier(ktui::style(),ktui::REVERSED),
+        _ => ktui::style(),
+    };
+    for i in [0,7,8,15] { b.content[i].style = style; }
+    match mode {
+        4 => b.content[2].set_diff_option(ktui::CellDiffOption.Skip),
+        5 => b.content[8].set_diff_option(ktui::CellDiffOption.AlwaysUpdate),
+        6 => b.content[9].set_diff_option(ktui::CellDiffOption.ForcedWidth { width: 3 }),
+        _ => {},
+    }
+    return b;
+}
+fn main() {
+    let rows = %s;
+    for from in rows {
+        for i in 8 {
+            let a = state(from,i);
+            for to in rows {
+                for j in 8 {
+                    let b = state(to,j);
+                    var out: u8[>..] = [];
+                    a.each_diff(b) { c =>
+                        format(out,c.x,",",c.y,":",c.cell.symbol);
+                        for part in c.tail { out.append(part.symbol); }
+                        let s = c.cell.style;
+                        format(out,":",color(s.fg),",",color(s.bg),",",s.effective_modifiers(),"|");
+                    };
+                    print(out,".");
+                }
+            }
+        }
+    }
+}
+""" % inputs
+
+
 def canvas_circles():
     centers = [(0.,0.),(2.,2.),(1.25,1.75),(-1.,3.),(4.1,0.2),(2.,6.),(-10000.,2.)]
     radii = [0.,0.0000001,0.25,0.5,1.,1.25,2.,-2.,3.5,5.,10000.,1.0e10]
@@ -4223,7 +4314,7 @@ def main():
     def widget_container():
         return container_frames(upstream)
 
-    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, wide_ratios, fixed_ratios, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, wide_buffers, backends, viewports, streamed_viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, owned_text, line_composer, text_display, text_windows, paragraphs, paragraph_edges, paragraph_scroll,
+    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, wide_ratios, fixed_ratios, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, ascii_buffers, wide_buffers, backends, viewports, streamed_viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, owned_text, line_composer, text_display, text_windows, paragraphs, paragraph_edges, paragraph_scroll,
               gauges, indicator_edges, bar_edges, widgets, block_titles, border_edges, chart_edges, chart_overlays, canvas_segments, canvas_fills, canvas_circles, calendars, calendar_events, applications, advanced_widget, color_explorer, release_header, github, widget_container, input_apps, custom_buttons, table_app, tea_app, scrollbars, todo, gauge_app, hyperlink, inline_app, inline_resizable, canvas_app, mouse_drawing, chart_app, error_apps, colors_rgb, constraint_explorer, constraints_app, demo_app, demo2_app, flex_app, surface_app, dense_layouts)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", action="append", choices=[s.__name__ for s in suites],

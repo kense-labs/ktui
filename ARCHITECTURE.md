@@ -35,7 +35,7 @@
 - **逐行排版**。领域层的 [LineComposer](src/domain/reflow.k) 读取 Text，按逻辑行复用换行区间数组，用游标恢复后续视觉行。字素切片只在 next_line 的回调中借出。[表现层](src/presentation/paragraph.k) 将 WrappedLine 绘制到 Buffer 或 Frame。段落绘制共用换行算法，未换行段落仍可直接裁剪可见前缀。
 - **纯文本转换**。[领域层](src/domain/text_display.k)处理片段、单行、逻辑行和掩码的纯文本表示。应用可以传入写入函数定义业务值的格式。临时字节由转换函数持有，回调可直接绘制借用视图，也可复制到 OwnedText。领域层无需依赖终端或组件。
 - **文本所有权**。[OwnedText](src/domain/owned_text.k) 在领域层持有 UTF-8 字节、片段区间、行起点和样式。扩容后通过偏移量创建借用视图，视图仅在回调中使用。领域层的 with_text_window 负责裁剪逻辑行和换算片段下标。表现层按缓冲区可见高度请求视图，复用 Text 绘制路径。组件树借用文档本身，每次绘制重新读取内容。
-- **文本与屏幕**。[Buffer](src/domain/buffer.k) 持有单元格和长字素尾部数据，负责跨缓冲区复制与差异计算。组件只通过缓冲区操作写入内容。宽字符的后续单元格、样式与尾部数据必须随同一字素更新。
+- **文本与屏幕**。[Buffer](src/domain/buffer.k) 持有单元格和长字素尾部数据，负责跨缓冲区复制与差异计算。组件只通过缓冲区操作写入内容。宽字符的后续单元格、样式与尾部数据必须随同一字素更新。前后帧扫描位置对齐且越过旧字形覆盖范围时，领域层可直接比较单字节符号并提交可打印 ASCII 的变化。遇到宽字符、续格或特殊更新策略时切回通用扫描。后端沿用同一个按序回调。
 - **集合导航**。[ListState 和 TableState](src/domain/navigation.k) 管理选择、偏移和跟随末项。列表与表格从实际内容计算维度后调用 `reconcile`。领域中的 [measured_bounds](src/domain/scrolling.k) 通过测量回调获取内容高度和实际占用高度，无需了解行、边距或具体组件。表格的数据列数和布局列数可以不同，分别约束所选列与水平偏移。
 - **日历**。[Date 与 CalendarEventStore](src/domain/calendar.k) 表达日期运算与事件样式。[add_today_with](src/application/calendar.k) 从传入的时钟取得日期，失败时保持事件集合不变。默认 [add_today](src/infrastructure/clock.k) 绑定本地时钟。[Monthly](src/presentation/calendar.k) 只使用传入的日期和事件。
 - **终端会话**。[Terminal](src/application/terminal.k) 管理当前缓冲区、已提交缓冲区、待提交光标和帧编号。[Frame](src/domain/frame.k) 借用当前绘制数据。提交成功后才能推进已完成帧，后端拒绝时保留上次提交的内容和光标，下一次提交重绘。

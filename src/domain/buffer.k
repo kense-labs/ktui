@@ -496,18 +496,43 @@ fn track_write(state: DiffTracker&, previous: const Buffer&, index: i64, width: 
     }
 }
 
+// With no continuation chunks, only the first byte of a one-byte
+// symbol participates in equality. Tail offsets and widths are unused.
+fn identical_single_byte(a: const Cell&, b: const Cell&) -> bool {
+    return a.symbol.len == 1 && b.symbol.len == 1 && a.symbol[0] == b.symbol[0] &&
+        a.chunks == 0 && b.chunks == 0 && a.skip == b.skip &&
+        a.diff_option == CellDiffOption.None && b.diff_option == CellDiffOption.None &&
+        a.style == b.style;
+}
+
+fn plain_ascii(cell: const Cell&) -> bool {
+    return cell.symbol.len == 1 && cell.symbol[0] >= 32 && cell.symbol[0] < 127 &&
+        cell.chunks == 0 && !cell.skip && cell.diff_option == CellDiffOption.None;
+}
+
 fn try_each_diff<F>(previous: const Buffer&, current: const Buffer&) -> bool {
     let full = !previous.valid || previous.area != current.area;
     var tracker = DiffTracker { .. };
     let count = current.area.area();
     var pos = 0;
     while pos < count {
-        // Advance both scanners together over unchanged ASCII runs.
-        if !full && tracker.old_cursor == pos && pos >= tracker.covered {
-            while pos < count && current.content[pos].symbol.len == 1 &&
-                current.content[pos].chunks == 0 &&
-                current.content[pos].diff_option == CellDiffOption.None &&
-                current.content[pos] == previous.content[pos] { pos++; }
+        // force_until never exceeds covered. At an aligned boundary a
+        // printable ASCII write replaces one column, advances both scanners
+        // and cannot expose a wide tail. Rejoin the general path in place.
+        if full || (tracker.old_cursor == pos && pos >= tracker.covered) {
+            while pos < count {
+                if !full && identical_single_byte(current.content[pos],previous.content[pos]) {
+                    pos++;
+                    continue;
+                }
+                if !plain_ascii(current.content[pos]) || (!full && !plain_ascii(previous.content[pos])) { break; }
+                if full || current.content[pos].symbol[0] != previous.content[pos].symbol[0] ||
+                    !same_cell_style(current.content[pos].style,previous.content[pos].style) {
+                    let point = current.pos_of(pos);
+                    if !F(current.make_update(point.x,point.y,current.content[pos])) { return false; }
+                }
+                pos++;
+            }
             tracker.old_cursor = pos;
             if pos == count { break; }
         }
