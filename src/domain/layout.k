@@ -337,9 +337,15 @@ fn solve_layout(layout: Layout, target: Rect) -> Rect[>..] {
     let area = target.inner(layout.margin);
     let axis = layout.direction == Direction.Horizontal;
     let extent = if axis { area.right() as i64 - area.x } else { area.bottom() as i64 - area.y };
+    // Both endpoints are bounded by the same coordinate, even with
+    // overlap. Preserve the cross axis and skip all constraint allocation.
+    if extent == 0 {
+        result.resize(count,layout_rect(area,axis,0,0));
+        return result;
+    }
     let legacy = layout.flex == Flex.Legacy;
     let spacing = if layout.spacing < -32767 { -32767 } else if layout.spacing > 32767 { 32767 } else { layout.spacing };
-    if spacing < 0 && extent > 0 && spacing <= -extent && supports_full_overlap(layout,extent) {
+    if spacing <= -extent && supports_full_overlap(layout,extent) {
         result.resize(count,layout_rect(area,axis,0,extent));
         return result;
     }
@@ -468,7 +474,7 @@ fn solve_layout(layout: Layout, target: Rect) -> Rect[>..] {
     // Legacy assigns the remainder above. Its ordered allocation is valid
     // only if every pane still fits after that growth and each overlap.
     let check_edges = if legacy { count >= 3 } else { count == 2 || left > 0.0 || isolated };
-    if gap < 0.0 && count >= 2 && extent > 0 && check_edges {
+    if gap < 0.0 && count >= 2 && check_edges {
         // A pair can spend its entire budget and still overrun an edge
         // when overlap exceeds one pane. Check it even with no slack.
         // Alignment can move the last pane outside the viewport even

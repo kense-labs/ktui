@@ -130,6 +130,8 @@ After `init`, the terminal reports clicks, drags, scrolling and focus changes. C
 
 On POSIX and Windows, `poll_event_checked` skips queued mouse and focus reports that the current session has disabled. It keeps the original timeout and continues to the next eligible event. Capture setters return `false` outside an active session. Use one input reader and restore nested sessions in reverse order. In-memory terminals leave native subscriptions unchanged.
 
+A nested fullscreen session reuses the active alternate screen. After closing the inner session, draw the outer frame again. The first native draw repaints the viewport even if its content is unchanged. Subsequent frames use cell differences as usual.
+
 ### Extended keyboard input
 
 On a POSIX terminal that supports the kitty keyboard protocol, call `terminal.set_extended_keyboard(true)` after initialization. This requests unambiguous escape sequences, event types and escape encoding for all keys. A successful write does not confirm support. Repeating the call has no effect. Disable it with `set_extended_keyboard(false)` or let `restore` pop the mode. Windows uses native console records and returns `false` when asked to enable this VT mode.
@@ -358,11 +360,13 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 | Windows 11 x64 | 8 console tests, 15 regressions, 5 compile checks, 13 snapshots and 4 lifetime checks passed |
 | POSIX end-to-end | 69 scenarios each on macOS and Linux ARM64 |
 | Layout fixtures | 760 matched |
-| Formal verification | 370 model obligations passed. Layout certificates cover 161,675 inputs cumulatively |
+| Formal verification | 377 model obligations passed. Layout certificates cover 161,675 inputs cumulatively |
+
+When the available width of a horizontal split or the height of a vertical split is zero, all panes and spacers share the same origin. The solver preserves the other dimension and skips constraint allocation. See the [benchmark](PARITY.md#分割方向长度为零).
 
 A targeted paragraph and widget run matched all 37,604 inputs across 17 suites on the first run. This includes 14,904 paragraph cases covering alignment, wrapping, Unicode and scrolling. Unwrapped paragraphs render the visible prefix without allocating a glyph array for the whole line. See the [benchmark](PARITY.md#段落换行性能).
 
-The terminal and application regression run matched all 12,193 inputs across 14 suites on the first run. It covered backends, viewports, row insertion and interactive examples.
+The latest targeted run matched all 42,580 inputs across 17 suites on the first run. It covered geometry, pair layouts, overlap, backends, viewports, row insertion and interactive examples.
 
 An earlier targeted run matched 40,771 of 40,880 inputs across 13 suites on the first run. All 109 differences matched on replay, including three full application frames. The joint optimality audit failed. All 106 K layouts and 104 upstream layouts passed. The [two upstream exceptions](tests/audits/f711172-zero-runs/mixed-fills) were zero-weight layouts.
 
