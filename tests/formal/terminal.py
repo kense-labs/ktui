@@ -388,3 +388,36 @@ prove("mouse and focus filters preserve key, resize and paste events",
 prove("disabled reports cannot reach the next consumer",
       [Or(And(is_focus,Not(focus)),And(event_kind == 1,Or(Not(mouse),And(detail == 3,Not(motion)))))],
       Not(deliver))
+
+# DECSET 1049 selects a buffer without stacking it. Only the session
+# that switches buffers can issue DECRST 1049. Fixed/inline sessions
+# carry the inherited screen through arbitrary nesting.
+outer_alt, full, grand_full = Bools("outer_alt full grand_full")
+enter = And(full, Not(outer_alt))
+in_child = Or(outer_alt, full)
+grand_enter = And(grand_full, Not(in_child))
+in_grandchild = Or(in_child, grand_full)
+back_child = And(in_grandchild, Not(grand_enter))
+back_outer = And(back_child, Not(enter))
+prove("nested sessions never switch to the alternate screen twice", [],
+      Not(And(enter,grand_enter)))
+prove("closing descendants restores the inherited screen at each level", [],
+      And(back_child == in_child,back_outer == outer_alt))
+
+# Model a drawable column on a shared screen. Memory writes and a
+# cancelled callback do not consume the pending native repaint.
+cached, desired, physical = Ints("cached desired physical")
+attempt = And(active,Not(memory),accepted)
+baseline_valid, cursor_known, write_ok = Bools("resume_valid resume_cursor resume_write")
+can_diff = And(baseline_valid, Not(attempt))
+dirty = Or(Not(can_diff), cached != desired)
+after_resume = If(And(attempt,dirty,write_ok),desired,physical)
+pending = Not(attempt)
+valid_after = If(attempt, write_ok, baseline_valid)
+known_after = If(attempt, write_ok, cursor_known)
+prove("unchanged parent content replaces child output on resume",
+      [attempt, write_ok, cached == desired, physical != desired], after_resume == desired)
+prove("cancelled and memory frames leave the native repaint pending",
+      [Or(memory,Not(accepted))], And(pending,after_resume == physical))
+prove("failed resumed output requires a complete native retry",
+      [attempt,Not(write_ok)], And(Not(valid_after), Not(known_after)))

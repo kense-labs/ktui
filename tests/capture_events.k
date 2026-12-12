@@ -37,6 +37,26 @@ fn main() {
     match focus { FocusGained => {}, _ => { assert(false); }, }
     assert(nested.try_restore());
     expect_char('b');
+    assert(t.set_mouse_motion(true));
+    assert(t.draw() { frame => frame.render_widget("PARENT"); });
+    assert(ktui::native_write("NEST") == 1);
+    assert(nested.init_with_options(ktui::fixed_options(ktui::rect(0,0,8,1))));
+    var inner = ktui::Terminal { .. };
+    assert(inner.init());
+    assert(inner.draw() { frame => frame.render_widget("INNER"); });
+    assert(inner.try_restore());
+    assert(nested.try_restore());
+    var memory = ktui::Terminal { .. };
+    memory.terminal(8,1);
+    assert(memory.draw() { frame => frame.render_widget("MEM"); });
+    assert(memory.try_restore());
+    assert(!t.try_draw() { frame => false });
+    assert(ktui::native_write("RESUME") == 1);
+    assert(t.draw() { frame => frame.render_widget("PARENT"); });
+    assert(t.output.len > 0);
+    assert(t.draw() { frame => frame.render_widget("PARENT"); });
+    assert(t.output.len == 0);
+    assert(t.set_mouse_motion(false));
     assert(t.set_mouse_motion(true) && t.set_focus_capture(true));
     expect_mouse(ktui::MouseEventKind.Moved);
     let lost,received = ktui::poll_event(2000);

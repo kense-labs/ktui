@@ -61,7 +61,12 @@ def capture_events(directory):
                    ignored+b"b"+move+b"\x1b[O"+move+b"\x1b[<64;3;4M")
         assert os.write(master,payload) == len(payload)
         out = read_until(master,process,lambda data: b"DRAIN" in data)
-        assert out.count(b"\x1b[?1003h") == 2 and out.count(b"\x1b[?1003l") == 2
+        nested, resumed = out.split(b"NEST")[1].split(b"RESUME")
+        assert b"INNER" in nested and b"\x1b[?1049" not in nested
+        assert b"\x1b[?1003l" in nested and b"\x1b[?1003h" in nested
+        assert nested.rfind(b"\x1b[?25l") > nested.rfind(b"\x1b[?25h")
+        assert resumed.count(b"PARENT") == 1 and b"\x1b[?25l" in resumed
+        assert out.count(b"\x1b[?1003h") == 4 and out.count(b"\x1b[?1003l") == 4
         os.write(master,ignored*4)
         read_until(master,process,lambda data: b"TIMEOUT" in data,timeout=2)
         os.write(master,ignored+b"q")

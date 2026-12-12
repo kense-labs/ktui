@@ -14,7 +14,12 @@ extern fn native_read_captured(kind: i32&, code: u32&, value: u32&, modifiers: u
 
 fn publish_capture(t: const Terminal&) {
     if !t.testing {
-        input_capture = InputCapture { true,t.mouse_capture,t.mouse_motion,t.focus_capture,t.paste_capture };
+        input_capture = InputCapture {
+            alternate: t.previous_capture.alternate || t.is_fullscreen(),
+            visible: t.cursor_visible, cursor: t.cursor_position,
+            managed: true, mouse: t.mouse_capture, motion: t.mouse_motion,
+            focus: t.focus_capture, paste: t.paste_capture,
+        };
     }
 }
 

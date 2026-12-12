@@ -128,7 +128,14 @@ fn main() {
     });
     let pos, known = ktui::cursor_position();
     assert(known && pos == ktui::Position { 8,1 });
+    var child = ktui::Terminal { .. };
+    assert(child.init());
+    assert(child.draw() { frame => frame.render_widget("CHILD"); });
+    assert(child.try_restore());
+    let resumed, valid = ktui::cursor_position();
+    assert(valid && resumed == ktui::Position { 8,1 });
     assert(t.draw() { frame => frame.render_widget("ktui 界"); });
+    assert(t.output.len > 0);
     assert(!t.cursor_visible && t.frame_count == 2);
     assert(t.draw() { frame => frame.render_widget("ktui 界"); });
     assert(t.output.len == 0);

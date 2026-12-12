@@ -38,7 +38,7 @@
 
 ## 输入捕获与会话边界
 
-应用层的 [Terminal](src/application/terminal.k) 保存当前捕获选项，并用 `InputCapture` 记录外层会话设置。[原生终端](src/infrastructure/terminal.k) 成功写入控制序列后才发布新设置。内存终端仅更新自身状态。嵌套会话按后进先出顺序恢复鼠标、移动、焦点和括号粘贴模式。
+应用层的 [Terminal](src/application/terminal.k) 保存当前捕获选项，并用 `InputCapture` 记录外层会话设置。[原生终端](src/infrastructure/terminal.k) 成功写入控制序列后才发布新设置。内存终端仅更新自身状态。嵌套会话按后进先出顺序恢复鼠标、移动、焦点和括号粘贴模式，以及光标可见性和可见光标位置。只有切入备用屏幕的会话负责切回主屏幕。固定视口和行内视口也会传递当前屏幕状态。内层退出后，基础设施层在外层下次原生提交前将差量基线标记为无效，内存绘制和取消的绘制不会消耗该请求。
 
 [输入适配器](src/infrastructure/input.k) 由单个标准输入读取者使用。每次轮询将当前捕获选项传给 [C 适配器](src/infrastructure/native.c)。POSIX 先解析完整报告，Windows 在组合 UTF-16 代理对之前过滤记录。两者都沿用本次轮询的截止时间。[领域事件](src/domain/event.k) 保持独立于终端协议。
 
