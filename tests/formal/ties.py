@@ -61,7 +61,7 @@ fn main() {
     return rust,k
 
 
-def prepare(rules, panes=3, *, terms=None):
+def prepare(rules, panes=3, *, terms=None, tight=None):
     solver = SolverFor("QF_LRA")
     solver.set(timeout=5000)
     points = [Real(f"x{i}") for i in range(2*panes+2)]
@@ -94,6 +94,8 @@ def prepare(rules, panes=3, *, terms=None):
             if not eq:
                 solver.add(y >= 0)
         else:
+            if tight is not None and Fraction(weight) >= 10_000_000:
+                tight.append(residual == 0)
             w = RealVal(weight)
             penalty = Real(f"p{n}")
             solver.add(w > 0, y <= w, y >= (-w if eq else 0),
@@ -105,7 +107,13 @@ def prepare(rules, panes=3, *, terms=None):
     return solver,points,Sum(cost)-Sum(bound),endpoint_slope
 
 
-def check(problem, width, frame, *, witnesses=None):
+def tight_targets(rules, panes):
+    # Large Fill(0) systems have many interchangeable gap constraints
+    # and pairwise penalties with tiny coefficients.
+    return [] if panes >= 8 and any("0.000001" in line for line in rules) else None
+
+
+def check(problem, width, frame, *, witnesses=None, tight=None):
     solver,points,duality_gap,endpoint_slope = problem
     solver.push()
     solver.add(points[-1] == 100*width, duality_gap <= -100*width*endpoint_slope)
@@ -122,6 +130,19 @@ def check(problem, width, frame, *, witnesses=None):
             raise ValueError(frame)
     for point,cell in zip(points,[x for x,_ in ordered]+[sum(ordered[-1])]):
         solver.add(point*2 >= 200*cell-101, point*2 < 200*cell+99)
+    # A satisfying assignment with additional primal equalities still
+    # has to attain the original dual bound. Never infer infeasibility
+    # from this restricted search. Drop the hints before checking again.
+    if tight:
+        solver.push()
+        solver.add(*tight)
+        status = solver.check()
+        if status == sat and witnesses is not None:
+            witnesses.append(solver.model())
+        solver.pop()
+        if status == sat:
+            solver.pop()
+            return sat
     active = solver
     status = solver.check()
     if status == unknown:
@@ -144,9 +165,10 @@ def check_pair(rules, panes, width, native, reference):
     # same bound, even when it rounds to different cells. Fix only the dual
     # slopes. No native coordinates or penalties constrain the second frame.
     terms = []
-    problem = prepare(rules, panes, terms=terms)
+    tight = tight_targets(rules, panes)
+    problem = prepare(rules, panes, terms=terms, tight=tight)
     witnesses = []
-    first = check(problem, width, native, witnesses=witnesses)
+    first = check(problem, width, native, witnesses=witnesses, tight=tight)
     if first == sat:
         solver, _, _, endpoint = problem
         model = witnesses[0]
@@ -182,9 +204,10 @@ def certify(cases,groups,rows,progress=0):
         endpoint[2] = "0"
         rules[1] = " ".join(endpoint)
         if rules != previous:
-            problem = prepare(rules,panes)
+            tight = tight_targets(rules, panes)
+            problem = prepare(rules,panes,tight=tight)
             previous = rules
-        status = check(problem,width,row)
+        status = check(problem,width,row,tight=tight)
         if status != sat:
             raise ValueError(f"case {i} {mode} gap={gap} width={width} {row} {status}")
         if progress and i%progress == 0:

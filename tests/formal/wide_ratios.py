@@ -7,6 +7,7 @@ from pathlib import Path
 
 from z3 import sat, unsat
 import dense
+import decimal_witnesses
 import differences
 import between_projection
 import parity
@@ -121,6 +122,7 @@ def main():
     if rejected:
         raise ValueError(f"decimal model rejected {rejected}")
     print(f"certified {len(cases)} rational layouts with captured decimal coefficients")
+    decimal_witnesses.check("wide_ratios", displaced, frames)
     print(f"captured decimals: {len(frames)-len(displaced)}/{len(frames)} emitted frames certified, rejected {displaced}")
     directory = parity.TESTS / "audits/f711172-wide-ratios"
     if displaced != list(range(10, 378, 21)):
