@@ -103,6 +103,31 @@ fn check_layout_ties() {
         assert(layout.with_ties(ktui::LayoutTies.Rational).split(bounds)[1] == ktui::rect(5,10,5,2));
     }
 
+    // Both boundaries of a zero target are the same exact anchor at
+    // 150.495, even with a translated viewport and cached vertical split.
+    for zero in [ktui::constraint_max(0),ktui::length(0),ktui::ratio(0,7),ktui::percentage(0)] {
+        let cs = [ktui::ratio(40,200),ktui::ratio(103,200),zero];
+        let spec = ktui::vertical(cs).with_flex(ktui::Flex.SpaceAround).with_margin(1);
+        let viewport = ktui::rect(2,7,6,160);
+        let parts,spaces = spec.split_with_spacers(viewport);
+        assert(parts[2] == ktui::rect(3,159,4,0));
+        assert(spaces[2].height == 16 && spaces[3].height == 7);
+        assert(spec.split(viewport) == parts && spec.solve_layout(viewport) == parts);
+    }
+
+    // Moving the near edge alone would widen Max(2) to three cells.
+    let capped = [ktui::ratio(1,200),ktui::ratio(113,200),ktui::constraint_max(2)];
+    let around = ktui::horizontal(capped).with_flex(ktui::Flex.SpaceAround).with_spacing(1);
+    let bounded = around.split(ktui::rect(65512,2,23,3));
+    assert(bounded[2] == ktui::rect(65532,2,2,3));
+
+    // A common shift is still valid for a positive fixed span.
+    let moved = [ktui::ratio(1,200),ktui::ratio(85,200),ktui::constraint_max(2)];
+    let translated = around.with_constraints(moved);
+    let bounds = ktui::rect(0,0,81,1);
+    assert(translated.split(bounds)[2] == ktui::rect(71,0,2,1));
+    assert(translated.with_ties(ktui::LayoutTies.Rational).split(bounds)[2] == ktui::rect(72,0,2,1));
+
     // Adjust both endpoints of the last zero-width pane at the tie.
     let tail = [ktui::ratio(113,200),ktui::ratio(4,200),ktui::ratio(4,200),ktui::constraint_max(0)];
     let fixed = ktui::horizontal(tail).with_spacing(1);

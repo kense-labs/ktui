@@ -36,6 +36,7 @@ verify_ktui() {
     python3 tests/formal/fixed_ratios.py "$1"
     python3 tests/formal/overlap_ratios.py "$1"
     python3 tests/formal/aligned_projection.py "$1"
+    k run tests/formal/distributed_spans.k --debug
     python3 tests/formal/distributed_projection.py "$1"
     python3 tests/fixed_ratio_edges.py "$1"
     python3 tests/block_edges.py "$1"

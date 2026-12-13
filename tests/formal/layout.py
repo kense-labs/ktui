@@ -1029,6 +1029,36 @@ for divisor in range(1,25):
           [share >= 0, prefix >= 0, prefix <= divisor, denom > 0],
           And((denom%200)*divisor%200 == denom*divisor%200,
               (share%divisor)*prefix%divisor == share*prefix%divisor))
+# Both endpoints of a fixed target see the same distributed share.
+# Express them in 1/200 cells with a common positive denominator.
+lo, hi, unit, length = Ints("pair_lo pair_hi pair_unit pair_length")
+near, far = Ints("pair_near pair_far")
+paired = [lo >= 0, hi >= lo, unit >= 1, near >= 0, far >= near,
+          lo == (200*near+99)*unit, hi == (200*far+99)*unit]
+prove("two simultaneous ties span an integral fixed target", paired,
+      hi-lo == 200*unit*(far-near))
+prove("an integral target propagates a tie to its opposite endpoint",
+      paired[:-1]+[length >= 0, hi-lo == 200*length*unit],
+      hi == (200*(near+length)+99)*unit)
+prove("paired rounded endpoints retain the target length", paired,
+      (hi+101*unit)/(200*unit)-(lo+101*unit)/(200*unit) == far-near)
+a_shift,b_shift = Ints("pair_a_shift pair_b_shift")
+moves = [near >= 1, far >= near, far <= 65535,
+         a_shift >= 0, a_shift <= 1, b_shift >= 0, b_shift <= 1]
+trailing,base_cell = Ints("pair_trailing pair_base")
+delta = If(near == far,If(trailing == 1,0,a_shift),If(a_shift == b_shift,a_shift,0))
+prove("a nonterminal zero anchor follows its leading edge",
+      moves+[near == far,trailing == 0], And(near-delta == near-a_shift,far-delta == near-a_shift))
+prove("absolute hundredths preserve the translated span within u16 bounds",
+      moves+[base_cell >= 0,base_cell+far <= 65535],
+      And(100*(base_cell+far) <= 6553500,100*(base_cell+near) >= 0,
+          100*(base_cell+far)-100*(base_cell+near) == 100*(far-near)))
+prove("a trailing zero distributed anchor remains at its exact rounded cell",
+      moves+[near == far,trailing == 1], And(near-delta == near, far-delta == near))
+prove("a joint binary64 translation respects the fixed span and viewport",
+      moves, And(near-delta >= 0, far-delta <= 65535, (far-delta)-(near-delta) == far-near))
+prove("independent translations preserve size exactly when they agree", moves,
+      ((far-b_shift)-(near-a_shift) == far-near) == (a_shift == b_shift))
 lead_cell, lead_end = Ints("lead_cell lead_end")
 prove("a shifted leading edge preserves the opposite boundary",
       [lead_cell > 0, lead_cell <= lead_end, lead_end <= 65535],
