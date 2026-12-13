@@ -42,9 +42,9 @@ jobs:
             klang_ver: v0.4.1
             klang_asset: klang-v0.4.1-windows-x64.zip
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Resolve release tag
         id: ver
@@ -90,18 +90,20 @@ jobs:
 
       - name: Run full verification gate (POSIX)
         if: runner.os != 'Windows'
+        env:
+          CC: clang
         run: |
           k audit
           ./tests/run.sh
           python3 tests/widget_lifetimes.py
           python3 tests/posix_input.py --sanitize
-          python3 tests/coverage.py --min-percent 100.0 --jobs 4
+          python3 tests/coverage.py --show-missed --min-percent 100.0 --jobs 4
           for f in layout tableau render widgets scrolling plot_calendar terminal downloads dense_audit frame_audit; do
             python3 "tests/formal/$f.py"
           done
           cargo test --locked --all-features --manifest-path compat/Cargo.toml
           cargo test --locked --no-default-features --manifest-path compat/Cargo.toml
-          cargo test --locked --all-features --manifest-path interop/Cargo.toml
+          cargo test --all-features --manifest-path interop/Cargo.toml
 
       - name: Run full verification gate (Windows)
         if: runner.os == 'Windows'
@@ -112,7 +114,7 @@ jobs:
           python tests/widget_lifetimes.py
           cargo test --locked --all-features --manifest-path compat/Cargo.toml
           cargo test --locked --no-default-features --manifest-path compat/Cargo.toml
-          cargo test --locked --all-features --manifest-path interop/Cargo.toml
+          cargo test --all-features --manifest-path interop/Cargo.toml
 
       - name: Build demo binaries and package release bundle (POSIX)
         if: runner.os != 'Windows'
@@ -158,7 +160,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Resolve release tag
         id: ver

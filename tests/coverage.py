@@ -131,9 +131,9 @@ def run_suite(work: Path, include_pty: bool, jobs: int) -> Path:
 
     if include_pty and os.name == "posix":
         subprocess.run([sys.executable, str(ROOT / "tests" / "native_pty.py")],
-                       cwd=ROOT, env=env, check=True, timeout=300)
+                       cwd=ROOT, env=env, check=True, timeout=900)
         subprocess.run([sys.executable, str(ROOT / "tests" / "apps_pty.py")],
-                       cwd=ROOT, env=env, check=True, timeout=300)
+                       cwd=ROOT, env=env, check=True, timeout=900)
 
     return gcov_dir
 

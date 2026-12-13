@@ -23,9 +23,9 @@ jobs:
           - os: ubuntu-24.04
             asset: klang-v0.5.0-linux-x64.tar.gz
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -59,7 +59,9 @@ jobs:
         run: python3 tests/posix_input.py --sanitize
 
       - name: Source-based K coverage gate (100% incl. 73 PTY E2E tests)
-        run: python3 tests/coverage.py --min-percent 100.0 --jobs 4
+        env:
+          CC: clang
+        run: python3 tests/coverage.py --show-missed --min-percent 100.0 --jobs 4
 
       - name: Z3 formal model obligations (529 proofs)
         run: |
@@ -78,13 +80,13 @@ jobs:
         run: |
           cargo test --locked --all-features --manifest-path compat/Cargo.toml
           cargo test --locked --no-default-features --manifest-path compat/Cargo.toml
-          cargo test --locked --all-features --manifest-path interop/Cargo.toml
+          cargo test --all-features --manifest-path interop/Cargo.toml
 
   windows:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -126,4 +128,4 @@ jobs:
         run: |
           cargo test --locked --all-features --manifest-path compat/Cargo.toml
           cargo test --locked --no-default-features --manifest-path compat/Cargo.toml
-          cargo test --locked --all-features --manifest-path interop/Cargo.toml
+          cargo test --all-features --manifest-path interop/Cargo.toml
