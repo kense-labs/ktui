@@ -166,6 +166,7 @@ def check_spaced_start(upstream):
 
 def main():
     import dense
+    import between_projection
     import decimal_witnesses
     import differences
     import ties
@@ -187,10 +188,17 @@ def main():
     rejected = []
     starts = 0
     for i, (cs, mode, gap, width) in enumerate(parity.fixed_ratio_inputs()):
-        if mode != "Start":
+        if mode == "Start":
+            starts += 1
+            rational[i], projected = start_projection(cs, gap, width)
+        elif mode in ("SpaceBetween","SpaceEvenly","SpaceAround") and cs[-1].startswith("Ratio"):
+            # These three ratios exhaust the viewport. All gaps vanish
+            # in the rational optimum, but their endpoints can round apart.
+            rational[i], _ = start_projection(cs, gap, width)
+            raw = between_projection.coordinates(groups[i].splitlines()[1:],len(cs))
+            projected = between_projection.frame([between_projection.project_coordinate(x) for x in raw])
+        else:
             continue
-        starts += 1
-        rational[i], projected = start_projection(cs, gap, width)
         if frames[i] != projected:
             raise ValueError(f"case {i}: K {frames[i]} != IEEE projection {projected}")
         if frames[i] != rational[i]:
@@ -220,7 +228,11 @@ def main():
             raise ValueError(f"unexpected fixed ratio audit result at {i}: {reference}")
     print("historical reference: 40 alternative optima, 8 non-optimal first frames, 4 failed replays")
     anchored = differences.read_audit(directory / "anchored", "fixed_ratios", labels)
-    if len(anchored) != 40 or any(frames[row["index"]] != row["ktui"] for row in anchored):
+    # The archived implementation projected Start only. Reconstruct
+    # that policy independently of the current distributed projection.
+    historical = [frame if case[1] == "Start" else exact
+                  for frame,case,exact in zip(frames,cases,rational)]
+    if len(anchored) != 40 or any(historical[row["index"]] != row["ktui"] for row in anchored):
         raise ValueError("anchored ratio frames changed")
     print("matched all 40 recorded full-frame replays after Start projection")
     if args.captured and rejected:

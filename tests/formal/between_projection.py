@@ -103,6 +103,14 @@ def coordinates(rules, n):
     return [rows[k][0] for k in range(1,last+1)]
 
 
+def project_coordinate(value):
+    # Cancellation may put an outer edge just below zero. Rust's
+    # first round() maps such residuals to signed zero.
+    if -0.5 < value < 0:
+        return 0
+    return project(Fraction(value))
+
+
 def frame(cells):
     parts = [f"{a},{max(0,b-a)}|" for a,b in zip(cells,cells[1:])]
     return "".join(parts[1::2]+parts[::2])

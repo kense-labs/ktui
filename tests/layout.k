@@ -92,6 +92,17 @@ fn check_layout_ties() {
     assert(middle.split(screen)[0] == ktui::rect(2,4,5,14));
     assert(middle.with_ties(ktui::LayoutTies.Rational).split(screen)[0] == ktui::rect(2,5,5,13));
 
+    // Distribution moves only the start of the second pane across
+    // the rounding threshold. The viewport and far edge stay fixed.
+    let shares = [ktui::ratio(27,200),ktui::ratio(161,200),ktui::constraint_max(0)];
+    for mode in [ktui::Flex.SpaceBetween,ktui::Flex.SpaceEvenly,ktui::Flex.SpaceAround] {
+        let layout = ktui::vertical(shares).with_margin(1).with_flex(mode);
+        let bounds = ktui::rect(4,8,7,5);
+        let items,gaps = layout.split_with_spacers(bounds);
+        assert(items[1] == ktui::rect(5,9,5,3) && gaps[1].height == 0);
+        assert(layout.with_ties(ktui::LayoutTies.Rational).split(bounds)[1] == ktui::rect(5,10,5,2));
+    }
+
     // Adjust both endpoints of the last zero-width pane at the tie.
     let tail = [ktui::ratio(113,200),ktui::ratio(4,200),ktui::ratio(4,200),ktui::constraint_max(0)];
     let fixed = ktui::horizontal(tail).with_spacing(1);
@@ -378,7 +389,14 @@ fn check_fixed_ratios() {
     for mode in [ktui::Flex.Start,ktui::Flex.End,ktui::Flex.Center,ktui::Flex.SpaceAround,
                  ktui::Flex.SpaceEvenly,ktui::Flex.SpaceBetween,ktui::Flex.Legacy] {
         let spec = ktui::vertical(exact).with_flex(mode);
-        let panes,gaps = spec.split_with_spacers(target);
+        let actual,spaces = spec.split_with_spacers(target);
+        let panes,gaps = spec.with_ties(ktui::LayoutTies.Rational).split_with_spacers(target);
+        if mode == ktui::Flex.SpaceAround {
+            assert(actual[1].bottom() == 65535-13 && actual[2] == panes[2]);
+            assert(spaces[2].height == 1);
+        } else {
+            assert(actual == panes && spaces == gaps);
+        }
         assert(panes[1].bottom() == 65535-12 && panes[2].bottom() == 65535);
         for g in gaps { assert(g.height == 0); }
     }

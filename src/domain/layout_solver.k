@@ -402,7 +402,7 @@ fn ratio_deficit(cs: const Constraint[:], basis: i64) -> i64, f64 {
 // Keep one cumulative share of that surplus for both endpoints of each
 // pane, so no rounding error from a previous pane can propagate.
 fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit: i64,
-    surplus: i64, edge: i64, gap: i64) -> Rect[>..] {
+    surplus: i64, edge: i64, gap: i64, spacing: i64) -> Rect[>..] {
     var panes: Rect[>..] = [];
     let n = spec.constraints.len;
     var grow = -1;
@@ -436,16 +436,11 @@ fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit
     // accumulates hundredths. Consult it only at exact half-hundredths
     // that separate two cells. Keep all feasibility decisions integral.
     let anchored = spec.ties == LayoutTies.Ratatui && spec.flex == Flex.Start && unit%200 == 0;
-    // Signed spacing enters Ratatui's ratio equation as a separate
-    // constant. At a tie, the two sides of a spacer may round differently.
-    // For End and Center, the surplus also moves the first pane.
-    // Both alignment denominators divide 200, so scaling is exact.
-    // The reduced transition 99/200 needs a denominator divisible
-    // by 200. Center can supply one extra factor of two.
-    let aligned = spec.ties == LayoutTies.Ratatui &&
-        ((spec.flex == Flex.End && unit%200 == 0) || (spec.flex == Flex.Center && unit%100 == 0));
-    let project = n >= 2 && n <= 12 && ((anchored && gap != 0) || aligned);
-    let leading = project && aligned && (200*surplus/total)%(200*unit) == 99*unit;
+    // A cell transition at 99/200 needs a denominator divisible by
+    // 200. Distributed gaps contribute their own denominator.
+    let project = n >= 2 && n <= 12 && spec.ties == LayoutTies.Ratatui &&
+        ((anchored && gap != 0) || spec.flex == Flex.End || spec.flex == Flex.Center ||
+         distributed_gaps(spec.flex)) && (unit%200)*total%200 == 0;
     var ties: i64[>..] = [];
     var reduction = 0.0;
     var from_index = 0;
@@ -464,6 +459,10 @@ fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit
             panes.clear();
             return panes;
         }
+        // A floored share can land on the threshold from above.
+        // Test divisibility before projecting either edge independently.
+        let exact = project && (200*surplus%total)*prefix%total == 0;
+        if exact && (200*offset+scaled)%(200*unit) == 99*unit { ties.push(2*i); }
         let start = if anchored { next } else { (200*offset+scaled+101*unit)/(200*unit) };
         let num,den = target_fraction(c,basis);
         offset += num*(unit/den);
@@ -474,7 +473,7 @@ fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit
         }
         var end = (200*offset+scaled+101*unit)/(200*unit);
         if project {
-            if (200*offset+scaled)%(200*unit) == 99*unit { ties.push(i); }
+            if exact && (200*offset+scaled)%(200*unit) == 99*unit { ties.push(2*i+1); }
             next = end+gap;
         } else if anchored {
             cursor += fixed_hundredths(c,basis);
@@ -489,7 +488,7 @@ fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit
         panes.push(layout_rect(area,axis,start,end));
         offset += gap*unit;
     }
-    if leading || ties.len > 0 { between_ties(spec,area,extent,gap,ties,panes,leading); }
+    if ties.len > 0 { between_ties(spec,area,extent,spacing,ties,panes); }
     return panes;
 }
 
@@ -539,7 +538,7 @@ fn solve_fitting_fills(spec: Layout, area: Rect, extent: i64, spacing: i64) -> R
         }
     }
     if weight == 0 && zeros == 0 {
-        return project_fixed_targets(spec,area,extent,basis,unit,budget*unit-fixed,edge,gap);
+        return project_fixed_targets(spec,area,extent,basis,unit,budget*unit-fixed,edge,gap,spacing);
     }
     if fixed == budget*unit { return panes; }
     // A pool consisting only of Fill(0) next to fixed anchors can
@@ -580,7 +579,8 @@ fn solve_fitting_fills(spec: Layout, area: Rect, extent: i64, spacing: i64) -> R
         let end = projected/(200*unit);
         if spec.ties == LayoutTies.Ratatui && spec.flex == Flex.SpaceBetween && n <= 12 && i+1 < n &&
             projected%(200*unit) == 0 && scaled+weighted_prefix(pool*200,total-prefix,total) == pool*200 {
-            ties.push(i);
+            ties.push(2*i+1);
+            ties.push(2*i+2);
         }
         panes.push(layout_rect(area,spec.direction == Direction.Horizontal,start,end));
         start = end+gap;
