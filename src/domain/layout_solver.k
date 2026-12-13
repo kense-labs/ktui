@@ -461,10 +461,13 @@ fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit
         }
         // A floored share can land on the threshold from above.
         // Test divisibility before projecting either edge independently.
-        let exact = project && (200*surplus%total)*prefix%total == 0;
+        // A trailing zero target in a distributed layout is one anchor.
+        // Keep its rational position even if both binary64 edges drift.
+        let num,den = target_fraction(c,basis);
+        let exact = project && (num != 0 || i+1 < n || !distributed_gaps(spec.flex)) &&
+            (200*surplus%total)*prefix%total == 0;
         if exact && (200*offset+scaled)%(200*unit) == 99*unit { ties.push(2*i); }
         let start = if anchored { next } else { (200*offset+scaled+101*unit)/(200*unit) };
-        let num,den = target_fraction(c,basis);
         offset += num*(unit/den);
         if i == grow { offset += surplus; }
         if gap < 0 && offset+surplus-weighted_prefix(surplus,total-prefix,total) > extent*unit {

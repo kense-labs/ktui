@@ -135,21 +135,29 @@ def check_recorded_variants(inputs, groups, both):
     frames = record["frames"]
     trials = record["independent"]
     symbol = str(record["ktui"])
+    # Reconstruct the old independent endpoint projection from the
+    # captured LP. The recorded failure must remain reproducible.
+    raw = between_projection.coordinates(groups[i].splitlines()[1:],3)
+    historical = between_projection.frame(list(map(between_projection.project_coordinate,raw)))
     if (len(set(frames)) != len(frames) or len(frames) != 3
             or len(record["replays"]) != 32 or len(trials) != 256
             or set(trials) != set("012") or trials.count(symbol) != 63
             or set(str(record["first"])+record["replays"]) != set(trials)-{symbol}
-            or frames[record["ktui"]] != both[2*i]):
+            or frames[record["ktui"]] != historical):
         raise ValueError("inconsistent distributed layout observations")
     w,_,_,_,_,gap = inputs[i]
     problem = ties.prepare(groups[i].splitlines()[1:],3)
     exact = both[2*i+1]
-    if exact not in frames or exact == both[2*i]:
+    if exact not in frames or exact == historical or exact != both[2*i]:
         raise ValueError("missing exact alternative")
     for frame in frames:
         if ties.check(problem,w+2*gap,frame) != (sat if frame == exact else unsat):
             raise ValueError(f"unexpected decimal certificate at {i}: {frame}")
-    print(f"recorded case {i}: no match in 32 replays, {trials.count(symbol)}/256 independent matches")
+    current = str(frames.index(both[2*i]))
+    if current not in record["replays"]:
+        raise ValueError("corrected frame absent from the original replay")
+    print(f"recorded case {i}: old frame missed 32 replays, new frame matched replay "
+          f"{record['replays'].index(current)+1}, {trials.count(current)}/256 independent matches")
 
 
 def main():
@@ -169,6 +177,7 @@ def main():
         raise ValueError("incomplete distributed frames")
     check_recorded_variants(inputs,groups,both)
     probes, expected = [], []
+    displaced = anchors = conflicts = translations = 0
     for i, (w,a,b,cap,mode,gap) in enumerate(inputs):
         if cases[i] != (3,mode,gap,w+2*gap):
             raise ValueError(f"wrong constraint capture at {i}")
@@ -179,22 +188,39 @@ def main():
         exact = between_projection.frame(rounded)
         if both[2*i+1] != exact:
             raise ValueError(f"rational frame mismatch at {i}")
-        if frames[i] == exact:
+        displaced += frames[i] != exact
+        # Include every simultaneous tie even if the final frame now
+        # matches the exact optimum. Verify both unmodified coordinates
+        # before enforcing the fixed target in the projected frame.
+        pairs = [j for j in (1,3,5) if points[j]%100 == points[j+1]%100 == Fraction(99,2)]
+        if not pairs and frames[i] == exact:
             continue
         raw = between_projection.coordinates(rules,3)
         observed = [between_projection.project_coordinate(x) for x in raw]
-        if between_projection.frame(observed) != frames[i]:
-            raise ValueError(f"binary64 frame mismatch at {i}")
         for p,cell,result in zip(points,rounded,observed):
             if cell != result and (result+1 != cell or p%100 != Fraction(99,2)):
                 raise ValueError(f"non-tie displacement at {i}")
+        for j in pairs:
+            length = (points[j+1]-points[j])/100
+            if length.denominator != 1:
+                raise ValueError("paired endpoints must span whole cells")
+            if not length or observed[j+1]-observed[j] != length:
+                if observed[j:j+2] != rounded[j:j+2]:
+                    anchors += length == 0
+                    conflicts += length != 0
+                observed[j:j+2] = rounded[j:j+2]
+            elif observed[j] != rounded[j]:
+                translations += 1
+        if between_projection.frame(observed) != frames[i]:
+            raise ValueError(f"projected frame mismatch at {i}")
         cs = [f"Ratio({a},200)",f"Ratio({b},200)",f"Max({cap})"]
         probes.append((cs,mode,gap,w+2*gap))
         expected.append(raw)
-    print(f"unique decimal optima: {len(inputs)} rational, {len(inputs)-len(probes)} default")
+    print(f"unique decimal optima: {len(inputs)} rational, {len(inputs)-displaced} default")
     between_bits.check_coordinates(probes, expected)
-    print(f"verified {len(probes)} displaced frames from captured constraints")
-    if args.captured and probes:
+    print(f"verified {len(probes)} projections, {displaced} displaced frames, "
+          f"{anchors} restored anchors, {conflicts} corrected lengths, {translations} translations")
+    if args.captured and displaced:
         raise SystemExit("default distributed frames differ from exact decimal optima")
 
 

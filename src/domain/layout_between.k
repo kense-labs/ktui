@@ -21,7 +21,7 @@ root struct BetweenTableau {
 // Row zero is the objective and column zero holds constants. Each
 // pane starts with two independent columns and three bound rows.
 // Each additional soft rule adds exactly one row and one column.
-fn init_between(t: BetweenTableau&, n: i64, extent: i64, flex: Flex, weighted: bool) {
+fn init_between(t: BetweenTableau&, n: i64, extent: i64, flex: Flex, weighted: bool, origin: i64 = 0) {
     let m = 2*n+between_rules(n,flex,weighted)+1;
     t.stride = m;
     t.points = 2*n+2;
@@ -31,7 +31,8 @@ fn init_between(t: BetweenTableau&, n: i64, extent: i64, flex: Flex, weighted: b
     t.basic.resize(m+t.points+n,0);
     t.nonbasic.resize(m,0);
     let span = 100.0*extent;
-    t.data[t.points*m] = span;
+    t.data[m] = 100.0*origin;
+    t.data[t.points*m] = span+100.0*origin;
     for i in n {
         let start = 2*i+2;
         let x = i+1;
@@ -43,6 +44,8 @@ fn init_between(t: BetweenTableau&, n: i64, extent: i64, flex: Flex, weighted: b
         t.basic[r] = id+1;
         t.basic[r+1] = id+2;
         t.basic[r+2] = id+3;
+        t.data[start*m] = 100.0*origin;
+        t.data[(start+1)*m] = 100.0*origin;
         t.data[start*m+x] = 1.0;
         t.data[(start+1)*m+x] = 1.0;
         t.data[(start+1)*m+width] = 1.0;
@@ -117,6 +120,7 @@ fn between_rule(t: BetweenTableau&, first: i64, cost: f64, constant: f64 = 0.0,
     t.between_add(row,first*m,-left);
     if second == -1 {
         t.data[row] -= t.data[t.points*m]*right;
+        t.data[row] += t.data[m]*right;
     } else if second > 0 {
         t.between_add(row,(second+1)*m,-right);
         t.between_add(row,second*m,right);
@@ -238,32 +242,50 @@ fn between_ties(spec: Layout, area: Rect, extent: i64, spacing: i64,
         }
     }
     if fills > 0 && (capped || spec.flex != Flex.SpaceBetween || fills < 2) { return; }
-    var t = BetweenTableau { .. };
-    t.init_between(n,extent,spec.flex,fills > 0);
-    let m = t.stride;
-    if !t.between_constraints(spec,spacing) { return; }
     let axis = spec.direction == Direction.Horizontal;
     let origin = if axis { area.x as i64 } else { area.y as i64 };
-    for endpoint in ties {
+    let distributed_fixed = fills == 0 && distributed_gaps(spec.flex);
+    // Keep absolute endpoints when reproducing distributed fixed-size ties.
+    // Subtracting the origin before solving can change binary64 rounding.
+    var base = 0;
+    if distributed_fixed && origin > 0 {
+        for j in 1..ties.len {
+            if ties[j]%2 == 1 && ties[j-1]+1 == ties[j] {
+                base = origin;
+                break;
+            }
+        }
+    }
+    var t = BetweenTableau { .. };
+    t.init_between(n,extent,spec.flex,fills > 0,base);
+    let m = t.stride;
+    if !t.between_constraints(spec,spacing) { return; }
+    var at = 0;
+    while at < ties.len {
+        let endpoint = ties[at];
+        at++;
         let i = endpoint/2;
-        let x = t.data[(endpoint+2)*m];
-        if endpoint%2 == 0 {
-            adjust_pane_start(panes[i],area,axis,origin,x);
+        let a = panes[i];
+        var first = (if axis { a.x as i64 } else { a.y as i64 })-origin;
+        var end = (if axis { a.right() as i64 } else { a.bottom() as i64 })-origin;
+        let start_tied = endpoint%2 == 0;
+        let paired = start_tied && at < ties.len && ties[at] == endpoint+1;
+        if paired { at++; }
+        let move_start = start_tied && first > 0 && rounds_down(t.data[(2*i+2)*m],first+base);
+        let move_end = (!start_tied || paired) && end > 0 && rounds_down(t.data[(2*i+3)*m],end+base);
+        // With distributed gaps, two tied edges of a fixed pane imply
+        // an integral target. Only a common translation preserves it.
+        if distributed_fixed && paired && first == end {
+            if move_start { panes[i] = layout_rect(area,axis,first-1,first-1); }
             continue;
         }
-        let a = panes[i];
-        let end = (if axis { a.right() as i64 } else { a.bottom() as i64 })-origin;
-        let first = (if axis { a.x as i64 } else { a.y as i64 })-origin;
-        if end > first && x >= 100.0*end-51.5 && x < 100.0*end-50.5 {
-            panes[i] = layout_rect(area,axis,first,end-1);
-        }
+        if distributed_fixed && paired && move_start != move_end { continue; }
+        if move_start { first--; }
+        if move_end && end > first { end--; }
+        panes[i] = layout_rect(area,axis,first,end);
     }
 }
 
-fn adjust_pane_start(pane: Rect&, area: Rect, axis: bool, origin: i64, value: f64) {
-    let start = (if axis { pane.x as i64 } else { pane.y as i64 })-origin;
-    if start > 0 && value >= 100.0*start-51.5 && value < 100.0*start-50.5 {
-        let last = (if axis { pane.right() as i64 } else { pane.bottom() as i64 })-origin;
-        pane = layout_rect(area,axis,start-1,last);
-    }
+fn rounds_down(value: f64, cell: i64) -> bool {
+    cell > 0 && value >= 100.0*cell-51.5 && value < 100.0*cell-50.5
 }
