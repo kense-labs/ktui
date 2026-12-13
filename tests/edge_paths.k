@@ -22,6 +22,7 @@ fn edge_bad_pixels_i32(w: i32&, h: i32&) -> i32 { w = -1; h = -1; return 0; }
 fn edge_raw_ok() -> i32 { return 1; }
 fn edge_write_fail(bytes: const u8[:]) -> i32 { return 0; }
 fn edge_write_cursor_fail(bytes: const u8[:], x: i32, y: i32) -> i32 { return 0; }
+fn edge_posix_read(buf: u8[:], timeout_ms: i32) -> i32 { return 0; }
 
 fn test_infrastructure_edges() {
     // native.k checked converters (valid, invalid, non-VT cursor, pixel fallback).
@@ -72,6 +73,11 @@ fn test_infrastructure_edges() {
     assert(ktui::posix_feed_byte(pi2, 0xC2, 0, paste).status == ktui::PosixStep.NeedMore);
     let utf_err = ktui::posix_feed_byte(pi2, 'x', 0, paste);
     assert(utf_err.status == ktui::PosixStep.Error);
+    // posix_input.k immediate pre-poll resize emission (line 689).
+    var pi_rs = ktui::PosixInput { last_width: 40, last_height: 12, .. };
+    let rs_out, rs_w, rs_h, rs_st = ktui::posix_poll_raw_with(
+        pi_rs, 0, false, false, false, paste, edge_posix_read, edge_ok_size, edge_now);
+    assert(rs_st == ktui::ReadStatus.Received && rs_out.kind == 2 && rs_w == 80 && rs_h == 24);
 
     // ansi.k 256-byte ASCII staging flush (>256 same-style ASCII cells) + submission.k apply_encoded.
     var wide_tb = ktui::TestBackend { .. };
@@ -154,10 +160,11 @@ fn test_domain_edges() {
     assert(ktui::is_whitespace(ktui::StyledGrapheme { symbol: "\xE3\x80\x80", style: ktui::style() }));
     assert(!ktui::is_whitespace(ktui::StyledGrapheme { symbol: "世", style: ktui::style() }));
 
-    // symbol_merge.k Thick+Double both orders (Fuzzy) & merge_buffer_symbol long-symbol path.
+    // symbol_merge.k Thick+Double both orders (Fuzzy), unrepresentable Double+Plain (line 210), & long-symbol path.
     let m1 = ktui::merge_symbols("━", "║", ktui::MergeStrategy.Fuzzy);
     let m2 = ktui::merge_symbols("║", "━", ktui::MergeStrategy.Fuzzy);
-    assert(m1.len > 0 && m2.len > 0);
+    let m3 = ktui::merge_symbols("╚", "┐", ktui::MergeStrategy.Fuzzy);
+    assert(m1.len > 0 && m2.len > 0 && m3.len > 0);
     var mb = ktui::buffer(ktui::rect(0, 0, 2, 1));
     mb.set_string(0, 0, "─", ktui::style());
     ktui::merge_buffer_symbol(mb, 0, 0, "0123456789012345678901234567890123456789", ktui::MergeStrategy.Exact);
@@ -230,6 +237,7 @@ fn test_domain_edges() {
     var lt0 = ktui::LayoutTableau { height: 0, .. };
     assert(!lt0.minimize(0));
     assert(ktui::fixed_hundredths(ktui::percentage(50), 100) == 5000.0);
+    assert(ktui::fixed_hundredths(ktui::length(12), 100) == 1200.0);
     assert(ktui::fixed_hundredths(ktui::fill(), 100) == 0.0);
     let empty_c: ktui::Constraint[0] = [];
     let empty_s: i64[0] = [];
@@ -305,8 +313,8 @@ fn test_presentation_edges() {
     ktui::render_canvas(cb, cb.area, ktui::canvas(-180.0, 180.0, -90.0, 90.0)) { ctx =>
         ctx.draw(ktui::CanvasMap { resolution: ktui::MapResolution.Low, .. });
         let bowtie = [
-            ktui::DataPoint { 100.0, 0.0 }, ktui::DataPoint { 100.0, 80.0 },
-            ktui::DataPoint { -100.0, 80.0 }, ktui::DataPoint { -100.0, 0.0 },
+            ktui::DataPoint { 100.0, 0.0 }, ktui::DataPoint { 100.0, 120.0 },
+            ktui::DataPoint { -100.0, 120.0 }, ktui::DataPoint { -100.0, 0.0 },
         ];
         ctx.draw(ktui::CanvasArea { vertices: bowtie, fill: true, .. });
     };
