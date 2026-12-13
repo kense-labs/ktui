@@ -9,7 +9,7 @@ English · [简体中文](README.zh-CN.md)
 
 Build terminal interfaces in [K](https://github.com/kense-labs/klang) on macOS, Linux and Windows. Draw widgets into a frame and let `Terminal` compare it with the previous frame. The ANSI backend writes just the changed cells and cursor state.
 
-K applications need the K toolchain (verified on `k v0.5.0` for macOS/Linux and `k v0.4.1` for Windows) and a C compiler. Both POSIX ([posix_input.k](src/infrastructure/posix_input.k)) and Windows ([windows_input.k](src/infrastructure/windows_input.k)) input decoders run in pure K; [native.c](src/infrastructure/native.c) provides only thin OS syscall shims. Rust is optional—only needed for upstream comparisons and the separate [Cargo compatibility package](compat/README.md) or [style adapters](interop/README.md).
+K applications need the K toolchain (verified on `k v0.4.1` across macOS, Linux, and Windows) and a C compiler. Both POSIX ([posix_input.k](src/infrastructure/posix_input.k)) and Windows ([windows_input.k](src/infrastructure/windows_input.k)) input decoders run in pure K; [native.c](src/infrastructure/native.c) provides only thin OS syscall shims. Rust is optional—only needed for upstream comparisons and the separate [Cargo compatibility package](compat/README.md) or [style adapters](interop/README.md).
 
 [Examples](EXAMPLES.md) · [Architecture](ARCHITECTURE.md) · [API index](API.md) · [Method index](METHODS.md) · [Ratatui migration and verification](PARITY.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
 

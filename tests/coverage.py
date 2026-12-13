@@ -29,12 +29,14 @@ def find_gcov_tool() -> tuple[list[str], str]:
             res = subprocess.run(["xcrun", "-f", "llvm-cov"], capture_output=True, text=True)
             if res.returncode == 0 and res.stdout.strip():
                 return [res.stdout.strip(), "gcov", "-i"], "text"
-        if shutil.which("llvm-cov"):
-            return ["llvm-cov", "gcov", "-i"], "text"
+        for name in ("llvm-cov", "llvm-cov-21", "llvm-cov-20", "llvm-cov-19", "llvm-cov-18", "llvm-cov-17"):
+            if shutil.which(name):
+                return [name, "gcov", "-i"], "text"
     if shutil.which("gcov"):
         return ["gcov", "-i"], "json_gz"
-    if shutil.which("llvm-cov"):
-        return ["llvm-cov", "gcov", "-i"], "text"
+    for name in ("llvm-cov", "llvm-cov-21", "llvm-cov-20", "llvm-cov-19", "llvm-cov-18", "llvm-cov-17"):
+        if shutil.which(name):
+            return [name, "gcov", "-i"], "text"
     raise RuntimeError("cannot find llvm-cov or gcov")
 
 

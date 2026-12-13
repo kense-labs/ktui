@@ -9,7 +9,7 @@
 
 `ktui` 是用 [K](https://github.com/kense-labs/klang) 编写的终端 UI 库，编程模型对标 [ratatui](https://github.com/ratatui/ratatui)：应用把组件绘制到双缓冲 `Buffer`，`Terminal` 计算差异，ANSI 后端只向终端发送变化的单元格。
 
-应用运行时不依赖 Rust 或 crossterm（已验证编译器基线：macOS/Linux `k v0.5.0`，Windows `k v0.4.1`）。与 Rust 程序交换颜色、修饰符和样式可使用[可选后端适配库](interop/README.md)。绘制、文本、布局、组件以及 POSIX（[posix_input.k](src/infrastructure/posix_input.k)）/ Windows（[windows_input.k](src/infrastructure/windows_input.k)）双端输入解码全部以纯 K 实现，`src/infrastructure/native.c` 仅保留极薄操作系统系统调用封装。迁移前可查阅[行为对照](PARITY.md)、[类型与宏索引](API.md)、[方法索引](METHODS.md)、[示例清单](EXAMPLES.md)、[变更日志](CHANGELOG.md)和[安全策略](SECURITY.md)。
+应用运行时不依赖 Rust 或 crossterm（已验证编译器基线：macOS/Linux/Windows 全平台 `k v0.4.1`）。与 Rust 程序交换颜色、修饰符和样式可使用[可选后端适配库](interop/README.md)。绘制、文本、布局、组件以及 POSIX（[posix_input.k](src/infrastructure/posix_input.k)）/ Windows（[windows_input.k](src/infrastructure/windows_input.k)）双端输入解码全部以纯 K 实现，`src/infrastructure/native.c` 仅保留极薄操作系统系统调用封装。迁移前可查阅[行为对照](PARITY.md)、[类型与宏索引](API.md)、[方法索引](METHODS.md)、[示例清单](EXAMPLES.md)、[变更日志](CHANGELOG.md)和[安全策略](SECURITY.md)。
 
 可通过 [GitHub Releases](https://github.com/kense-labs/ktui/releases) 下载 macOS ARM64、Linux x64 与 Windows x64 预构建发行包（含纯 K 源码包、交互式示例二进制与 `SHA256SUMS`），或直接克隆仓库使用。
 
