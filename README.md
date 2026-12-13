@@ -77,7 +77,7 @@ Presentation and infrastructure depend on the application and domain layers. The
 
 `Length`, `Percentage`, `Ratio`, `Min`, `Max` and `Fill` describe how panes share space. Use `split_with_spacers` to inspect both panes and gaps. `with_overlap` allows neighboring panes to overlap. The single-threaded LRU cache keeps 500 layouts by default. `init_layout_cache(n)` clears and resizes it. Pass zero to disable it.
 
-For fixed ratios with `Flex.Start`, `Flex.End` or `Flex.Center` and for weighted `Flex.SpaceBetween` splits, `LayoutTies.Ratatui` preserves the default binary64 rounding at cell boundaries. Use `layout.with_ties(ktui::LayoutTies.Rational)` to keep the fractional boundary instead. For example, splitting 97 columns into ratios 10/200, 57/200 and 133/200 puts the third pane at offset 32 by default and 33 with rational ties. The cache distinguishes both policies. Other solver paths are unchanged.
+By default, `LayoutTies.Ratatui` checks binary64 rounding at cell boundaries for fixed ratios in all six non-Legacy modes and for weighted `Flex.SpaceBetween` splits. The matrix calculation handles 2 to 12 panes. Use `layout.with_ties(ktui::LayoutTies.Rational)` to keep the fractional boundary instead. For example, splitting 97 columns into ratios 10/200, 57/200 and 133/200 puts the third pane at offset 32 by default and 33 with rational ties. The cache distinguishes both policies. Other solver paths are unchanged.
 
 Inside a draw callback, pass the widget and its target rectangle to the frame.
 
@@ -515,7 +515,7 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 | Windows 11 x64 | 8 console tests, 18 regressions, 5 compile checks, 16 snapshots and 13 lifetime checks passed |
 | POSIX end-to-end | 72 scenarios each on macOS and Linux ARM64 |
 | Layout fixtures | 760 matched |
-| Formal verification | 469 model obligations passed. Layout certificates cover 245,005 inputs cumulatively |
+| Formal verification | 497 model obligations passed. Layout certificates cover 281,536 inputs cumulatively |
 
 When the available width of a horizontal split or the height of a vertical split is zero, all panes and spacers share the same origin. The solver preserves the other dimension and skips constraint allocation. See the [benchmark](PARITY.md#分割方向长度为零).
 
@@ -527,9 +527,11 @@ An earlier targeted run matched all 42,580 inputs across 17 suites on the first 
 
 A separate layout and application run matched 40,771 of 40,880 inputs across 13 suites on the first run. All 109 differences matched on replay, including three full application frames. The joint optimality audit failed. All 106 K layouts and 104 upstream layouts passed. The [two upstream exceptions](tests/audits/f711172-zero-runs/mixed-fills) were zero-weight layouts.
 
-**83 suites covered 291,981 inputs.** The first run matched 291,541, including all 1,156 sparse frame checks. Another 440 matched on replay, including 5 flex application frames. The [title comparison](PARITY.md#标题位置与坐标上限) uses translated reference pixels at the coordinate limit. A separate original-coordinate run matched all 4,280 frames returned by Ratatui. The other 40 inputs triggered upstream panics. Strict first-run equality and [joint decimal optimality](PARITY.md#spacebetween-临界点) still fail.
+**84 suites covered 328,995 inputs.** The first run matched 326,810, including all 1,156 sparse frame checks. Another 2,185 matched on replay, including 2 flex application frames. The [title comparison](PARITY.md#标题位置与坐标上限) uses translated reference pixels at the coordinate limit. A separate original-coordinate run matched all 4,280 frames returned by Ratatui. The other 40 inputs triggered upstream panics. Strict first-run equality and [joint decimal optimality](PARITY.md#spacebetween-临界点) still fail.
 
-With `LayoutTies.Rational`, all [84,421 tested layouts](PARITY.md#分数临界值验证) passed the rational checks and produced identical panes and spacers on macOS, Linux ARM64 and Windows x64. Reading the upstream decimal approximations of 1/3 literally still rejects 18 of these frames.
+With `LayoutTies.Rational`, all [121,435 tested layouts](PARITY.md#分数临界值验证) passed the rational checks and produced identical panes and spacers on macOS, Linux ARM64 and Windows x64. Reading the upstream decimal approximations of 1/3 literally still rejects 18 of these frames.
+
+With `SpaceBetween`, `SpaceEvenly` and `SpaceAround`, ktui rounds each edge of a distributed gap independently. Of [37,014 cases](PARITY.md#分布式间隔与比例布局), 35,254 matched Ratatui on the first run and 1,760 matched on replay. An independent binary64 calculation reproduced all 479 frames where the default and rational policies differed.
 
 Right-aligned and centered layouts can round the leading margin independently of the first pane’s end. All [22,700 fixed ratio cases](PARITY.md#右对齐和居中比例布局) matched Ratatui on the first run. The default policy changed 338 frames. Z3 reproduced those frames using binary64 arithmetic. Rational mode preserved the exact decimal solution in all 22,700 cases.
 

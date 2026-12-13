@@ -6,6 +6,10 @@ fn main() {
     let cs = [ktui::ratio(108,200),ktui::ratio(49,200),ktui::ratio(43,200)];
     let right = [ktui::ratio(144,200),ktui::ratio(27,200),ktui::constraint_max(2)];
     let centered = [ktui::ratio(118,200),ktui::ratio(56,200),ktui::constraint_max(2)];
+    let shares = [ktui::ratio(27,200),ktui::ratio(161,200),ktui::constraint_max(0)];
+    measure(ktui::horizontal(shares).with_flex(ktui::Flex.SpaceBetween),3,"SpaceBetween");
+    measure(ktui::horizontal(shares).with_flex(ktui::Flex.SpaceEvenly),3,"SpaceEvenly");
+    measure(ktui::horizontal(shares).with_flex(ktui::Flex.SpaceAround),3,"SpaceAround");
     measure(ktui::horizontal(cs).with_spacing(1),9,"Start");
     measure(ktui::horizontal(right).with_flex(ktui::Flex.End).with_spacing(1),33,"End");
     measure(ktui::horizontal(centered).with_flex(ktui::Flex.Center).with_spacing(1),25,"Center");

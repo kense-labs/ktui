@@ -976,6 +976,26 @@ for label, divisor in [("End",1), ("Center",2)]:
           [denom > 0, numer >= 0, whole >= 0,
            200*numer == (200*whole+99)*denom*divisor],
           denom % (200//divisor) == 0)
+# For distributed gaps the widest system equates all n+1 gaps.
+middle_pairs = (panes-1)*(panes-2)/2
+even_pairs = panes*(panes+1)/2
+capacity = even_pairs+2*(panes+1)+2*panes+panes-1
+distributed_stride = 7*panes+3+2*capacity
+for name, gaps in [("Between",middle_pairs+2*(panes-1)+2),
+                   ("Around",middle_pairs+2+2*(panes+1)),
+                   ("Evenly",even_pairs+2*(panes+1))]:
+    prove(f"Space{name} fixed projections fit the allocated matrix", fixed_bounds,
+          And(gaps+panes+caps+panes-1 <= capacity, 8*distributed_stride**2 <= 2**21))
+prove("flat endpoints address a pane and a coordinate", fixed_bounds+[tie >= 0, tie < 2*panes],
+      And(tie/2 >= 0, tie/2 < panes, tie+2 >= 2, tie+2 <= 2*panes+1))
+share, prefix = Ints("distributed_surplus distributed_prefix")
+for divisor in range(1,25):
+    # Removing whole periods of 200 from the common unit, or of
+    # divisor from the scaled pool, leaves the same divisibility tests.
+    prove(f"distributed tie residues for denominator {divisor}",
+          [share >= 0, prefix >= 0, prefix <= divisor, denom > 0],
+          And((denom%200)*divisor%200 == denom*divisor%200,
+              (share%divisor)*prefix%divisor == share*prefix%divisor))
 lead_cell, lead_end = Ints("lead_cell lead_end")
 prove("a shifted leading edge preserves the opposite boundary",
       [lead_cell > 0, lead_cell <= lead_end, lead_end <= 65535],

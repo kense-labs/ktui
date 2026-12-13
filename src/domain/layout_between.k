@@ -125,11 +125,15 @@ fn between_rule(t: BetweenTableau&, first: i64, cost: f64, constant: f64 = 0.0,
     return t.between_optimize();
 }
 
+fn distributed_gaps(flex: Flex) -> bool {
+    flex == Flex.SpaceBetween || flex == Flex.SpaceAround || flex == Flex.SpaceEvenly
+}
+
 fn between_constraints(t: BetweenTableau&, spec: Layout, spacing: i64) -> bool {
     let n = spec.constraints.len;
     let gap = 100.0*spacing;
     let cost = 100100100.0;
-    if spec.flex != Flex.SpaceBetween {
+    if !distributed_gaps(spec.flex) {
         for i in 1..n {
             if !t.between_rule(2*i+1,cost,-gap) { return false; }
         }
@@ -144,17 +148,26 @@ fn between_constraints(t: BetweenTableau&, spec: Layout, spacing: i64) -> bool {
         };
         if !ok { return false; }
     } else {
-        for i in 1..n {
-            for j in (i+1)..n {
+        let outer = if spec.flex == Flex.SpaceEvenly { 0 } else { 1 };
+        let limit = n+1-outer;
+        for i in outer..limit {
+            for j in (i+1)..limit {
                 if !t.between_rule(2*i+1,cost,0.0,2*j+1) { return false; }
             }
         }
-        for i in 1..n {
+        if spec.flex == Flex.SpaceAround {
+            if !t.between_rule(3,cost,0.0,1,1.0,2.0) ||
+               !t.between_rule(3,cost,0.0,2*n+1,1.0,2.0) { return false; }
+        }
+        let skip = if spec.flex == Flex.SpaceBetween { 1 } else { 0 };
+        for i in skip..(n+1-skip) {
             if !t.between_rule(2*i+1,cost,-gap,0,1.0,1.0,true) ||
                !t.between_rule(2*i+1,10.0,0.0,-1) { return false; }
         }
-        if !t.between_rule(1,1001000999.0) || !t.between_rule(2*n+1,1001000999.0) { return false; }
+        if skip == 1 && (!t.between_rule(1,1001000999.0) ||
+            !t.between_rule(2*n+1,1001000999.0)) { return false; }
     }
+    var weighted = false;
     for c,i in spec.constraints {
         let edge = 2*i+2;
         let ok = match c {
@@ -168,12 +181,12 @@ fn between_constraints(t: BetweenTableau&, spec: Layout, spacing: i64) -> bool {
                 let den = if r.denominator == 0 { 1.0 } else { 1.0*r.denominator };
                 t.between_rule(edge,100000.0,gap*(n-1)*r.numerator/den,-1,1.0,r.numerator/den)
             },
-            Fill => t.between_rule(edge,1000.0,0.0,-1),
+            Fill => { weighted = true; t.between_rule(edge,1000.0,0.0,-1) },
             _ => false,
         };
         if !ok { return false; }
     }
-    if spec.flex == Flex.SpaceBetween {
+    if weighted {
         for c,i in spec.constraints {
             let a = constraint_weight(c);
             if a == 0 { continue; }
@@ -189,45 +202,50 @@ fn between_constraints(t: BetweenTableau&, spec: Layout, spacing: i64) -> bool {
     true
 }
 
+// Bound soft rows by pairwise gap equalities, gap minima and growth,
+// up to two rules per target, and n-1 adjacent comparisons.
+fn between_rules(n: i64, flex: Flex, weighted: bool) -> i64 {
+    if weighted { return n*n+3*n; }
+    if distributed_gaps(flex) { return n*(n+1)/2+2*(n+1)+2*n+n-1; }
+    if flex == Flex.Center { 4*n+1 } else { 4*n }
+}
+
 fn between_ties(spec: Layout, area: Rect, extent: i64, spacing: i64,
-    ties: const i64[:], panes: Rect[:], leading: bool = false) {
+    ties: const i64[:], panes: Rect[:]) {
     let n = spec.constraints.len;
     if n < 2 || n > 12 || panes.len != n { return; }
     var fills = 0;
+    var capped = false;
     for c in spec.constraints {
         match c {
             Fill f => { if f.weight == 0 { return; } fills++; },
             Min => { return; },
-            Max => { if spec.flex == Flex.SpaceBetween { return; } },
+            Max => { capped = true; },
             _ => {},
         }
     }
-    let fixed = spec.flex != Flex.SpaceBetween;
-    if (fixed && fills > 0) || (!fixed && fills < 2) { return; }
-    // 2n+2 coordinates, 5n bound slacks and two symbols per soft
-    // constraint. At most n*n+3*n soft constraints for these targets.
+    if fills > 0 && (capped || spec.flex != Flex.SpaceBetween || fills < 2) { return; }
     let points = 2*n+2;
-    // Fixed layouts need n+1 spacers, at most 2n target rules and
-    // n-1 adjacent comparisons. Center also equates the outer spacers.
-    let rules = if spec.flex == Flex.Center { 4*n+1 } else if fixed { 4*n } else { n*n+3*n };
+    let rules = between_rules(n,spec.flex,fills > 0);
     let m = points+5*n+2*rules+1;
     var t = BetweenTableau { stride: m, points: points, used: points+5*n, .. };
     t.init_between(n,extent);
     if !t.between_constraints(spec,spacing) { return; }
     let axis = spec.direction == Direction.Horizontal;
     let origin = if axis { area.x as i64 } else { area.y as i64 };
-    if leading { adjust_pane_start(panes[0],area,axis,origin,t.data[2*m]); }
-    for i in ties {
+    for endpoint in ties {
+        let i = endpoint/2;
+        let x = t.data[(endpoint+2)*m];
+        if endpoint%2 == 0 {
+            adjust_pane_start(panes[i],area,axis,origin,x);
+            continue;
+        }
         let a = panes[i];
         let end = (if axis { a.right() as i64 } else { a.bottom() as i64 })-origin;
-        let x = t.data[(2*i+3)*m];
         let first = (if axis { a.x as i64 } else { a.y as i64 })-origin;
         if end > first && x >= 100.0*end-51.5 && x < 100.0*end-50.5 {
             panes[i] = layout_rect(area,axis,first,end-1);
         }
-        // The final fixed target may itself end on a tie (e.g. Max(0)).
-        if i+1 == n { continue; }
-        adjust_pane_start(panes[i+1],area,axis,origin,t.data[(2*i+4)*m]);
     }
 }
 
