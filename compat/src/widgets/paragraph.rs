@@ -152,8 +152,7 @@ fn breaks(width: u16, trim: bool, tokens: &[i64]) -> Vec<Range<usize>> {
         return std::iter::once(0..tokens.len()).collect();
     }
     let mut result = vec![0i64; 2 * (tokens.len() + 1)];
-    let count = {
-        let _guard = crate::RUNTIME.lock().unwrap();
+    let count = crate::with_runtime(|| {
         // The bridge borrows input and writes at most result.len() integers.
         unsafe {
             ktui_wrap(
@@ -165,7 +164,7 @@ fn breaks(width: u16, trim: bool, tokens: &[i64]) -> Vec<Range<usize>> {
                 result.len() as i64,
             )
         }
-    };
+    });
     assert!(
         (1..=result.len() as i64 / 2).contains(&count),
         "invalid K wrap result {count}"

@@ -235,8 +235,9 @@ fn merge_cell_symbol(target: Cell&, next: const u8[:], strategy: MergeStrategy) 
     let next_cp, next_len = utf8_decode(next, 0);
     let next_parts, next_is_border = border_parts(next_cp);
     if target.symbol == " " && next_is_border && next_len == next.len {
-        target.symbol.clear();
-        target.symbol.append(next);
+        var inline: u8[..CELL_SYMBOL_CAP] = "";
+        inline.append(next);
+        target.symbol = inline;
         target.skip = false;
         return;
     }
@@ -244,8 +245,9 @@ fn merge_cell_symbol(target: Cell&, next: const u8[:], strategy: MergeStrategy) 
     target.extra = 0;
     target.chunks = 0;
     target.extended_width = 0;
-    target.symbol.clear();
-    target.symbol.append(merged);
+    var inline: u8[..CELL_SYMBOL_CAP] = "";
+    inline.append(merged);
+    target.symbol = inline;
     target.skip = false;
 }
 

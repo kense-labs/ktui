@@ -1051,4 +1051,16 @@ fn test_steep_fill() {
             assert(buf.symbol_at(4,2+y) == (if y >= 3 { "█" } else { " " }));
         }
     }
+    // Multi-span Canvas label with wide grapheme clipped at right edge.
+    var lbuf = ktui::buffer(ktui::rect(0, 0, 5, 1));
+    ktui::render_canvas(lbuf, lbuf.area, ktui::canvas(0.0, 4.0, 0.0, 1.0)) { ctx =>
+        let spans = [
+            ktui::styled_span("ab", ktui::styled(ktui::Color.Red)),
+            ktui::styled_span("界!", ktui::styled(ktui::Color.Green)),
+            ktui::styled_span("z", ktui::styled(ktui::Color.Blue)),
+        ];
+        ctx.draw_label(0.0, 1.0, ktui::spanned_line(spans));
+    };
+    assert(lbuf.symbol_at(0, 0) == "a" && lbuf.symbol_at(1, 0) == "b" && lbuf.symbol_at(2, 0) == "界");
+    assert(lbuf.cell(0, 0).style.fg == ktui::Color.Red && lbuf.cell(2, 0).style.fg == ktui::Color.Green);
 }

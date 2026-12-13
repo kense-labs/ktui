@@ -16,6 +16,11 @@ fn main() {
     scrollbar_cases();
     table_cases();
     row_cases();
+    barchart_cases();
+    branding_cases();
+    canvas_cases();
+    chart_cases();
+    terminal_cases();
     collection_navigation::main();
     collection_windows::main();
     for axis in [Horizontal, Vertical] {
@@ -802,4 +807,325 @@ fn row_cases() {
         ],
     ];
     println!("{cells:?}");
+}
+
+fn barchart_cases() {
+    use ratatui::{
+        prelude::*,
+        symbols,
+        widgets::{Bar, BarChart, BarGroup, Block},
+    };
+    for dir in [Direction::Vertical, Direction::Horizontal] {
+        for bw in [1, 3, 5] {
+            for gap in [0, 1] {
+                for max in [None, Some(8)] {
+                    for (w, h) in [(1, 1), (4, 3), (9, 5), (16, 4), (20, 7), (12, 8)] {
+                        let mut chart = BarChart::grouped([
+                            BarGroup::with_label(
+                                Line::from("G1").centered(),
+                                [
+                                    Bar::with_label("A", 0).red(),
+                                    Bar::with_label("界", 3).text_value("中!").value_style(Style::new().bold()),
+                                    Bar::with_label("B", 7).green(),
+                                ],
+                            ),
+                            BarGroup::with_label(
+                                Line::from("G2").right_aligned(),
+                                [Bar::with_label("C", 10).blue()],
+                            ),
+                        ])
+                        .block(Block::bordered().title("BC"))
+                        .direction(dir)
+                        .bar_width(bw)
+                        .bar_gap(gap)
+                        .group_gap(2)
+                        .bar_set(if bw == 3 { symbols::bar::THREE_LEVELS } else { symbols::bar::NINE_LEVELS })
+                        .bar_style(Style::new().yellow())
+                        .value_style(Style::new().on_black())
+                        .label_style(Style::new().cyan());
+                        if let Some(m) = max {
+                            chart = chart.max(m);
+                        }
+                        let mut b = Buffer::empty(Rect::new(1, 2, w, h));
+                        (&chart).render(b.area, &mut b);
+                        println!(
+                            "bc {dir:?} {bw} {gap} {max:?} {w}x{h} {}",
+                            serde_json::to_string(&b).unwrap()
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn branding_cases() {
+    use ratatui::{
+        prelude::*,
+        widgets::{MascotEyeColor, RatatuiLogo, RatatuiLogoSize, RatatuiMascot},
+    };
+    for size in [RatatuiLogoSize::Tiny, RatatuiLogoSize::Small] {
+        for (w, h) in [(1, 1), (8, 1), (15, 2), (27, 2), (30, 4), (0, 2)] {
+            let mut b = Buffer::empty(Rect::new(2, 1, w, h));
+            RatatuiLogo::new(size).render(b.area, &mut b);
+            println!("logo {size:?} {w}x{h} {}", serde_json::to_string(&b).unwrap());
+        }
+    }
+    for eye in [MascotEyeColor::Default, MascotEyeColor::Red] {
+        for (w, h) in [(1, 1), (10, 5), (20, 10), (32, 16), (35, 18), (0, 0)] {
+            let mut b = Buffer::empty(Rect::new(1, 1, w, h));
+            RatatuiMascot::new().set_eye(eye).render(b.area, &mut b);
+            println!("mascot {eye:?} {w}x{h} {}", serde_json::to_string(&b).unwrap());
+        }
+    }
+}
+
+fn canvas_cases() {
+    use ratatui::{
+        prelude::*,
+        symbols::Marker,
+        widgets::{
+            Block,
+            canvas::{Area, Canvas, Circle, FilledLine, Line as CanvasLine, Map, MapResolution, Points, Rectangle},
+        },
+    };
+    let markers = [
+        Marker::Dot,
+        Marker::Block,
+        Marker::Bar,
+        Marker::Braille,
+        Marker::HalfBlock,
+        Marker::Quadrant,
+        Marker::Sextant,
+        Marker::Octant,
+        Marker::Custom('*'),
+    ];
+    for marker in markers {
+        for (w, h) in [(1, 1), (8, 4), (16, 8), (24, 12)] {
+            let mut b = Buffer::empty(Rect::new(1, 1, w, h));
+            Canvas::default()
+                .block(Block::bordered())
+                .background_color(Color::DarkGray)
+                .marker(marker)
+                .x_bounds([-10.0, 10.0])
+                .y_bounds([-10.0, 10.0])
+                .paint(|ctx| {
+                    ctx.draw(&Map {
+                        resolution: MapResolution::Low,
+                        color: Color::Gray,
+                    });
+                    ctx.draw(&FilledLine::new(-12.0, -5.0, 12.0, 6.0, -2.0, Color::Blue));
+                    ctx.layer();
+                    ctx.draw(&Circle::new(1.5, -1.0, 5.5, Color::Yellow));
+                    ctx.draw(&Rectangle::new(-6.0, -4.0, 10.0, 7.0, Color::Cyan));
+                    ctx.draw(&Area::new(&[(-4.0, -4.0), (5.0, -2.0), (0.0, 6.0)], Color::Green, true));
+                    ctx.draw(&Area::new(&[(-8.0, 2.0), (-2.0, 8.0), (2.0, 2.0)], Color::Magenta, false));
+                    ctx.draw(&CanvasLine::new(-15.0, 10.0, 15.0, -10.0, Color::Red));
+                    ctx.draw(&Points::new(&[(-5.0, 5.0), (0.0, 0.0), (5.0, -5.0)], Color::White));
+                    ctx.print(-2.0, 3.0, Line::from("hi").bold());
+                })
+                .render(b.area, &mut b);
+            println!("canvas {marker:?} {w}x{h} {}", serde_json::to_string(&b).unwrap());
+        }
+    }
+}
+
+fn chart_cases() {
+    use ratatui::{
+        prelude::*,
+        symbols::Marker,
+        widgets::{Axis, Block, Chart, Dataset, GraphType, LegendPosition},
+    };
+    let s1 = [(0.0, 1.0), (2.5, 4.0), (5.0, 2.0), (8.0, 5.0), (10.0, 3.0)];
+    let s2 = [(0.0, 3.0), (3.0, 1.0), (7.0, 4.5), (10.0, 0.5)];
+    let positions = [
+        LegendPosition::Top,
+        LegendPosition::TopRight,
+        LegendPosition::TopLeft,
+        LegendPosition::Left,
+        LegendPosition::Right,
+        LegendPosition::Bottom,
+        LegendPosition::BottomRight,
+        LegendPosition::BottomLeft,
+    ];
+    for gt in [GraphType::Scatter, GraphType::Line, GraphType::Bar, GraphType::Area] {
+        for pos in positions {
+            for (w, h) in [(10, 5), (24, 10), (36, 14)] {
+                let mut b = Buffer::empty(Rect::new(1, 1, w, h));
+                let chart = Chart::new(vec![
+                    Dataset::default()
+                        .name("one")
+                        .marker(Marker::Braille)
+                        .graph_type(gt)
+                        .fill_to_y(1.0)
+                        .style(Style::new().cyan())
+                        .data(&s1),
+                    Dataset::default()
+                        .name("two")
+                        .marker(Marker::Dot)
+                        .graph_type(GraphType::Scatter)
+                        .style(Style::new().red())
+                        .data(&s2),
+                ])
+                .block(Block::bordered().title("Plot"))
+                .style(Style::new().on_black())
+                .x_axis(
+                    Axis::default()
+                        .title("X")
+                        .style(Style::new().gray())
+                        .bounds([0.0, 10.0])
+                        .labels(["0", "5", "10"])
+                        .labels_alignment(Alignment::Center),
+                )
+                .y_axis(
+                    Axis::default()
+                        .title("Y")
+                        .style(Style::new().gray())
+                        .bounds([0.0, 5.0])
+                        .labels(["0", "2.5", "5"])
+                        .labels_alignment(Alignment::Right),
+                )
+                .hidden_legend_constraints((Constraint::Ratio(1, 2), Constraint::Ratio(1, 2)))
+                .legend_position(Some(pos));
+                chart.render(b.area, &mut b);
+                println!(
+                    "chart {gt:?} {pos:?} {w}x{h} {}",
+                    serde_json::to_string(&b).unwrap()
+                );
+            }
+        }
+    }
+}
+
+fn terminal_cases() {
+    use ratatui::{
+        backend::{Backend, ClearType, ScrollByRegion, TestBackend},
+        prelude::*,
+        widgets::{FrameExt, List, ListState},
+        TerminalOptions, Viewport,
+    };
+    let dump = |tag: &str, t: &Terminal<TestBackend>| {
+        let b = t.backend();
+        println!(
+            "term {tag} cur={:?} vis={} q={} s={} h={} buf={} sb={}",
+            b.cursor_position(),
+            b.cursor_visible(),
+            b.cursor_position_query_count(),
+            b.show_cursor_count(),
+            b.hide_cursor_count(),
+            serde_json::to_string(b.buffer()).unwrap(),
+            serde_json::to_string(b.scrollback()).unwrap(),
+        );
+    };
+
+    // Fullscreen lifecycle: draw, cursor, FrameExt, resize, clear (6 rows)
+    let mut t = Terminal::new(TestBackend::new(8, 3)).unwrap();
+    let c0 = t
+        .draw(|f| {
+            let area = f.area();
+            f.render_widget("hello", area);
+            f.set_cursor_position((3, 0));
+        })
+        .unwrap();
+    println!("term fs-c0 {} {}", c0.count, c0.area);
+    dump("fs-0", &t);
+    let list = List::new(["a", "界"]).highlight_symbol(">");
+    let mut ls = ListState::default().with_selected(Some(1));
+    t.draw(|f| {
+        let area = f.area();
+        f.render_stateful_widget_ref(&list, area, &mut ls);
+    })
+    .unwrap();
+    dump("fs-1", &t);
+    t.backend_mut().resize(6, 2);
+    t.draw(|f| {
+        let area = f.area();
+        f.render_widget_ref("wide!", area);
+        f.set_cursor_position((1, 1));
+    })
+    .unwrap();
+    dump("fs-2", &t);
+    t.clear().unwrap();
+    dump("fs-3", &t);
+    t.backend_mut().clear_region(ClearType::UntilNewLine).unwrap();
+    dump("fs-4", &t);
+
+    // Fixed viewport lifecycle (6 rows)
+    let mut tb = TestBackend::with_lines(["01234567", "abcdefgh", "ABCDEFGH", "zzzzzzzz"]);
+    tb.set_cursor_position((7, 3)).unwrap();
+    let mut tf = Terminal::with_options(
+        tb,
+        TerminalOptions {
+            viewport: Viewport::Fixed(Rect::new(2, 1, 4, 2)),
+        },
+    )
+    .unwrap();
+    tf.draw(|f| {
+        let a = f.area();
+        f.render_widget("XY", a);
+        f.set_cursor_position((a.x + 1, a.y));
+    })
+    .unwrap();
+    dump("fx-0", &tf);
+    tf.clear().unwrap();
+    dump("fx-1", &tf);
+    tf.resize(Rect::new(0, 2, 8, 2)).unwrap();
+    dump("fx-2", &tf);
+    tf.draw(|f| f.render_widget("bottom", f.area())).unwrap();
+    dump("fx-3", &tf);
+    tf.clear().unwrap();
+    dump("fx-4", &tf);
+    tf.resize(Rect::new(0, 1, 8, 1)).unwrap();
+    tf.clear().unwrap();
+    dump("fx-5", &tf);
+
+    // Inline viewports: normal, bottom-anchored, full-height, zero-height, insert_before, set_viewport_height (18 rows)
+    for (start_y, vh) in [(0, 2), (2, 2), (1, 4), (3, 1), (0, 0)] {
+        let mut b = TestBackend::with_lines(["r00000", "r11111", "r22222", "r33333"]);
+        b.set_cursor_position((0, start_y)).unwrap();
+        let mut ti = Terminal::with_options(
+            b,
+            TerminalOptions {
+                viewport: Viewport::Inline(vh),
+            },
+        )
+        .unwrap();
+        ti.draw(|f| {
+            let a = f.area();
+            f.render_widget("UI", a);
+            if a.height > 0 {
+                f.set_cursor_position((1, a.y));
+            }
+        })
+        .unwrap();
+        dump(&format!("in-{start_y}-{vh}-0"), &ti);
+        ti.insert_before(2, |buf| {
+            buf.set_string(0, 0, "界a", Style::new().green());
+            buf.set_string(0, 1, "log2", Style::new().red());
+        })
+        .unwrap();
+        dump(&format!("in-{start_y}-{vh}-1"), &ti);
+        ti.set_viewport_height(if vh == 0 { 2 } else { 3 }).unwrap();
+        ti.draw(|f| f.render_widget("next", f.area())).unwrap();
+        dump(&format!("in-{start_y}-{vh}-2"), &ti);
+    }
+
+    // with_cursor_position + scroll regions (3 rows)
+    let mut b = TestBackend::with_lines(["aaaa", "bbbb", "cccc", "dddd"]);
+    b.scroll_region_up(0..3, 1).unwrap();
+    b.scroll_region_down(1..4, 1).unwrap();
+    let mut tc = Terminal::with_cursor_position(
+        b,
+        TerminalOptions {
+            viewport: Viewport::Inline(2),
+        },
+        Position::new(0, 2),
+    )
+    .unwrap();
+    dump("cp-0", &tc);
+    tc.draw(|f| f.render_widget("ok", f.area())).unwrap();
+    dump("cp-1", &tc);
+    tc.backend_mut().resize(5, 5);
+    tc.autoresize().unwrap();
+    dump("cp-2", &tc);
 }

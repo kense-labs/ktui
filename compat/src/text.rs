@@ -14,8 +14,7 @@ fn measure(text: &str, ends: &mut [i64]) -> usize {
     unsafe extern "C" {
         fn ktui_text(data: *const u8, len: i64, ends: *mut i64, capacity: i64) -> i64;
     }
-    let result = {
-        let _lock = crate::RUNTIME.lock().unwrap();
+    let result = crate::with_runtime(|| {
         // SAFETY: these disjoint slices live until the synchronous call returns.
         // K reads text and writes only within the supplied end-index capacity.
         unsafe {
@@ -26,7 +25,7 @@ fn measure(text: &str, ends: &mut [i64]) -> usize {
                 ends.len() as i64,
             )
         }
-    };
+    });
     result.try_into().expect("invalid ktui text buffer")
 }
 

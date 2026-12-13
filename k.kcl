@@ -1,0 +1,5 @@
+package { name = "ktui" version = "1.0.0" }
+dependencies {}
+dev_dependencies {}
+build { entry = "ktui.k" output = "build" }
+test { directory = "tests" }

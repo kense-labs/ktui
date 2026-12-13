@@ -239,10 +239,8 @@ impl Layout {
         unsafe extern "C" {
             fn ktui_split(data: *mut i64, len: i64, out: *mut u16, count: i64) -> i64;
         }
-        let status = {
-            let _lock = crate::RUNTIME.lock().unwrap();
-            // SAFETY: distinct buffers stay alive for this synchronous call. The
-            // shim initializes, invokes and exits K on one thread under the lock.
+        let status = crate::with_runtime(|| {
+            // SAFETY: distinct buffers stay alive for this synchronous call on the runtime thread.
             unsafe {
                 ktui_split(
                     input.as_mut_ptr(),
@@ -251,7 +249,7 @@ impl Layout {
                     output.len() as i64,
                 )
             }
-        };
+        });
         assert_eq!(status, 0, "invalid ktui layout exchange");
         let rects: Vec<_> = output
             .as_chunks::<4>()

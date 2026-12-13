@@ -1,16 +1,9 @@
 // Translate native input records and read status into domain events.
 namespace ktui;
 
-extern fn native_read_event(kind: i32&, code: u32&, value: u32&, modifiers: u8&, detail: u8&,
-    x: u16&, y: u16&, width: u16&, height: u16&, text: u8[>..]&, timeout_ms: i32) -> i32 = "ktui_native_read_event";
-
 // Standard input has a single consumer. Raw callers without a managed
 // terminal keep the full event stream. Memory terminals never publish here.
 var input_capture = InputCapture { .. };
-
-extern fn native_read_captured(kind: i32&, code: u32&, value: u32&, modifiers: u8&, detail: u8&,
-    x: u16&, y: u16&, width: u16&, height: u16&, text: u8[>..]&, timeout_ms: i32,
-    mouse: i32, motion: i32, focus: i32) -> i32 = "ktui_native_read_captured";
 
 fn publish_capture(t: const Terminal&) {
     if !t.testing {
@@ -108,34 +101,19 @@ fn mouse_button_from_native(value: u32) -> MouseButton {
     }
 }
 
-fn poll_event_checked(timeout_ms: i64 = -1) -> Event.., ReadStatus {
-    var native_kind: i32     = 0;
-    var code:        u32     = 0;
-    var value:       u32     = 0;
-    var modifiers:   u8      = 0;
-    var detail:      u8      = 0;
-    var x:           u16     = 0;
-    var y:           u16     = 0;
-    var width:       u16     = 0;
-    var height:      u16     = 0;
-    var paste:       u8[>..] = [];
-    let timeout: i32 = if timeout_ms < 0 { -1 } else if timeout_ms > 2147483647 { 2147483647 } else { timeout_ms as i32 };
-    let status = native_read_captured(native_kind,code,value,modifiers,detail,x,y,width,height,paste,timeout,
-        if input_capture.mouse { 1 } else { 0 }, if input_capture.motion { 1 } else { 0 },
-        if input_capture.focus { 1 } else { 0 });
-    if status == 0 { return Event.FocusLost, ReadStatus.Timeout; }
-    if status < 0 { return Event.FocusLost, ReadStatus.InputError; }
-    match native_kind {
+fn event_from_outcome(outcome: PosixOutcome, width: u16, height: u16, paste: const u8[>..]& ) -> Event.., ReadStatus {
+    match outcome.kind {
         0 => {
             let out = Event.Key { key: KeyEvent {
-                code: key_code_from_native(code, value), modifiers: modifiers, kind: key_kind_from_native(detail),
-                state: detail >> 2,
+                code: key_code_from_native(outcome.code, outcome.value), modifiers: outcome.modifiers,
+                kind: key_kind_from_native(outcome.detail), state: outcome.detail >> 2,
             } };
             return out, ReadStatus.Received;
         },
         1 => {
-            let out = Event.Mouse { kind: mouse_kind_from_native(detail), button: mouse_button_from_native(value),
-                x: x, y: y, modifiers: modifiers };
+            let out = Event.Mouse { kind: mouse_kind_from_native(outcome.detail),
+                button: mouse_button_from_native(outcome.value),
+                x: outcome.x, y: outcome.y, modifiers: outcome.modifiers };
             return out, ReadStatus.Received;
         },
         2 => {
@@ -150,6 +128,28 @@ fn poll_event_checked(timeout_ms: i64 = -1) -> Event.., ReadStatus {
         },
         _ => { return Event.FocusLost, ReadStatus.InputError; },
     }
+}
+
+fn poll_event_checked_with(uses_vt: bool, timeout_ms: i64) -> Event.., ReadStatus {
+    var paste: u8[>..] = [];
+    if uses_vt {
+        posix_sync_raw(posix_input);
+        let outcome, rw, rh, status = posix_poll_raw_with(posix_input, timeout_ms,
+            input_capture.mouse, input_capture.motion, input_capture.focus, paste,
+            native_read_raw, terminal_size, posix_monotonic_ms);
+        if status != ReadStatus.Received { return Event.FocusLost, status; }
+        return event_from_outcome(outcome, rw, rh, paste);
+    }
+    win_sync_raw(win_input);
+    let outcome, rw, rh, status = win_poll_raw_with(win_input, timeout_ms,
+        input_capture.mouse, input_capture.motion, input_capture.focus,
+        win_native_read_record, terminal_size, posix_monotonic_ms);
+    if status != ReadStatus.Received { return Event.FocusLost, status; }
+    return event_from_outcome(outcome, rw, rh, paste);
+}
+
+fn poll_event_checked(timeout_ms: i64 = -1) -> Event.., ReadStatus {
+    return poll_event_checked_with(native_uses_vt_input() != 0, timeout_ms);
 }
 
 fn poll_event(timeout_ms: i64 = -1) -> Event.., bool {

@@ -48,6 +48,16 @@ mod by_ref {
             }
         }
     }
+    impl WidgetRef for &str {
+        fn render_ref(&self, r: Rect, b: &mut Buffer) {
+            Widget::render(*self, r, b)
+        }
+    }
+    impl WidgetRef for String {
+        fn render_ref(&self, r: Rect, b: &mut Buffer) {
+            self.as_str().render(r, b)
+        }
+    }
     impl<W, S: ?Sized> StatefulWidgetRef for &W
     where
         for<'a> &'a W: StatefulWidget<State = S>,
@@ -57,9 +67,31 @@ mod by_ref {
             StatefulWidget::render(*self, r, b, s)
         }
     }
+    pub trait FrameExt {
+        fn render_widget_ref<W: WidgetRef>(&mut self, widget: W, area: Rect);
+        fn render_stateful_widget_ref<W: StatefulWidgetRef>(
+            &mut self,
+            widget: W,
+            area: Rect,
+            state: &mut W::State,
+        );
+    }
+    impl FrameExt for crate::terminal::Frame<'_> {
+        fn render_widget_ref<W: WidgetRef>(&mut self, widget: W, area: Rect) {
+            widget.render_ref(area, self.buffer_mut());
+        }
+        fn render_stateful_widget_ref<W: StatefulWidgetRef>(
+            &mut self,
+            widget: W,
+            area: Rect,
+            state: &mut W::State,
+        ) {
+            widget.render_ref(area, self.buffer_mut(), state);
+        }
+    }
 }
 #[cfg(feature = "unstable-widget-ref")]
-pub use by_ref::{StatefulWidgetRef, WidgetRef};
+pub use by_ref::{FrameExt, StatefulWidgetRef, WidgetRef};
 
 macro_rules! borrowed_pointer {
     ($kind:ident) => {
@@ -313,3 +345,10 @@ mod scrollbar;
 pub use scrollbar::{ScrollDirection, Scrollbar, ScrollbarOrientation, ScrollbarState};
 mod table;
 pub use table::{Cell, Row, Table, TableHighlightSpacing, TableState};
+mod barchart;
+pub use barchart::{Bar, BarChart, BarGroup};
+mod branding;
+pub use branding::{MascotEyeColor, RatatuiLogo, RatatuiLogoSize, RatatuiMascot};
+pub mod canvas;
+mod chart;
+pub use chart::{Axis, Chart, Dataset, GraphType, LegendPosition};

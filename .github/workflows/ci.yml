@@ -1,0 +1,129 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  KLANG_POSIX_VERSION: "v0.5.0"
+  KLANG_WINDOWS_VERSION: "v0.4.1"
+
+jobs:
+  posix:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            asset: klang-v0.5.0-macos-arm64-core.tar.gz
+          - os: ubuntu-24.04
+            asset: klang-v0.5.0-linux-x64.tar.gz
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install K toolchain (${{ env.KLANG_POSIX_VERSION }})
+        run: |
+          mkdir -p "$RUNNER_TEMP/klang"
+          curl -fsSL "https://github.com/kense-labs/klang/releases/download/${KLANG_POSIX_VERSION}/${{ matrix.asset }}" \
+            | tar -xz -C "$RUNNER_TEMP/klang"
+          K_BIN="$(find "$RUNNER_TEMP/klang" -type f -name k -perm -u+x | head -n 1)"
+          K_DIR="$(dirname "$K_BIN")"
+          echo "$K_DIR" >> "$GITHUB_PATH"
+          "$K_BIN" --version
+          "$K_BIN" toolchain
+
+      - name: Install verification Python dependencies
+        run: python3 -m pip install -r tests/requirements.txt
+
+      - name: Verify K lockfile and dependency graph
+        run: k audit
+
+      - name: DDD layer isolation, K regressions and snapshots
+        run: ./tests/run.sh
+
+      - name: Borrowed widget and stream lifetime checks
+        run: python3 tests/widget_lifetimes.py
+
+      - name: Pure-K POSIX input decoder (ASan + UBSan)
+        run: python3 tests/posix_input.py --sanitize
+
+      - name: Source-based K coverage gate (100% incl. 73 PTY E2E tests)
+        run: python3 tests/coverage.py --min-percent 100.0 --jobs 4
+
+      - name: Z3 formal model obligations (529 proofs)
+        run: |
+          python3 tests/formal/layout.py
+          python3 tests/formal/tableau.py
+          python3 tests/formal/render.py
+          python3 tests/formal/widgets.py
+          python3 tests/formal/scrolling.py
+          python3 tests/formal/plot_calendar.py
+          python3 tests/formal/terminal.py
+          python3 tests/formal/downloads.py
+          python3 tests/formal/dense_audit.py
+          python3 tests/formal/frame_audit.py
+
+      - name: Rust compat and interop crate tests
+        run: |
+          cargo test --locked --all-features --manifest-path compat/Cargo.toml
+          cargo test --locked --no-default-features --manifest-path compat/Cargo.toml
+          cargo test --locked --all-features --manifest-path interop/Cargo.toml
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install K toolchain (${{ env.KLANG_WINDOWS_VERSION }}) and klang.h
+        shell: pwsh
+        run: |
+          $kroot = Join-Path $env:RUNNER_TEMP "klang"
+          New-Item -ItemType Directory -Force -Path $kroot | Out-Null
+          $zip = Join-Path $kroot "klang.zip"
+          Invoke-WebRequest -Uri "https://github.com/kense-labs/klang/releases/download/$env:KLANG_WINDOWS_VERSION/klang-$env:KLANG_WINDOWS_VERSION-windows-x64.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $kroot -Force
+          $kbin = (Get-ChildItem $kroot -Recurse -Filter k.exe | Select-Object -First 1).FullName
+          $kdir = Split-Path -Parent $kbin
+          $kdir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          $inc = Join-Path $env:RUNNER_TEMP "klang-inc"
+          New-Item -ItemType Directory -Force -Path $inc | Out-Null
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/kense-labs/klang/$env:KLANG_WINDOWS_VERSION/src/runtime/klang.h" -OutFile (Join-Path $inc "klang.h")
+          "K_INCLUDE=$inc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          & $kbin --version
+          & $kbin toolchain
+
+      - name: Compile native.c with -Wall -Wextra -Werror (Win64)
+        shell: pwsh
+        run: |
+          clang -O2 -Wall -Wextra -Werror -I "$env:K_INCLUDE" -c src/infrastructure/native.c -o "$env:RUNNER_TEMP/native.o"
+
+      - name: DDD layers, K regressions, snapshots and lifetime checks
+        shell: pwsh
+        run: |
+          python tests/architecture.py
+          python tests/regression.py
+          python tests/widget_lifetimes.py
+
+      - name: Rust compat and interop crate tests
+        shell: pwsh
+        run: |
+          cargo test --locked --all-features --manifest-path compat/Cargo.toml
+          cargo test --locked --no-default-features --manifest-path compat/Cargo.toml
+          cargo test --locked --all-features --manifest-path interop/Cargo.toml

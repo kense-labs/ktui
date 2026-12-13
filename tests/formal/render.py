@@ -516,3 +516,32 @@ prove("last run cell and ANSI cursor agree after one-column writes", run,
 prove("a run exhausts the edit log exactly on the first excess cell",
       run + [saved >= 0, saved <= 128, i >= 0, i < n, saved+i == 128],
       And(saved+n > 128, i == 128-saved, index+i < end))
+
+# Bounded row slicing in set_stringn_checked keeps all ASCII writes and
+# wide-character lookahead probes inside the current row without wrapping.
+text_len, max_w, k, at = Ints("text_len max_w k at")
+avail = w - x
+lim1 = If(max_w < text_len, max_w, text_len)
+lim = If(avail < lim1, avail, lim1)
+ascii_slice = in_bounds + [text_len >= 0, max_w > 0, k >= 0, k < lim]
+prove("ASCII row slice and right-neighbor lookahead stay inside the row",
+      ascii_slice,
+      And(avail >= 1, index + avail <= (y + 1) * w, index + avail <= w * h,
+          index + k < index + avail,
+          If(k + 1 < avail, index + k + 1 < (y + 1) * w, True),
+          max_w - (k + 1) >= 0))
+
+# Suffix slicing in skip_identical indexes strictly inside [pos, total).
+prove("skip_identical suffix indexing stays inside the grid and advances",
+      [0 <= pos, pos <= total, total <= 65535**2, i >= 0, i < total - pos],
+      And(pos + i >= pos, pos + i < total, pos + (total - pos) == total))
+
+# Staging 256-byte chunks in encode_ansi_stream preserves total emitted length.
+stage, emitted = Ints("stage emitted")
+flush = stage == 256
+next_stage = If(flush, 1, stage + 1)
+next_emitted = If(flush, emitted + 256, emitted)
+prove("256-byte ANSI run staging never overflows and preserves byte count",
+      [stage >= 0, stage <= 256, emitted >= 0],
+      And(next_stage >= 1, next_stage <= 256,
+          next_emitted + next_stage == emitted + stage + 1))

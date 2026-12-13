@@ -83,7 +83,7 @@ ratatui={{path={json.dumps(str(path))},default-features=false,features=["palette
         shutil.copy(upstream / "Cargo.lock", root)
         expected = run(upstream / "ratatui")
         actual = run(compat)
-        if len(expected) != 32980 or len(actual) != len(expected):
+        if len(expected) != 33310 or len(actual) != len(expected):
             raise RuntimeError(f"incorrect output lengths {len(expected)} and {len(actual)}")
         with progress("K style mask comparison"):
             masks = subprocess.check_output(["k","run",TESTS / "compat_masks.k","--debug"],text=True).splitlines()

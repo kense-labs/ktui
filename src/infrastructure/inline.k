@@ -40,7 +40,7 @@ fn append_inserted_lines(out: u8[>..]&, buf: const Buffer&, first_row: i64, rows
     out.flush_updates(updates);
 }
 
-fn finish_insertion(t: Terminal&) -> bool {
+fn finish_insertion_with<Write, WriteCursor>(t: Terminal&) -> bool {
     if t.cursor_visible {
         t.output.move_to(t.cursor_position.x, t.cursor_position.y);
         t.output.show_cursor();
@@ -49,14 +49,18 @@ fn finish_insertion(t: Terminal&) -> bool {
     }
     if t.testing { return true; }
     let wrote = if t.cursor_visible {
-        native_write_cursor(t.output,t.cursor_position.x,t.cursor_position.y)
-    } else { native_write(t.output) };
+        WriteCursor(t.output,t.cursor_position.x,t.cursor_position.y)
+    } else { Write(t.output) };
     if wrote != 1 {
         t.previous.valid = false;
         t.cursor_known = false;
         return false;
     }
     return true;
+}
+
+fn finish_insertion(t: Terminal&) -> bool {
+    return finish_insertion_with(t, native_write, native_write_cursor);
 }
 
 // Insert styled rows above an inline viewport using terminal scrolling regions.

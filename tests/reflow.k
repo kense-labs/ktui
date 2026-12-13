@@ -79,5 +79,13 @@ fn main() {
     t.set_horizontal_offset(-1);
     let third = t.next_line() { row => assert(row.width == 2 && row.graphemes[0].symbol == "a"); };
     assert(first && second && third);
+    // Long word exceeding wrap width after a prior word splits inside reflow.
+    var lw = ktui::word_wrapper(ktui::raw_text("a 123456"), 4, true);
+    var lw_rows = 0;
+    loop {
+        let got = lw.next_line() { row => lw_rows++; };
+        if !got { break; }
+    }
+    assert(lw_rows == 3);
     print("3780 reflow and paragraph comparisons passed");
 }

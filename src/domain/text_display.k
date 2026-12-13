@@ -43,6 +43,24 @@ fn write_display<T>(out: u8[>..]&, source: T) { format(out,source); }
 
 fn default_display<T>(out: u8[>..]&, source: T) { write_display(out,source); }
 
+fn display(doc: const OwnedText&) -> u8[>..] {
+    var out: u8[>..] = [];
+    write_display(out,doc);
+    return out;
+}
+fn to_span<F>(doc: const OwnedText&) {
+    let bytes = display(doc);
+    F(span(bytes));
+}
+fn to_line<F>(doc: const OwnedText&) {
+    let bytes = display(doc);
+    F(raw_line(bytes));
+}
+fn to_text<F>(doc: const OwnedText&) {
+    let bytes = display(doc);
+    F(raw_text(bytes));
+}
+
 fn display<T>(source: T) -> u8[>..] { display(source,default_display) }
 fn to_span<T,F>(source: T) { to_span(source,default_display,F); }
 fn to_line<T,F>(source: T) { to_line(source,default_display,F); }

@@ -4,6 +4,8 @@ import os
 import pathlib
 import re
 import select
+import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -19,6 +21,22 @@ import pty
 import termios
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+def k_build_exe(source, out, debug=True, tag="native"):
+    cmd = ["k", "build"]
+    if debug:
+        cmd.append("--debug")
+    cov_cc = os.environ.get("KTUI_COVERAGE_CC")
+    if cov_cc:
+        cmd.extend(["--cc", cov_cc])
+    cmd.extend([str(source), "--color", "never", "-o", str(out)])
+    subprocess.run(cmd, check=True)
+    gcov_dir = os.environ.get("KTUI_GCOV_DIR")
+    if gcov_dir:
+        dest_dir = pathlib.Path(gcov_dir)
+        for gcno in out.parent.glob(f"{out.name}*.gcno"):
+            shutil.copy2(gcno, dest_dir / gcno.name)
 
 
 def write_burst(master, data):
@@ -60,8 +78,7 @@ def read_until(master, process, predicate, timeout=10.0):
 
 def capture_events(directory):
     exe = pathlib.Path(directory) / "capture"
-    subprocess.run(["k","build","--debug",str(ROOT / "tests/capture_events.k"),
-                    "--color","never","-o",str(exe)],check=True)
+    k_build_exe(ROOT / "tests/capture_events.k", exe)
     master,slave = pty.openpty()
     fcntl.ioctl(slave,termios.TIOCSWINSZ,struct.pack("HHHH",24,80,0,0))
     original = termios.tcgetattr(slave)
@@ -98,8 +115,7 @@ def capture_events(directory):
 
 def fragmented_events(directory):
     exe = pathlib.Path(directory) / "fragments"
-    subprocess.run(["k","build","--debug",str(ROOT / "tests/fragmented_events.k"),
-                    "--color","never","-o",str(exe)],check=True)
+    k_build_exe(ROOT / "tests/fragmented_events.k", exe)
     master,slave = pty.openpty()
     fcntl.ioctl(slave,termios.TIOCSWINSZ,struct.pack("HHHH",24,80,0,0))
     original = termios.tcgetattr(slave)
@@ -169,13 +185,10 @@ def session_panics(exe):
 def main():
     with tempfile.TemporaryDirectory(prefix="ktui-pty-") as directory:
         panic = pathlib.Path(directory) / "session_panic"
-        subprocess.run(["k","build",str(ROOT/"tests/session_panic.k"),"-o",str(panic)],check=True)
+        k_build_exe(ROOT / "tests/session_panic.k", panic, debug=False)
         session_panics(panic)
         executable = pathlib.Path(directory) / "inline"
-        subprocess.run(
-            ["k", "build", "--debug", str(ROOT / "examples" / "inline.k"), "--color", "never", "-o", str(executable)],
-            check=True,
-        )
+        k_build_exe(ROOT / "examples" / "inline.k", executable)
         master, slave = pty.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
         process = subprocess.Popen(
@@ -263,7 +276,7 @@ def main():
                 os.close(master)
 
         dynamic = pathlib.Path(directory) / "inline_resizable"
-        subprocess.run(["k", "build", "--debug", str(ROOT / "examples/inline_resizable.k"), "-o", str(dynamic)], check=True)
+        k_build_exe(ROOT / "examples/inline_resizable.k", dynamic)
         master, slave = pty.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 16, 80, 0, 0))
         original = termios.tcgetattr(slave)
@@ -295,7 +308,7 @@ def main():
             os.close(master)
 
         cursor = pathlib.Path(directory) / "inline_cursor"
-        subprocess.run(["k", "build", "--debug", str(ROOT / "tests/inline_cursor.k"), "-o", str(cursor)], check=True)
+        k_build_exe(ROOT / "tests/inline_cursor.k", cursor)
         for mode in ("queried", "known", "burst"):
             known = mode == "known"
             master, slave = pty.openpty()
@@ -331,7 +344,7 @@ def main():
                 os.close(master)
 
         blocking = pathlib.Path(directory) / "blocking"
-        subprocess.run(["k", "build", "--debug", str(ROOT / "tests/blocking_resize.k"), "-o", str(blocking)], check=True)
+        k_build_exe(ROOT / "tests/blocking_resize.k", blocking)
         master, slave = pty.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 640, 480))
         original = termios.tcgetattr(slave)
@@ -357,7 +370,7 @@ def main():
                                   ("constraints", b"Percentage(100)", b"q"),
                                   ("demo2", b"cooking up", b"q")]:
             app = pathlib.Path(directory) / name
-            subprocess.run(["k", "build", "--debug", str(ROOT / "examples" / (name + ".k")), "-o", str(app)], check=True)
+            k_build_exe(ROOT / "examples" / (name + ".k"), app)
             master, slave = pty.openpty()
             size = (30, 90) if name == "demo2" else (12, 40)
             fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", *size, 0, 0))
@@ -408,10 +421,7 @@ def main():
         capture_events(directory)
         fragmented_events(directory)
         events = pathlib.Path(directory) / "events"
-        subprocess.run(
-            ["k", "build", "--debug", str(ROOT / "tests" / "native_events.k"), "--color", "never", "-o", str(events)],
-            check=True,
-        )
+        k_build_exe(ROOT / "tests" / "native_events.k", events)
         master, slave = pty.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
         process = subprocess.Popen([str(events)], stdin=slave, stdout=slave, stderr=slave, close_fds=True)
@@ -466,6 +476,26 @@ def main():
             if process.poll() is None:
                 process.kill()
                 process.wait()
+            os.close(master)
+
+        # SIGTERM during fullscreen raw session must restore termios and leave alternate screen.
+        master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 640, 480))
+        original = termios.tcgetattr(slave)
+        process = subprocess.Popen([str(blocking)], stdin=slave, stdout=slave, stderr=slave)
+        try:
+            read_until(master, process, lambda data: b"ready for resize" in data)
+            process.terminate()
+            term_out = read_until(master, process, lambda data: b"\x1b[?1049l" in data, timeout=2)
+            assert b"\x1b[?25h" in term_out and b"\x1b[?1000l" in term_out
+            assert process.wait(timeout=2) == -signal.SIGTERM
+            assert termios.tcgetattr(slave) == original
+            print("SIGTERM emergency terminal restoration PTY passed")
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            os.close(slave)
             os.close(master)
 
 

@@ -123,6 +123,8 @@ fn test_custom_symbols() {
 fn main() {
     var narrow = ktui::buffer(ktui::rect(0,0,2,2));
     let january = ktui::monthly(ktui::date(2021,1,1)).show_month_header(ktui::style());
+    let boxed_jan = january.with_calendar_block(ktui::bordered()).with_week_numbers(ktui::style());
+    assert(boxed_jan.monthly_width() == 26 && boxed_jan.monthly_height() == january.monthly_height() + 2);
     ktui::render_monthly(narrow,narrow.area,january);
     assert(narrow.symbol_at(0,0) == "r" && narrow.symbol_at(1,0) == "y");
     test_dates();

@@ -132,5 +132,14 @@ fn main() {
     let empty = [ktui::Row { .. }];
     ktui::render_table(grid,grid.area,ktui::table(empty,widths),table_state);
     assert(table_state.column_count == 0);
+    // Unbounded count navigation & out-of-range scroll_selection_up.
+    assert(ktui::next_selection(5, -1, ktui::SelectionMode.Clamp) == 6);
+    assert(ktui::previous_selection(-1, -1, ktui::SelectionMode.Wrap) == 9223372036854775807);
+    assert(ktui::previous_selection(3, -1, ktui::SelectionMode.Clamp) == 2);
+    assert(ktui::previous_selection(0, -1, ktui::SelectionMode.Wrap) == 9223372036854775807);
+    assert(ktui::previous_selection(0, -1, ktui::SelectionMode.Clamp) == 0);
+    assert(ktui::previous_selection(0, 4, ktui::SelectionMode.Wrap) == 3);
+    assert(ktui::previous_selection(0, 4, ktui::SelectionMode.Clamp) == 0);
+    assert(ktui::scroll_selection_up(10, 2, 5) == 2);
     print("collection windows passed");
 }

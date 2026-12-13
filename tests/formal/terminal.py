@@ -486,3 +486,46 @@ prove("an accepted empty traversal preserves the requested position",
 prove("a committed stream uses the requested visible cursor or the last hidden write",
       bounds+[published, length > 0],
       And(visits == length, stream_cursor == If(show, requested, tail_cursor)))
+
+# Bounded bracketed paste: a payload of P bytes plus the 6-byte closing marker
+# needs P + 6 buffered bytes. Rejecting once buffered >= limit + 6 accepts every
+# payload <= limit and rejects every payload > limit before allocating past limit + 6.
+paste_limit, payload_len, buffered = Ints("paste_limit payload_len paste_buffered")
+prove("bounded paste accepts exact limit and rejects any excess before overflow",
+      [paste_limit >= 1, payload_len >= 0, buffered == payload_len + 6],
+      And((payload_len <= paste_limit) == (buffered - 1 < paste_limit + 6),
+          Implies(payload_len <= paste_limit, buffered <= paste_limit + 6)))
+
+# Emergency terminal restore is idempotent and leaves alternate screen only if entered.
+in_raw, in_alt = Bools("emg_in_raw emg_in_alt")
+emits_reset = in_raw
+emits_alt_leave = And(in_raw, in_alt)
+in_raw_after = False
+in_alt_after = If(in_raw, False, in_alt)
+prove("emergency terminal restore runs at most once and respects alternate screen state",
+      [],
+      And(Not(in_raw_after),
+          Implies(Not(in_raw), And(Not(emits_reset), Not(emits_alt_leave))),
+          Implies(And(in_raw, Not(in_alt)), And(emits_reset, Not(emits_alt_leave))),
+          Implies(emits_alt_leave, And(in_raw, in_alt, Not(in_alt_after)))))
+
+# Pure-K Windows Console UTF-16 surrogate pair decoding is a bijection onto 0x10000..0x10FFFF.
+hi, lo, hi2, lo2 = Ints("win_hi win_lo win_hi2 win_lo2")
+cp = 0x10000 + (hi - 0xD800) * 1024 + (lo - 0xDC00)
+cp2 = 0x10000 + (hi2 - 0xD800) * 1024 + (lo2 - 0xDC00)
+prove("Win32 UTF-16 surrogate pair decoding maps bijectively onto 0x10000..0x10FFFF",
+      [0xD800 <= hi, hi <= 0xDBFF, 0xDC00 <= lo, lo <= 0xDFFF,
+       0xD800 <= hi2, hi2 <= 0xDBFF, 0xDC00 <= lo2, lo2 <= 0xDFFF],
+      And(cp >= 0x10000, cp <= 0x10FFFF,
+          Implies(cp == cp2, And(hi == hi2, lo == lo2))))
+
+# Pure-K Windows raw-session generation sync: nested enable/disable preserves pending repeats,
+# while outermost disable increments raw_gen and clears leftover decoded state.
+depth, raw_gen, last_gen, rem = Ints("win_depth win_raw_gen win_last_gen win_repeat_rem")
+next_depth_dis = If(depth > 0, depth - 1, 0)
+next_gen_dis = If(depth == 1, raw_gen + 1, raw_gen)
+rem_after_sync = If(next_gen_dis != last_gen, 0, rem)
+prove("Win32 raw_gen sync preserves nested repeats and clears leftovers on outermost restore",
+      [depth >= 1, rem >= 0, raw_gen == last_gen],
+      And(Implies(depth > 1, And(next_depth_dis >= 1, next_gen_dis == raw_gen, rem_after_sync == rem)),
+          Implies(depth == 1, And(next_depth_dis == 0, next_gen_dis == raw_gen + 1, rem_after_sync == 0))))

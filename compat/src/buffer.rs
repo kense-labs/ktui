@@ -405,9 +405,8 @@ fn changes(prev: &Buffer, next: &Buffer) -> std::vec::IntoIter<i64> {
     let a = encode(&prev.content[..n]);
     let b = encode(&next.content[..n]);
     let mut indices = vec![0; n];
-    let count = {
-        let _guard = crate::RUNTIME.lock().unwrap();
-        // K only borrows the slices during this call, under the runtime lock.
+    let count = crate::with_runtime(|| {
+        // K only borrows the slices during this synchronous call on the runtime thread.
         unsafe {
             ktui_changes(
                 w.into(),
@@ -420,7 +419,7 @@ fn changes(prev: &Buffer, next: &Buffer) -> std::vec::IntoIter<i64> {
                 n as i64,
             )
         }
-    };
+    });
     assert!(
         (0..=n as i64).contains(&count),
         "invalid ktui diff result {count}"

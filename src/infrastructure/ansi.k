@@ -54,28 +54,26 @@ fn scroll_region_down(out: u8[>..]&, top: i64, bottom: i64, lines: i64) {
 }
 
 fn push_ansi_color(out: u8[>..]&, color: Color, background: bool) {
-    let base = if background { 40 } else { 30 };
-    let bright = if background { 100 } else { 90 };
     match color {
-        Reset => format(out, ";", if background { 49 } else { 39 }),
-        Black => format(out, ";", base),
-        Red => format(out, ";", base + 1),
-        Green => format(out, ";", base + 2),
-        Yellow => format(out, ";", base + 3),
-        Blue => format(out, ";", base + 4),
-        Magenta => format(out, ";", base + 5),
-        Cyan => format(out, ";", base + 6),
-        Gray => format(out, ";", base + 7),
-        DarkGray => format(out, ";", bright),
-        LightRed => format(out, ";", bright + 1),
-        LightGreen => format(out, ";", bright + 2),
-        LightYellow => format(out, ";", bright + 3),
-        LightBlue => format(out, ";", bright + 4),
-        LightMagenta => format(out, ";", bright + 5),
-        LightCyan => format(out, ";", bright + 6),
-        White => format(out, ";", bright + 7),
-        Rgb rgb => format(out, ";", if background { 48 } else { 38 }, ";2;", rgb.r, ";", rgb.g, ";", rgb.b),
-        Indexed indexed => format(out, ";", if background { 48 } else { 38 }, ";5;", indexed.index),
+        Reset => out.append(if background { ";49" } else { ";39" }),
+        Black => out.append(if background { ";40" } else { ";30" }),
+        Red => out.append(if background { ";41" } else { ";31" }),
+        Green => out.append(if background { ";42" } else { ";32" }),
+        Yellow => out.append(if background { ";43" } else { ";33" }),
+        Blue => out.append(if background { ";44" } else { ";34" }),
+        Magenta => out.append(if background { ";45" } else { ";35" }),
+        Cyan => out.append(if background { ";46" } else { ";36" }),
+        Gray => out.append(if background { ";47" } else { ";37" }),
+        DarkGray => out.append(if background { ";100" } else { ";90" }),
+        LightRed => out.append(if background { ";101" } else { ";91" }),
+        LightGreen => out.append(if background { ";102" } else { ";92" }),
+        LightYellow => out.append(if background { ";103" } else { ";93" }),
+        LightBlue => out.append(if background { ";104" } else { ";94" }),
+        LightMagenta => out.append(if background { ";105" } else { ";95" }),
+        LightCyan => out.append(if background { ";106" } else { ";96" }),
+        White => out.append(if background { ";107" } else { ";97" }),
+        Rgb rgb => format(out, if background { ";48;2;" } else { ";38;2;" }, rgb.r, ";", rgb.g, ";", rgb.b),
+        Indexed indexed => format(out, if background { ";48;5;" } else { ";38;5;" }, indexed.index),
     }
 }
 
@@ -214,7 +212,15 @@ fn encode_ansi_stream(out: u8[>..]&, plan: FramePlan, stream: CellStream&) -> bo
     var state = AnsiState { .. };
     fn run(start: Position, cells: const Cell[:]) -> bool {
         out.begin_update(state,start.x,start.y,cells[0].style);
-        for cell in cells { out.push(cell.symbol[0]); }
+        var stage: u8[..256] = "";
+        for i in cells.len {
+            if stage.len == 256 {
+                out.append(stage);
+                stage.clear();
+            }
+            stage.push(cells[i].symbol[0]);
+        }
+        if stage.len > 0 { out.append(stage); }
         state.cursor_x = start.x+cells.len;
         state.last_y = start.y;
         return true;

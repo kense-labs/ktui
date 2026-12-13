@@ -21,12 +21,11 @@ pub mod merge {
             }
             let table = TABLE.get_or_init(|| {
                 let mut data = vec![0; N + 2 * N * N];
-                let _guard = crate::RUNTIME.lock().unwrap();
-                // The bridge fills the supplied slice synchronously.
-                assert_eq!(
-                    unsafe { ktui_merge_table(data.as_mut_ptr(), data.len() as i64) },
-                    0
-                );
+                let status = crate::with_runtime(|| {
+                    // The bridge fills the supplied slice synchronously on the runtime thread.
+                    unsafe { ktui_merge_table(data.as_mut_ptr(), data.len() as i64) }
+                });
+                assert_eq!(status, 0);
                 data
             });
             let index = |s: &str| {

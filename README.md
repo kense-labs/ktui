@@ -1,12 +1,21 @@
 # ktui
 
+[![CI](https://github.com/kense-labs/ktui/actions/workflows/ci.yml/badge.svg)](https://github.com/kense-labs/ktui/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/kense-labs/ktui)](https://github.com/kense-labs/ktui/releases)
+[![Coverage](https://img.shields.io/badge/coverage-100.00%25-brightgreen)](tests/coverage.py)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 English · [简体中文](README.zh-CN.md)
 
 Build terminal interfaces in [K](https://github.com/kense-labs/klang) on macOS, Linux and Windows. Draw widgets into a frame and let `Terminal` compare it with the previous frame. The ANSI backend writes just the changed cells and cursor state.
 
-K applications need the K toolchain and a C compiler. The [package configuration](ktui.build) includes a native adapter for terminal I/O and local dates. Rust is optional. You need it for upstream comparisons and the separate [Cargo compatibility package](compat/README.md) or [style adapters](interop/README.md).
+K applications need the K toolchain (verified on `k v0.5.0` for macOS/Linux and `k v0.4.1` for Windows) and a C compiler. Both POSIX ([posix_input.k](src/infrastructure/posix_input.k)) and Windows ([windows_input.k](src/infrastructure/windows_input.k)) input decoders run in pure K; [native.c](src/infrastructure/native.c) provides only thin OS syscall shims. Rust is optional—only needed for upstream comparisons and the separate [Cargo compatibility package](compat/README.md) or [style adapters](interop/README.md).
 
-[Examples](EXAMPLES.md) · [Architecture](ARCHITECTURE.md) · [API index](API.md) · [Method index](METHODS.md) · [Ratatui migration and verification](PARITY.md)
+[Examples](EXAMPLES.md) · [Architecture](ARCHITECTURE.md) · [API index](API.md) · [Method index](METHODS.md) · [Ratatui migration and verification](PARITY.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
+
+## Install & Releases
+
+Download prebuilt release bundles (pure-K package + demo binaries + `SHA256SUMS`) for macOS ARM64, Linux x64, and Windows x64 from [GitHub Releases](https://github.com/kense-labs/ktui/releases), or clone the repository directly.
 
 ## Quick start
 
@@ -497,25 +506,29 @@ Default comparisons allow a complete upstream replay to match an input with mult
 
 ## Migration status
 
-The K API uses constructors, static overloads and borrowed callbacks. Port applications through [the API index](API.md) and [method index](METHODS.md). The [optional Rust package](compat/README.md) supports a subset of layout, style, text, buffer and widget APIs. Rust terminal backends and arbitrary third-party trait objects still require porting.
+The K API uses constructors, static overloads and borrowed callbacks. Port applications through [the API index](API.md) and [method index](METHODS.md). The [optional Rust package](compat/README.md) now covers layout, style, text, buffer, built-in widgets (`Block`, `Paragraph`, `List`, `Table`, `Tabs`, `Scrollbar`, `Gauge`, `LineGauge`, `Sparkline`, `BarChart`, `RatatuiLogo`, `RatatuiMascot`, `Canvas`, `Chart`), `Backend`/`TestBackend`, and `Terminal`/`Frame`/`Viewport`/`FrameExt` (33,310/33,310 first-run parity rows). Live OS terminal backends (Crossterm/Termion/Termwiz) and external third-party crates remain outside `compat`.
 
 - The layout solver handles common cases analytically and uses a weighted simplex solver for selected conflicts. The tableau has an 8 MiB limit. Unsupported or nonconvergent cases can fall back to analytic allocation.
 - With two overlapping panes, the allocator checks both boundaries after alignment. If either pane would extend outside the viewport, the solver adjusts the pane sizes and spacing together. All 11,907 cases in the overlapping pair suite matched Ratatui on the first run.
 - For three or more overlapping panes, `Flex.Legacy` accounts for the overlap at both edges and checks every pane after distributing spare space. If a run of minimum widths cannot fit, earlier panes take priority when the cost is equal.
 - Large `SpaceAround` layouts account for both the number of `Min` panes and their fixed `Length` neighbors. Tests cover positive gaps, overlap, partial-cell rounding and layouts with up to 65,535 panes.
 - Large `Fill` weights can outweigh a `Min` constraint. For example, with 120 columns, `Min(4)` followed by sixteen `Fill(65535)` panes gives the first pane zero columns after rounding. For nonnegative spacing outside `Legacy`, the solver also handles mixtures with `Length`, `Percentage`, `Ratio`, `Max` and `Fill(0)`. Competing requests of equal priority may require the bounded simplex solver.
-- Input uses synchronous polling. `poll_event_checked` distinguishes timeouts and input errors. Windows delivers pasted characters as keyboard records. Handle both press and repeat events for held keys.
+- Input uses synchronous polling. `poll_event_checked` distinguishes timeouts and input errors. Both POSIX ([posix_input.k](src/infrastructure/posix_input.k), with a 16 MiB bracketed-paste cap) and Windows ([windows_input.k](src/infrastructure/windows_input.k), decoding UTF-16 surrogates, repeats, mouse/wheel, and capture filters) run in pure K; `native.c` is reduced to thin OS syscall shims (`SIGWINCH` self-pipe wakeup, async-signal-safe `SIGTERM`/`SIGHUP`/`SIGQUIT` + `atexit` terminal restoration on POSIX; raw Win32 Console API I/O on Windows). Windows delivers pasted characters as keyboard records. Handle both press and repeat events for held keys.
+- Package metadata, licensing, governance, and CI/CD live in [k.kcl](k.kcl), [k.lock](k.lock), [LICENSE](LICENSE) (MIT), [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [.github/workflows/ci.yml](.github/workflows/ci.yml), and [.github/workflows/release.yml](.github/workflows/release.yml).
 - Calendar dates range from year −9999 through 9999. Month and weekday names are in English.
 
 ### Verification snapshot
 
 | Check | Result |
 | --- | --- |
-| Independent layer builds | 4 passed |
-| Windows 11 x64 | 8 console tests, 18 regressions, 5 compile checks, 16 snapshots and 13 lifetime checks passed |
-| POSIX end-to-end | 73 scenarios each on macOS and Linux ARM64 |
+| Independent layer builds | 4 passed (macOS ARM64, Linux ARM64, Windows 11 x64) |
+| Windows 11 x64 (`10.0.22631.4890` real host) | Clang 22 `native.c -Wall -Wextra -Werror` (0 warnings), 4 DDD layers, 20 regressions (incl. pure-K `windows_input.k` and `edge_paths.k`), 5 compile checks, 16 snapshots, 13 lifetime checks, **8/8 real Win32 Console & ConPTY probes** (incl. 4-thread inline downloads, Ctrl+C cancel, panic restore), Cargo `compat` (36+4 / 31) & `interop` (6/6) |
+| POSIX end-to-end | 74 scenarios on macOS (`native_pty` 19 incl. `SIGTERM` restore, `apps_pty` 54, `posix_input` Clang ASan+UBSan); Linux ARM64 Docker verified GCC `-Wall -Wextra -Werror`, 20 K regressions, 16 example snapshots, GCC ASan+UBSan (`edge_paths`/`posix_input`/`windows_input`), live PTYs, and `interop` Cargo |
+| Source coverage (`tests/coverage.py`) | **100.00%** total `src/**/*.k` (27,636/27,636 across all 49 files), **100.00%** pure logic-only excl. data tables (8,895/8,895); all 4 DDD layers **100.00%** (CI gate 100.0%) |
 | Layout fixtures | 760 matched |
-| Formal verification | 522 model obligations passed. Layout certificates cover 281,628 inputs cumulatively |
+| Formal verification | 529 model obligations passed. Layout certificates cover 281,628 inputs cumulatively |
+| Full parity (84 suites) | 326,937/328,995 first-run matches, 2,058 upstream variants, 0 unresolved (macOS, K v0.4.1) |
+| Rust `compat` parity | 33,310/33,310 first-run matches; 36 Cargo integration tests (`--all-features`), 31 (`--no-default-features`) |
 
 When the available width of a horizontal split or the height of a vertical split is zero, all panes and spacers share the same origin. The solver preserves the other dimension and skips constraint allocation. See the [benchmark](PARITY.md#分割方向长度为零).
 

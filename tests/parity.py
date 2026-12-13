@@ -1405,6 +1405,26 @@ fn report<T,W>(source: T) {
     };
     print(out);
 }
+fn report_owned(source: const ktui::OwnedText&) {
+    var out: u8[>..] = [];
+    emit(out,ktui::display(source));
+    var doc = ktui::OwnedText { .. };
+    ktui::to_span(source) { part =>
+        assert(part.style == ktui::style());
+        emit(out,part.content);
+    };
+    ktui::to_line(source) { line =>
+        assert(line.style == ktui::style());
+        emit(out,line.display());
+        line.into_owned(doc);
+    };
+    ktui::to_text(source) { text =>
+        assert(text.style == ktui::style());
+        emit(out,text.display());
+        format(out,doc.spans.len,":",text.text_height());
+    };
+    print(out);
+}
 fn main() {
     let samples = %s;
     for s in samples {
@@ -1421,7 +1441,7 @@ fn main() {
         report(ktui::raw_text(s).styled_text(style),ktui::default_display);
         report(parts,ktui::default_display);
         report(rows,ktui::default_display);
-        report(doc,ktui::default_display);
+        report_owned(doc);
         report(ktui::masked(s),ktui::default_display);
         report(Label { s },label);
     }

@@ -111,6 +111,7 @@ int main(int argc, char **argv) {
     BOOL initialized = FALSE;
     DWORD exit_code = 1;
     int result = 1;
+    unsigned prompts = panic || downloads ? 1 : stage_count;
     WCHAR child[32768];
     DWORD len = GetModuleFileNameW(NULL,child,32768);
     REQUIRE(len && len < 32768);
@@ -146,7 +147,6 @@ int main(int argc, char **argv) {
                            NULL,NULL,&startup.StartupInfo,&process));
     // The process can exit while ConPTY still has output queued.
     // Only wait here for prompts that need a response from the host.
-    unsigned prompts = panic || downloads ? 1 : stage_count;
     for (unsigned i=0;i<prompts;i++) {
         HANDLE wait[] = {stages[i],process.hProcess};
         if (WaitForMultipleObjects(2,wait,FALSE,15000) != WAIT_OBJECT_0) {

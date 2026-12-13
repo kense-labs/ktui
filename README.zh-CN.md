@@ -1,14 +1,21 @@
 # ktui
 
+[![CI](https://github.com/kense-labs/ktui/actions/workflows/ci.yml/badge.svg)](https://github.com/kense-labs/ktui/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/kense-labs/ktui)](https://github.com/kense-labs/ktui/releases)
+[![Coverage](https://img.shields.io/badge/coverage-100.00%25-brightgreen)](tests/coverage.py)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 [English](README.md) · 简体中文
 
 `ktui` 是用 [K](https://github.com/kense-labs/klang) 编写的终端 UI 库，编程模型对标 [ratatui](https://github.com/ratatui/ratatui)：应用把组件绘制到双缓冲 `Buffer`，`Terminal` 计算差异，ANSI 后端只向终端发送变化的单元格。
 
-应用运行时不依赖 Rust 或 crossterm。与 Rust 程序交换颜色、修饰符和样式可使用[可选后端适配库](interop/README.md)。绘制、文本、布局、组件和事件模型由 K 提供。`src/infrastructure/native.c` 封装操作系统终端、输入输出和本地日期。迁移前可查阅[行为对照](PARITY.md)、[类型与宏索引](API.md)、[方法索引](METHODS.md)和[示例清单](EXAMPLES.md)。
+应用运行时不依赖 Rust 或 crossterm（已验证编译器基线：macOS/Linux `k v0.5.0`，Windows `k v0.4.1`）。与 Rust 程序交换颜色、修饰符和样式可使用[可选后端适配库](interop/README.md)。绘制、文本、布局、组件以及 POSIX（[posix_input.k](src/infrastructure/posix_input.k)）/ Windows（[windows_input.k](src/infrastructure/windows_input.k)）双端输入解码全部以纯 K 实现，`src/infrastructure/native.c` 仅保留极薄操作系统系统调用封装。迁移前可查阅[行为对照](PARITY.md)、[类型与宏索引](API.md)、[方法索引](METHODS.md)、[示例清单](EXAMPLES.md)、[变更日志](CHANGELOG.md)和[安全策略](SECURITY.md)。
+
+可通过 [GitHub Releases](https://github.com/kense-labs/ktui/releases) 下载 macOS ARM64、Linux x64 与 Windows x64 预构建发行包（含纯 K 源码包、交互式示例二进制与 `SHA256SUMS`），或直接克隆仓库使用。
 
 [K 构建配置](ktui.build) 排除了 `compat`。使用 K 开发应用时无需安装 Rust。行为对照测试用 Rust 编译上游参考程序，单独的兼容性测试才会编译本地 Cargo 包。
 
-已有 Rust 项目可通过[本地 Cargo 兼容包](compat/README.md) 调用 ktui 的布局求解器、Unicode 文本测量和缓冲区差异计算，保留 `ratatui::layout`、`style`、`text`、`buffer` 及部分 `widgets` 的导入。已支持自定义组件、文本、段落、边框、列表、表格、标签页、滚动条、进度条和迷你图。终端、后端和其余组件仍需移植。
+已有 Rust 项目可通过[本地 Cargo 兼容包](compat/README.md) 调用 ktui 的布局求解器、Unicode 文本测量和缓冲区差异计算，保留 `ratatui::layout`、`style`、`text`、`buffer`、`widgets`、`backend` 和 `terminal` 的导入。已支持自定义组件、文本、段落、边框、列表、表格、标签页、滚动条、进度条、迷你图、柱状图、品牌标识、画布、折线图、`TestBackend` 与 `Terminal`/`Frame`/`Viewport`（33,310 行对照全部首轮一致）。原生 OS 终端后端（如 Crossterm/Termion/Termwiz）仍需单独接入或移植。
 
 ## 架构
 
@@ -564,18 +571,22 @@ git -C ../ratatui-reference checkout --detach f71117211185dc0116bbf69f1ae1fb3b2a
 - K API 使用构造器、UFCS 和静态重载。Rust 源码兼容范围见 [Cargo 兼容包](compat/README.md)。
 - Fullscreen、Inline、Fixed 及 Inline `insert_before` 已可用；Rust 第三方 backend trait 的通用对象接口未复刻。
 - 布局以解析分配为主，对识别出的冲突使用加权单纯形求解。矩阵空间上限为 8 MiB。对于部分 Min 和 Length 组合，完整矩阵超限或 SpaceAround 在 11 段以上使用正间距时，可用线性扫描分配并校验最优性。其他长布局先精简成对约束，按未取整的坐标检查省略项，有偏差时尝试完整求解。所需矩阵超限或求解未收敛时回退到解析分配。复杂约束与多解场景可能与上游单次输出不同。
-- 事件是同步轮询，不含异步 event stream；Windows 粘贴由控制台键盘事件表达。Windows 按下记录的 `wRepeatCount` 大于 1 时，每次轮询交付一个 Repeat，共交付指定次数。应用需要支持长按时应处理 Press 和 Repeat。嵌套的原始模式共享剩余次数，最外层恢复时清除未交付的重复缓存。
+- 事件是同步轮询，不含异步 event stream；POSIX（[posix_input.k](src/infrastructure/posix_input.k)，含 16 MiB 粘贴上限）与 Windows（[windows_input.k](src/infrastructure/windows_input.k)，含 UTF-16 代理对、重复键、鼠标滚轮与捕获过滤）输入解码均以纯 K 实现，`native.c` 仅保留极薄 OS 系统调用封装（POSIX `SIGWINCH` 自管道即时唤醒与 `SIGTERM`/`SIGHUP`/`SIGQUIT`/`atexit` 异步信号安全终端恢复；Windows 原始控制台读写）。Windows 粘贴由控制台键盘事件表达。应用需要支持长按时应处理 Press 和 Repeat。嵌套的原始模式共享剩余次数，最外层恢复时清除未交付的重复缓存。
+- 包元数据、MIT 许可、治理文档与三平台 CI/CD 见 [k.kcl](k.kcl)、[k.lock](k.lock)、[LICENSE](LICENSE)、[CHANGELOG.md](CHANGELOG.md)、[SECURITY.md](SECURITY.md)、[.github/workflows/ci.yml](.github/workflows/ci.yml) 与 [.github/workflows/release.yml](.github/workflows/release.yml)。
 - Calendar 使用 K 的 `Date`，年份范围为 -9999 到 9999。引用组件使用静态回调。Logo、Mascot 和地图的数据来源及许可见 [PARITY.md](PARITY.md)。
 
 ### 验证概况
 
 | 检查 | 结果 |
 | --- | --- |
-| DDD 分层独立构建 | 4 层通过 |
-| Windows 11 x64 | 8 项控制台测试、18 组回归、5 项编译检查、16 个快照和 13 项生命周期检查通过 |
-| POSIX 端到端 | macOS 和 Linux ARM64 各 73 个场景通过 |
+| DDD 分层独立构建 | 4 层通过（macOS ARM64、Linux ARM64、Windows 11 x64） |
+| Windows 11 x64（`10.0.22631.4890` 真机） | Clang 22 `native.c -Wall -Wextra -Werror` 零告警、4 层 DDD、20 组回归（含纯 K `windows_input.k` 与 `edge_paths.k`）、5 项编译检查、16 个快照、13 项生命周期检查、**8/8 真 Win32 Console & ConPTY 探针**（含 4 线程内联下载、Ctrl+C 取消、panic 恢复原控制台）、Cargo `compat`（36+4 / 31）与 `interop`（6/6） |
+| POSIX 端到端 | macOS 74 场景通过（`native_pty` 19 项含 `SIGTERM` 恢复、`apps_pty` 54 项、`posix_input` Clang ASan+UBSan）；Linux ARM64 容器通过 GCC `-Wall -Wextra -Werror`、20 组 K 回归、16 项示例快照、GCC ASan+UBSan（`edge_paths`/`posix_input`/`windows_input`）、真 PTY 场景与 `interop` Cargo |
+| 源码级行覆盖率（`tests/coverage.py`） | `src/**/*.k` 全部 49 文件总计 **100.00%**（27,636/27,636），剔除数据表纯逻辑 **100.00%**（8,895/8,895），DDD 四层均 **100.00%**（CI 门禁 100.0%） |
 | 上游布局样例 | 760 项匹配 |
-| 形式化验证 | 522 项模型检查通过，布局证书累计覆盖 281,628 个输入 |
+| 形式化验证 | 529 项模型检查通过，布局证书累计覆盖 281,628 个输入 |
+| 全量行为对照（84 组） | 326,937/328,995 首轮一致，2,058 项上游重放匹配，0 未解决（macOS，K v0.4.1） |
+| Rust 兼容包对照 | 33,310/33,310 首轮一致；Cargo 集成测试 36 项（全特性）、31 项（无默认特性）通过 |
 
 两个窗格重叠时，分配器会在对齐后检查两端边界。如果窗格超出视口，求解器会一起调整窗格尺寸和间隔。双窗格重叠套件的 11,907 项用例与 Ratatui 首轮全部一致。
 

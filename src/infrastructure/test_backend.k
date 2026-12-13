@@ -68,7 +68,7 @@ fn copy_row(dst: Buffer&, row: i64, src: const Buffer&, source_row: i64) {
         let index = dst.index_of(x,row);
         dst.content[index] = value;
         if value.chunks > 0 {
-            dst.content[index].extra = dst.used;
+            dst.content[index].extra = dst.used as u32;
             for chunk in src.symbol_tail(value) { dst.append_chunk(chunk); }
         }
     }

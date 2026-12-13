@@ -1,8 +1,8 @@
 """Replay interactions in a fresh POSIX terminal per example, reusing builds."""
 import json
 import pyte
-from native_pty import (ROOT, fcntl, os, pathlib, pty, read_until, struct,
-                        subprocess, tempfile, termios)
+from native_pty import (ROOT, fcntl, k_build_exe, os, pathlib, pty, read_until,
+                        struct, subprocess, tempfile, termios)
 
 
 def play(exe, args, marker, inputs=(), quit_key=b"q", after=None, env=None, cwd=None, height=28, expected_exit=0, width=88):
@@ -209,13 +209,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix="ktui-apps-") as tmp:
         def build(app):
             exe = pathlib.Path(tmp) / app
-            subprocess.run(["k","build",str(ROOT / "examples" / (app + ".k")),
-                            "--debug","-o",str(exe)], check=True)
+            k_build_exe(ROOT / "examples" / (app + ".k"), exe, tag="apps")
             return exe
 
         mirror = pathlib.Path(tmp) / "mirror"
-        subprocess.run(["k","build",str(ROOT / "tests/custom_backend.k"),
-                        "--debug","-o",str(mirror)],check=True)
+        k_build_exe(ROOT / "tests/custom_backend.k", mirror, tag="apps")
         mirror_backend(mirror)
         errors = build("errors")
         play(errors,["tracing","--log"],"Tracing example.",[

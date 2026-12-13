@@ -286,5 +286,10 @@ fn main() {
     assert(ktui::rect(0, 0, 0, 0).rect_rows().len == 0);
     assert(ktui::rect(0, 0, 0, 0).rect_columns().len == 0);
 
+    // Rect padded non-empty and high-coordinate clamping.
+    let pad_r = ktui::rect(10, 20, 30, 40).padded(ktui::uniform_padding(5));
+    assert(pad_r == ktui::rect(15, 25, 20, 30));
+    assert(ktui::rect(10, 20, 4, 4).padded(ktui::uniform_padding(5)).is_empty());
+
     print("core tests passed");
 }

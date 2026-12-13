@@ -47,7 +47,7 @@ def run_probes(directory, wine):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--include",type=Path,help="directory containing klang.h")
+    parser.add_argument("--include",type=Path,default=os.environ.get("K_INCLUDE"),help="directory containing klang.h")
     parser.add_argument("--cc",default="clang",help="GCC-compatible C compiler or zig")
     parser.add_argument("--prebuilt",type=Path,help="directory of the Windows probes, inline.exe and errors.exe")
     parser.add_argument("--wine",help="Wine executable on Linux, requires --prebuilt")
@@ -66,10 +66,12 @@ def main():
         compiler = [args.cc]
         if Path(args.cc).stem.lower() == "zig":
             compiler.append("cc")
-        for name in ("windows_input","windows_console","windows_viewport","windows_conpty"):
+        for name in ("windows_console","windows_viewport","windows_conpty"):
             subprocess.run([*compiler,"-I",str(args.include.resolve()),
                             str(ROOT / "tests" / (name+".c")),"-o",str(directory / (name+".exe"))],
                            cwd=ROOT,check=True)
+        subprocess.run(["k","build","tests/windows_input.k","--debug","-o",
+                        str(directory / "windows_input.exe")],cwd=ROOT,check=True)
         subprocess.run(["k","build","tests/windows_terminal.k","--debug","-o",
                         str(directory / "windows_terminal.exe")],cwd=ROOT,check=True)
         subprocess.run(["k","build","examples/inline.k","--debug","-o",

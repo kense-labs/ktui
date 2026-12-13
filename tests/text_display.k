@@ -13,6 +13,7 @@ fn main() {
     doc.to_span() { part => assert(part.content == "ab"); };
     assert(ktui::display(true) == "true");
     assert(ktui::display(-42) == "-42");
+    assert(ktui::display(ktui::raw_text("a\nb\r\nc")) == "a\nb\nc");
     assert(ktui::display(ktui::masked("secret")) == "******");
     let parts = [ktui::span("a\r"),ktui::span("\nb")];
     let line = ktui::spanned_line(parts);

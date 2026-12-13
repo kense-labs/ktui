@@ -6,32 +6,26 @@
 #include <assert.h>
 #include "../src/infrastructure/native.c"
 
-static int event(int expected_kind, int expected_code, uint32_t expected_value) {
-    int32_t kind;
-    uint32_t code, value;
-    uint8_t mods, detail;
-    uint16_t x,y,width,height;
+static int read_key(int32_t *vk, uint32_t *ch, int32_t *repeats) {
+    int32_t event_type, a, b, c, d, wl, wt;
+    uint32_t e, f;
     for (int i=0; i<16; i++) {
-        int result = ktui_native_read_event(&kind,&code,&value,&mods,&detail,
-            &x,&y,&width,&height,(k_rref){0},1000);
+        int result = ktui_native_read_win_record(&event_type,&a,&b,&c,&d,&e,&f,&wl,&wt,1000);
         if (result != 1) return 0;
-        if (kind == 2 || kind == 3 || kind == 4) continue;
-        return kind == expected_kind && code == (uint32_t)expected_code && value == expected_value;
+        if (event_type != KEY_EVENT) continue;
+        *vk = c; *ch = e; *repeats = b;
+        return 1;
     }
     return 0;
 }
 
-// Change the viewport while retaining the screen buffer. Resize events
+// Change the viewport while retaining the screen buffer. Size queries
 // must expose the visible columns and rows, including after restoration.
 static void check_window(HANDLE output, SMALL_RECT rect) {
     assert(SetConsoleWindowInfo(output,TRUE,&rect));
-    int32_t kind;
-    uint32_t code, value;
-    uint8_t mods, detail;
-    uint16_t x,y,width,height;
-    assert(ktui_native_read_event(&kind,&code,&value,&mods,&detail,
-        &x,&y,&width,&height,(k_rref){0},1000) == 1);
-    assert(kind == 2 && width == rect.Right-rect.Left+1 && height == rect.Bottom-rect.Top+1);
+    int32_t width = 0, height = 0;
+    assert(ktui_native_size(&width,&height));
+    assert(width == rect.Right-rect.Left+1 && height == rect.Bottom-rect.Top+1);
 }
 
 int main(int argc, char **argv) {
@@ -98,16 +92,19 @@ int main(int argc, char **argv) {
     batch[5] = batch[3];
     assert(WriteConsoleInputW(input,batch,6,&count) && count == 6);
     assert(ktui_native_cursor_position(&x,&y));
-    assert(event(0,24,0x754c) && event(0,24,0x1f600) && event(0,2,0));
-    // A nested raw session shares the pending batch. The last restore
-    // discards only decoded leftovers, never the next console record.
-    assert(ktui_native_cursor_position(&x,&y));
-    assert(event(0,24,0x754c));
-    assert(ktui_native_enable_raw() && ktui_native_disable_raw());
-    assert(ktui_native_cursor_position(&x,&y));
-    assert(event(0,24,0x754c));
-    assert(ktui_native_disable_raw());
-    assert(event(0,2,0));
+    int32_t vk = 0, repeats = 0;
+    uint32_t ch = 0;
+    assert(read_key(&vk,&ch,&repeats) && ch == 0x754c && repeats == 1);
+    assert(read_key(&vk,&ch,&repeats) && ch == 0xd83d && repeats == 1);
+    assert(read_key(&vk,&ch,&repeats) && ch == 0xde00 && repeats == 1);
+    assert(read_key(&vk,&ch,&repeats) && vk == VK_LEFT && repeats == 1);
+    // Nested raw mode preserves ktui_raw_gen; only the outermost restore advances it.
+    int64_t gen = ktui_native_raw_generation();
+    assert(ktui_native_enable_raw() && ktui_native_raw_generation() == gen);
+    assert(ktui_native_disable_raw() && ktui_native_raw_generation() == gen);
+    assert(read_key(&vk,&ch,&repeats) && ch == 0x754c && repeats == 3);
+    assert(ktui_native_disable_raw() && ktui_native_raw_generation() == gen + 1);
+    assert(read_key(&vk,&ch,&repeats) && vk == VK_LEFT && repeats == 1);
     assert(ktui_native_enable_raw());
     assert(ktui_native_disable_raw());
     assert(GetConsoleMode(input,&current) && current == original_in);

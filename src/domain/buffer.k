@@ -9,9 +9,9 @@ struct Cell {
     symbol: u8[..CELL_SYMBOL_CAP] = " ",
     style:  Style                 = Style { .. },
     skip:   bool                  = false,
-    extra: i64 = 0,
-    chunks: i64 = 0,
-    extended_width: i64 = 0,
+    extra: u32 = 0,
+    chunks: u32 = 0,
+    extended_width: u16 = 0,
     diff_option: CellDiffOption = CellDiffOption.None,
 }
 
@@ -71,7 +71,7 @@ fn resize(buf: Buffer&, new_area: Rect) {
         for i in keep {
             resized.content[i] = buf.content[i];
             if buf.content[i].chunks > 0 {
-                resized.content[i].extra = resized.used;
+                resized.content[i].extra = resized.used as u32;
                 for part in buf.symbol_tail(buf.content[i]) { resized.append_chunk(part); }
             }
         }
@@ -88,8 +88,11 @@ fn resize(buf: Buffer&, new_area: Rect) {
 
 fn reset(buf: Buffer&) {
     buf.compact_after = 0;
-    buf.used = buf.area.area();
-    for i in buf.used { buf.content[i] = Cell { .. }; }
+    let count = buf.area.area();
+    buf.used = count;
+    let blank = Cell { .. };
+    var cells = buf.content[..count];
+    for i in cells.len { cells[i] = blank; }
 }
 
 // Amortize compaction over at least one live buffer of appended chunks.
@@ -130,10 +133,12 @@ fn set_cell(buf: Buffer&, x: i64, y: i64, value: Cell) {
     if value.chunks > 0 {
         // Values from this buffer own independent tails after assignment.
         // For values from another buffer use transfer_cell.
-        assert(value.extra >= buf.area.area() && value.extra+value.chunks <= buf.used);
-        buf.content[idx].extra = buf.used;
-        for i in value.chunks {
-            let part = buf.content[value.extra+i];
+        let extra = value.extra as i64;
+        let chunks = value.chunks as i64;
+        assert(extra >= buf.area.area() && extra + chunks <= buf.used);
+        buf.content[idx].extra = buf.used as u32;
+        for i in chunks {
+            let part = buf.content[extra + i];
             buf.append_chunk(part);
         }
         buf.compact_tails();
@@ -144,7 +149,9 @@ fn set_cell(buf: Buffer&, x: i64, y: i64, value: Cell) {
 // Offsets stay valid across reallocations and whole-buffer copies.
 fn symbol_tail(buf: const Buffer&, cell: Cell) -> const Cell[:] {
     if cell.chunks == 0 { return buf.content[..0]; }
-    return buf.content[cell.extra..(cell.extra + cell.chunks)];
+    let extra = cell.extra as i64;
+    let chunks = cell.chunks as i64;
+    return buf.content[extra..(extra + chunks)];
 }
 
 fn symbol_at(buf: const Buffer&, x: i64, y: i64) -> u8[>..] {
@@ -157,22 +164,25 @@ fn symbol_at(buf: const Buffer&, x: i64, y: i64) -> u8[>..] {
 
 fn store_symbol(buf: Buffer&, index: i64, symbol: const u8[:]) {
     let old = buf.content[index];
-    if old.chunks > 0 && old.extra + old.chunks == buf.used { buf.used = old.extra; }
+    let old_extra = old.extra as i64;
+    let old_chunks = old.chunks as i64;
+    if old_chunks > 0 && old_extra + old_chunks == buf.used { buf.used = old_extra; }
     let keep = utf8_truncate_len(symbol, CELL_SYMBOL_CAP);
-    buf.content[index].symbol.clear();
-    buf.content[index].symbol.append(symbol[..keep]);
+    var inline: u8[..CELL_SYMBOL_CAP] = "";
+    inline.append(symbol[..keep]);
+    buf.content[index].symbol = inline;
     buf.content[index].extra = 0;
     buf.content[index].chunks = 0;
     buf.content[index].extended_width = 0;
     if keep == symbol.len { return; }
-    buf.content[index].extended_width = glyph_width(symbol);
+    buf.content[index].extended_width = glyph_width(symbol) as u16;
     // A non-final tail can be overwritten in place if it still fits.
     var first = buf.used;
-    if old.chunks > 0 && old.extra + old.chunks <= buf.used {
+    if old_chunks > 0 && old_extra + old_chunks <= buf.used {
         var at = keep;
-        for i in old.chunks {
+        for i in old_chunks {
             at += utf8_truncate_len(symbol[at..], CELL_SYMBOL_CAP);
-            if at == symbol.len { first = old.extra; break; }
+            if at == symbol.len { first = old_extra; break; }
         }
     }
     var chunks = 0;
@@ -186,8 +196,8 @@ fn store_symbol(buf: Buffer&, index: i64, symbol: const u8[:]) {
         chunks++;
         pos += n;
     }
-    buf.content[index].extra = first;
-    buf.content[index].chunks = chunks;
+    buf.content[index].extra = first as u32;
+    buf.content[index].chunks = chunks as u32;
     buf.compact_tails();
 }
 
@@ -196,19 +206,21 @@ fn store_symbol(buf: Buffer&, index: i64, symbol: const u8[:]) {
 fn install_glyph(dst: Buffer&, x: i64, y: i64, value: Cell, tail: const Cell[:]) {
     let idx = dst.index_of(x,y);
     let old = dst.content[idx];
+    let old_extra = old.extra as i64;
+    let old_chunks = old.chunks as i64;
     var width = value.cell_width();
     if width < 1 { width = 1; }
     if width > dst.area.right()-x { width = dst.area.right()-x; }
     for n in width { dst.clear_wide_around(x+n,y); }
-    if old.chunks > 0 && old.extra+old.chunks == dst.used { dst.used = old.extra; }
+    if old_chunks > 0 && old_extra + old_chunks == dst.used { dst.used = old_extra; }
     dst.content[idx] = value;
     dst.content[idx].extra = 0;
     if tail.len > 0 {
-        if old.chunks >= tail.len && old.extra+old.chunks <= dst.used {
+        if old_chunks >= tail.len && old_extra + old_chunks <= dst.used {
             dst.content[idx].extra = old.extra;
-            for chunk,i in tail { dst.content[old.extra+i] = chunk; }
+            for chunk,i in tail { dst.content[old_extra + i] = chunk; }
         } else {
-            dst.content[idx].extra = dst.used;
+            dst.content[idx].extra = dst.used as u32;
             for chunk in tail { dst.append_chunk(chunk); }
         }
     }
@@ -233,7 +245,7 @@ fn transfer_cell(dst: Buffer&, src: const Buffer&, x: i64, y: i64) {
     let value = src.cell(x, y);
     dst.content[index] = value;
     if value.chunks > 0 {
-        dst.content[index].extra = dst.used;
+        dst.content[index].extra = dst.used as u32;
         for chunk in src.symbol_tail(value) { dst.append_chunk(chunk); }
         dst.compact_tails();
     }
@@ -325,27 +337,35 @@ fn set_grapheme(buf: Buffer&, x: i64, y: i64, symbol: const u8[:], width: i64, s
 
 fn set_stringn_checked(buf: Buffer&, x: i64, y: i64, text: const u8[:], max_width: i64, style: Style) -> i64, bool {
     if max_width <= 0 || !buf.in_bounds(x, y) { return x, text.len > 0; }
-    var cursor = x;
-    var remaining = max_width;
-    var at = 0;
     // An ASCII byte followed by ASCII cannot start a multi-codepoint
     // grapheme. Keep the general path for combining marks and wide overlaps.
-    let right = buf.area.right() as i64;
+    let avail = buf.area.right() - x;
+    var limit = text.len;
+    if max_width < limit { limit = max_width; }
+    if avail < limit { limit = avail; }
     let start = buf.index_of(x, y);
     let plain = style == Style { .. };
-    while at < text.len && remaining > 0 && cursor < right {
-        let byte = text[at];
-        if byte < 32 || byte > 126 || (at + 1 < text.len && text[at + 1] >= 128) { break; }
-        let i = start + at;
-        if buf.content[i].skip || buf.content[i].chunks != 0 ||
-            (cursor + 1 < right && buf.content[i + 1].skip) { break; }
-        buf.content[i].symbol.clear();
-        buf.content[i].symbol.push(byte);
-        if !plain { buf.content[i].style = buf.content[i].style.patch(style); }
-        at++;
-        cursor++;
-        remaining--;
+    var row = buf.content[start..(start + avail)];
+    let src = text[..limit];
+    var at = 0;
+    for k in src.len {
+        let byte = src[k];
+        if byte < 32 || byte > 126 || (k + 1 < text.len && text[k + 1] >= 128) { break; }
+        if row[k].skip || row[k].chunks != 0 ||
+            (k + 1 < row.len && row[k + 1].skip) { break; }
+        if row[k].symbol.len == 1 {
+            row[k].symbol[0] = byte;
+        } else {
+            var one: u8[..CELL_SYMBOL_CAP] = "";
+            one.push(byte);
+            row[k].symbol = one;
+        }
+        if !plain { row[k].style = row[k].style.patch(style); }
+        at = k + 1;
     }
+    var cursor = x + at;
+    if at == text.len { return cursor, false; }
+    var remaining = max_width - at;
     while at < text.len {
         let end, width = next_grapheme(text, at);
         if width == 0 {
@@ -416,8 +436,19 @@ fn cell_width(cell: const Cell&) -> i64 {
     return glyph_width(cell.symbol);
 }
 
+fn is_diff_none(option: CellDiffOption) -> bool {
+    match option {
+        None => true,
+        _ => false,
+    }
+}
+
 fn skip_update(cell: const Cell&) -> bool {
-    cell.diff_option == CellDiffOption.Skip || (cell.skip && cell.diff_option == CellDiffOption.None)
+    match cell.diff_option {
+        Skip => true,
+        None => cell.skip,
+        _ => false,
+    }
 }
 
 // An independently reached continuation represents an empty cell. Preserve
@@ -502,13 +533,23 @@ fn identical_single_byte(a: const Cell&, b: const Cell&) -> bool {
     return a.symbol.len == 1 && b.symbol.len == 1 && a.symbol[0] == b.symbol[0] &&
         a.chunks == 0 && b.chunks == 0 && a.skip == b.skip &&
         a.extra == b.extra && a.extended_width == b.extended_width &&
-        a.diff_option == CellDiffOption.None && b.diff_option == CellDiffOption.None &&
+        is_diff_none(a.diff_option) && is_diff_none(b.diff_option) &&
         a.style == b.style;
 }
 
 fn plain_ascii(cell: const Cell&) -> bool {
     return cell.symbol.len == 1 && cell.symbol[0] >= 32 && cell.symbol[0] < 127 &&
-        cell.chunks == 0 && !cell.skip && cell.diff_option == CellDiffOption.None;
+        cell.chunks == 0 && !cell.skip && is_diff_none(cell.diff_option);
+}
+
+fn skip_identical(cur: const Cell[:], prev: const Cell[:], start: i64) -> i64 {
+    let a = cur[start..];
+    let b = prev[start..];
+    assert(a.len == b.len);
+    for i in a.len {
+        if !identical_single_byte(a[i], b[i]) { return start + i; }
+    }
+    return cur.len;
 }
 
 // Physical cell changes for a successful frame commit. Even a change
@@ -565,6 +606,8 @@ fn scan_changes<Run,F>(previous: const Buffer&, current: const Buffer&, tracking
     let full = !previous.valid || previous.area != current.area;
     var tracker = DiffTracker { .. };
     let count = current.area.area();
+    let cur = current.content[..count];
+    let prev = if full { current.content[..0] } else { previous.content[..count] };
     var sparse = tracking.begin_tracking() && !full && current.used == count && previous.used == count;
     var pos = 0;
     while pos < count {
@@ -573,32 +616,32 @@ fn scan_changes<Run,F>(previous: const Buffer&, current: const Buffer&, tracking
         // and cannot expose a wide tail. Rejoin the general path in place.
         if full || (tracker.old_cursor == pos && pos >= tracker.covered) {
             while pos < count {
-                if !full && identical_single_byte(current.content[pos],previous.content[pos]) {
-                    pos++;
-                    continue;
+                if !full {
+                    pos = skip_identical(cur, prev, pos);
+                    if pos == count { break; }
                 }
-                if !plain_ascii(current.content[pos]) || (!full && !plain_ascii(previous.content[pos])) { break; }
+                if !plain_ascii(cur[pos]) || (!full && !plain_ascii(prev[pos])) { break; }
                 if sparse { sparse = tracking.record_change(pos); }
-                if full || current.content[pos].symbol[0] != previous.content[pos].symbol[0] ||
-                    !same_cell_style(current.content[pos].style,previous.content[pos].style) {
+                if full || cur[pos].symbol[0] != prev[pos].symbol[0] ||
+                    !same_cell_style(cur[pos].style, prev[pos].style) {
                     let point = current.pos_of(pos);
                     if combine {
                         let start = pos;
+                        let run_style = cur[start].style;
                         let width = current.area.width as i64;
                         let end = start + (width - start%width);
                         pos++;
-                        while pos < end && plain_ascii(current.content[pos]) &&
-                            current.content[pos].style == current.content[start].style {
-                            if !full && (!plain_ascii(previous.content[pos]) ||
-                                (previous.content[pos].symbol[0] == current.content[pos].symbol[0] &&
-                                same_cell_style(current.content[pos].style,previous.content[pos].style))) { break; }
+                        while pos < end && plain_ascii(cur[pos]) && cur[pos].style == run_style {
+                            if !full && (!plain_ascii(prev[pos]) ||
+                                (prev[pos].symbol[0] == cur[pos].symbol[0] &&
+                                same_cell_style(run_style, prev[pos].style))) { break; }
                             if sparse { sparse = tracking.record_change(pos); }
                             pos++;
                         }
-                        if !Run(point,current.content[start..pos]) { return false; }
+                        if !Run(point, cur[start..pos]) { return false; }
                         continue;
                     }
-                    if !F(current.make_update(point.x,point.y,current.content[pos])) { return false; }
+                    if !F(current.make_update(point.x,point.y,cur[pos])) { return false; }
                 }
                 pos++;
             }

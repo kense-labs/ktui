@@ -11,11 +11,12 @@ fn init_with_cursor_position(t: Terminal&, options: TerminalOptions, position: P
     t.init_native(options,position,true)
 }
 
-fn init_native(t: Terminal&, options: TerminalOptions, position: Position, supplied: bool) -> bool {
+fn init_native_with<ReadSize, ReadCursor, RawOn, RawOff, Write>(t: Terminal&, options: TerminalOptions,
+    position: Position, supplied: bool) -> bool {
     if t.active { return false; }
-    let screen, ok = terminal_size();
+    let screen, ok = ReadSize();
     if !ok { return false; }
-    if native_enable_raw() != 1 { return false; }
+    if RawOn() != 1 { return false; }
     t.options = options;
     var target = Rect { .. };
     var reserve_lines = 0;
@@ -24,9 +25,9 @@ fn init_native(t: Terminal&, options: TerminalOptions, position: Position, suppl
         Inline inline => {
             var cursor = position;
             if !supplied {
-                let current, found = cursor_position();
+                let current, found = ReadCursor();
                 if !found {
-                    native_disable_raw();
+                    RawOff();
                     return false;
                 }
                 cursor = current;
@@ -62,12 +63,18 @@ fn init_native(t: Terminal&, options: TerminalOptions, position: Position, suppl
     t.output.enable_paste();
     t.output.enable_focus();
     t.output.hide_cursor();
-    if native_write(t.output) != 1 {
+    if Write(t.output) != 1 {
         t.restore();
         return false;
     }
+    if t.is_fullscreen() { native_set_alt_screen(1); }
     t.publish_capture();
     return true;
+}
+
+fn init_native(t: Terminal&, options: TerminalOptions, position: Position, supplied: bool) -> bool {
+    return init_native_with(t, options, position, supplied,
+        terminal_size, cursor_position, native_enable_raw, native_disable_raw, native_write);
 }
 
 fn try_restore(t: Terminal&) -> bool {
@@ -107,6 +114,7 @@ fn try_restore(t: Terminal&) -> bool {
         } else { t.output.hide_cursor(); }
     }
     let wrote = write_terminal_output(t.output,parent.cursor,parent.managed && parent.visible);
+    if t.is_fullscreen() && !parent.alternate { native_set_alt_screen(0); }
     input_capture = parent;
     resume_repaint = parent.managed;
     t.reset_capture();
@@ -129,16 +137,23 @@ fn panic(message: const u8[:]) {
     return SessionOutcome.Panicked { message: message } from session_body;
 }
 
+fn finish_session_outcome(outcome: const SessionOutcome..&, restored: bool) -> bool, bool, u8[>..] {
+    var msg: u8[>..] = [];
+    match outcome {
+        Returned r => { return r.ok && restored, false, msg; },
+        Panicked p => { msg.append(p.message); return false, true, msg; },
+    }
+}
+
 fn run_with_options<F>(options: TerminalOptions) -> bool {
     var t = Terminal { .. };
     if !t.init_with_options(options) { return false; }
     defer t.restore();
     let outcome = session_body(t,F);
     let restored = t.try_restore();
-    match outcome {
-        Returned r => { return r.ok && restored; },
-        Panicked p => { abort(p.message); },
-    }
+    let ok, panicked, msg = finish_session_outcome(outcome, restored);
+    if panicked { abort(msg); }
+    return ok;
 }
 
 fn run<F>() -> bool { run_with_options(fullscreen_options(), F) }
@@ -246,7 +261,7 @@ fn set_terminal_cursor_position(t: Terminal&, position: Position) -> bool {
     return true;
 }
 
-fn clear(t: Terminal&) -> bool {
+fn clear_with<Write>(t: Terminal&) -> bool {
     if !t.active { return false; }
     t.previous.valid = false;
     t.output.clear();
@@ -269,7 +284,7 @@ fn clear(t: Terminal&) -> bool {
         t.output.clear_area(t.current.area.intersection(bounds));
     }
     if !t.is_fullscreen() { t.output.restore_cursor(); }
-    if !t.testing && native_write(t.output) != 1 {
+    if !t.testing && Write(t.output) != 1 {
         if !t.clear_requested { t.old_viewport_area = t.current.area; }
         t.clear_requested = true;
         t.cursor_known = false;
@@ -278,6 +293,8 @@ fn clear(t: Terminal&) -> bool {
     t.clear_requested = false;
     return true;
 }
+
+fn clear(t: Terminal&) -> bool { return clear_with(t, native_write); }
 
 fn write_terminal_output(bytes: const u8[:], position: Position, visible: bool) -> bool {
     if bytes.len == 0 { return true; }
