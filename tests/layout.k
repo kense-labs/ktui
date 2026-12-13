@@ -500,6 +500,44 @@ fn check_weighted_boundaries() {
     }
 }
 
+// Every bound and error symbol belongs to exactly one side of the
+// basis after pivoting. Include the smallest and largest tableaux.
+fn check_tableau_symbols() {
+    for n in 2..13 {
+        var cs: ktui::Constraint[>..] = [];
+        cs.resize(n,ktui::constraint_max(0));
+        for weighted in [false,true] {
+            if weighted {
+                for i in n { cs[i] = ktui::fill(1+i%5); }
+            }
+            for mode in [ktui::Flex.Start,ktui::Flex.End,ktui::Flex.Center,
+                         ktui::Flex.SpaceBetween,ktui::Flex.SpaceEvenly,ktui::Flex.SpaceAround] {
+                if weighted && mode != ktui::Flex.SpaceBetween { continue; }
+                var t = ktui::BetweenTableau { .. };
+                t.init_between(n,99,mode,weighted);
+                let spec = ktui::horizontal(cs).with_flex(mode);
+                assert(t.between_constraints(spec,0));
+                assert(t.rows-t.cols == 3*n+2 && t.cols <= t.stride);
+                assert(t.data.len == t.basic.len*t.stride && t.data.len <= 49815);
+                assert(t.basic.len+t.stride-1 == 7*n+3+2*ktui::between_rules(n,mode,weighted));
+                var seen: bool[>..] = [];
+                seen.resize(t.rows+t.cols-1,false);
+                for i in (t.points+1)..t.rows {
+                    let id = t.basic[i];
+                    assert(id > t.points && !seen[id]);
+                    seen[id] = true;
+                }
+                for j in 1..t.cols {
+                    let id = t.nonbasic[j];
+                    assert(id > t.points && !seen[id] && t.data[j] >= 0.0);
+                    seen[id] = true;
+                }
+                for i in (t.points+1)..seen.len { assert(seen[i]); }
+            }
+        }
+    }
+}
+
 fn check_between_projection() {
     let cs = [ktui::fill(139),ktui::percentage(25),ktui::fill(61),ktui::ratio(1,4)];
     let spec = ktui::horizontal(cs).with_flex(ktui::Flex.SpaceBetween);
@@ -528,6 +566,7 @@ fn main() {
     check_mixed_fills();
     check_default_cache();
     check_layout_ties();
+    check_tableau_symbols();
     check_between_projection();
     check_fixed_ratios();
     check_weighted_boundaries();
