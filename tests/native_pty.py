@@ -21,6 +21,20 @@ import termios
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
+def write_burst(master, data):
+    pending = memoryview(data)
+    blocking = os.get_blocking(master)
+    os.set_blocking(master, False)
+    try:
+        deadline = time.monotonic()+3
+        while pending:
+            _,ready,_ = select.select([], [master], [], max(0,deadline-time.monotonic()))
+            assert ready and time.monotonic() < deadline
+            pending = pending[os.write(master,pending):]
+    finally:
+        os.set_blocking(master, blocking)
+
+
 def read_until(master, process, predicate, timeout=10.0):
     data = bytearray()
     deadline = time.monotonic() + timeout
@@ -106,13 +120,7 @@ def fragmented_events(directory):
             read_until(master,process,lambda data: ack in data,timeout=3)
         fcntl.ioctl(slave,termios.TIOCSWINSZ,struct.pack("HHHH",11,42,0,0))
         read_until(master,process,lambda data: b"RESIZED" in data)
-        pending = memoryview(b"ab"*8191+b"\x1b[201~\x1b[200~\x1b[201~x")
-        os.set_blocking(master,False)
-        deadline = time.monotonic()+3
-        while pending:
-            _,ready,_ = select.select([], [master], [], max(0,deadline-time.monotonic()))
-            assert ready and time.monotonic() < deadline
-            pending = pending[os.write(master,pending):]
+        write_burst(master,b"ab"*8191+b"\x1b[201~\x1b[200~\x1b[201~x")
         read_until(master,process,lambda data: b"DONE" in data)
         assert process.wait(timeout=2) == 0
         assert termios.tcgetattr(slave) == original
@@ -288,17 +296,22 @@ def main():
 
         cursor = pathlib.Path(directory) / "inline_cursor"
         subprocess.run(["k", "build", "--debug", str(ROOT / "tests/inline_cursor.k"), "-o", str(cursor)], check=True)
-        for known in (False, True):
+        for mode in ("queried", "known", "burst"):
+            known = mode == "known"
             master, slave = pty.openpty()
             fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 6, 20, 0, 0))
             original = termios.tcgetattr(slave)
-            command = [str(cursor)] + (["--known"] if known else [])
+            command = [str(cursor)] + ([] if mode == "queried" else ["--"+mode])
             process = subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave)
             try:
                 output = b""
                 if not known:
                     output = read_until(master, process, lambda data: b"\x1b[6n" in data)
-                    os.write(master, b"\x1b[3;8R")
+                    if mode == "burst":
+                        write_burst(master, b"\x1b[200~"+b"x"*16384+b"\x1b[1;1R"+b"y"*16384+
+                                    b"\x1b[201~a\x1b[3;8Rb")
+                    else:
+                        os.write(master, b"\x1b[3;8R")
                 output += read_until(master, process, lambda data: b"inline cursor restored" in data)
                 assert process.wait(timeout=3) == 0
                 assert output.count(b"\x1b[6n") == int(not known), output
@@ -309,7 +322,7 @@ def main():
                 assert "界a".encode() in output and b"!" not in output
                 assert "界\x1b[4;1Hb".encode() in output, output
                 assert termios.tcgetattr(slave) == original
-                print("inline cursor PTY passed", "known" if known else "queried")
+                print("inline cursor PTY passed", mode)
             finally:
                 if process.poll() is None:
                     process.kill()

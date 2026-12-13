@@ -114,7 +114,7 @@ if !ktui::init_with_options(terminal, ktui::inline_options(5)) { return; }
 defer ktui::restore(terminal);
 ```
 
-Use `init_with_cursor_position` to supply a known position. On POSIX, a cursor query waits up to 500 ms. The adapter buffers interleaved input and ignores apparent replies inside bracketed paste. If the 1,024-byte queue fills, the query fails and a late reply can reach the event stream.
+Use `init_with_cursor_position` to supply a known position. Otherwise, on POSIX, inline initialization waits up to 500 ms for a cursor report. A [large paste during startup](PARITY.md#posix-光标查询) stays in order with surrounding keystrokes. The adapter ignores apparent replies inside bracketed paste. The input queue starts at 1 KiB, grows as needed and releases the extra storage when drained or when the outermost raw session ends. A timeout or allocation failure can still prevent initialization.
 
 To add a log above an inline UI, call `insert_before` with a row count and drawing callback, or pass lines directly.
 
@@ -513,9 +513,9 @@ The K API uses constructors, static overloads and borrowed callbacks. Port appli
 | --- | --- |
 | Independent layer builds | 4 passed |
 | Windows 11 x64 | 8 console tests, 18 regressions, 5 compile checks, 16 snapshots and 13 lifetime checks passed |
-| POSIX end-to-end | 72 scenarios each on macOS and Linux ARM64 |
+| POSIX end-to-end | 73 scenarios each on macOS and Linux ARM64 |
 | Layout fixtures | 760 matched |
-| Formal verification | 505 model obligations passed. Layout certificates cover 281,536 inputs cumulatively |
+| Formal verification | 514 model obligations passed. Layout certificates cover 281,536 inputs cumulatively |
 
 When the available width of a horizontal split or the height of a vertical split is zero, all panes and spacers share the same origin. The solver preserves the other dimension and skips constraint allocation. See the [benchmark](PARITY.md#分割方向长度为零).
 
@@ -527,13 +527,13 @@ An earlier targeted run matched all 42,580 inputs across 17 suites on the first 
 
 A separate layout and application run matched 40,771 of 40,880 inputs across 13 suites on the first run. All 109 differences matched on replay, including three full application frames. The joint optimality audit failed. All 106 K layouts and 104 upstream layouts passed. The [two upstream exceptions](tests/audits/f711172-zero-runs/mixed-fills) were zero-weight layouts.
 
-**84 suites covered 328,995 inputs.** The first run matched 326,879, including all 1,156 sparse frame checks. Another 2,116 matched on replay, including 2 flex application frames. The [title comparison](PARITY.md#标题位置与坐标上限) uses translated reference pixels at the coordinate limit. A separate original-coordinate run matched all 4,280 frames returned by Ratatui. The other 40 inputs triggered upstream panics. Strict first-run equality and [joint decimal optimality](PARITY.md#spacebetween-临界点) still fail.
+**84 suites covered 328,995 inputs.** The first run matched 326,931, including all 1,156 sparse frame checks. Another 2,063 matched on replay, including 2 flex application frames. One SpaceAround case remained unmatched, so the full run failed. A separate run of the distributed ratio suite passed. The [title comparison](PARITY.md#标题位置与坐标上限) uses translated reference pixels at the coordinate limit. A separate original-coordinate run matched all 4,280 frames returned by Ratatui. The other 40 inputs triggered upstream panics. Strict first-run equality and [joint decimal optimality](PARITY.md#spacebetween-临界点) still fail.
 
 With `LayoutTies.Rational`, all [121,435 tested layouts](PARITY.md#分数临界值验证) passed the rational checks and produced identical panes and spacers on macOS, Linux ARM64 and Windows x64. Reading the upstream decimal approximations of 1/3 literally still rejects 18 of these frames.
 
 The [layout solver](PARITY.md#临界布局矩阵压缩) now stores at most 49,815 double-precision coefficients, down from 199,809 for rounding ties. In 4,235 test cases, the pivot counts and all 67,760 coordinate bit patterns matched the previous solver on macOS, Linux ARM64 and Windows x64. On macOS, median uncached layout time at a rounding tie fell by 42–49% for three panes and 54–55% for twelve.
 
-With `SpaceBetween`, `SpaceEvenly` and `SpaceAround`, ktui rounds each edge of a distributed gap independently. Of [37,014 cases](PARITY.md#分布式间隔与比例布局), 35,323 matched Ratatui on the first run and 1,691 matched on replay. An independent binary64 calculation reproduced all 479 frames where the default and rational policies differed.
+With `SpaceBetween`, `SpaceEvenly` and `SpaceAround`, ktui rounds each edge of a distributed gap independently. Of [37,014 cases](PARITY.md#分布式间隔与比例布局), 35,439 matched Ratatui on the first run and 1,574 matched on replay. [One case](tests/audits/f711172-distributed-variants.json) missed all 32 replays. In 256 separate runs Ratatui produced three different frames for that input, matching ktui’s default frame 63 times. An independent binary64 calculation reproduced all 479 frames where the default and rational policies differed.
 
 Right-aligned and centered layouts can round the leading margin independently of the first pane’s end. All [22,700 fixed ratio cases](PARITY.md#右对齐和居中比例布局) matched Ratatui on the first run. The default policy changed 338 frames. Z3 reproduced those frames using binary64 arithmetic. Rational mode preserved the exact decimal solution in all 22,700 cases.
 

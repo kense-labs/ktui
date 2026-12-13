@@ -4,7 +4,14 @@
 #endif
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
+static int reject_allocation;
+static void *input_malloc(size_t size) {
+    return reject_allocation ? NULL : malloc(size);
+}
+#define malloc input_malloc
 #include "../src/infrastructure/native.c"
+#undef malloc
 
 static int32_t kind;
 static uint32_t code, value;
@@ -114,13 +121,13 @@ static void query_boundaries(void) {
     // A paste delimiter split between the decoder, ring and fd, followed
     // by a false report, a malformed one, and a real one across wrap.
     assert(!feed(27) && !feed('[') && !feed('2'));
-    ktui_pending_head = sizeof ktui_pending-4;
+    ktui_pending_head = sizeof ktui_inline_input-4;
     assert(ktui_pending_append((const uint8_t *)"00",2));
     const char stream[] = "~\033[1;2R\033[201~\033[0;4R\033[7;9Rz";
     assert(write(input[1],stream,sizeof stream-1) == sizeof stream-1);
     assert(ktui_native_cursor_position(&col,&row) && col == 8 && row == 6);
     assert(poll_now() == 1 && kind == 5 && !memcmp(data,"\033[1;2R",6));
-    assert(ktui_pending_len == 6);
+    assert(ktui_pending_len == 7);
     for (int i=0; i<6; i++) assert(ktui_read_byte(&byte,0) == 1 && byte == "\033[0;4R"[i]);
     assert(ktui_read_byte(&byte,0) == 1 && byte == 'z');
 
@@ -133,22 +140,83 @@ static void query_boundaries(void) {
     assert(ktui_native_cursor_position(&col,&row) && col == 3 && row == 2);
     assert(poll_now() == 1 && kind == 5 && header.len == 1 && data[0] == 'x');
 
-    uint8_t fill[sizeof ktui_pending-6];
+    uint8_t fill[sizeof ktui_inline_input-6];
     memset(fill,'f',sizeof fill);
     assert(ktui_pending_append(fill,sizeof fill));
     assert(write(input[1],"\033[1;1Rabcdefg",13) == 13);
     assert(ktui_native_cursor_position(&col,&row) && !col && !row);
+    // The report exactly fills the ring. Its following bytes remain on
+    // the fd. The next reply crosses the original queue capacity.
     assert(ktui_pending_len == sizeof fill);
-    assert(!ktui_native_cursor_position(&col,&row));
-    assert(ktui_pending_len == sizeof ktui_pending);
-    assert(!ktui_native_cursor_position(&col,&row));
+    assert(write(input[1],"\033[12;34Rh",9) == 9);
+    assert(ktui_native_cursor_position(&col,&row) && col == 33 && row == 11);
+    assert(ktui_pending_capacity == 2*sizeof ktui_inline_input);
     for (size_t i=0; i<sizeof fill; i++) assert(ktui_read_byte(&byte,0) == 1 && byte == 'f');
-    for (int i=0; i<7; i++) assert(ktui_read_byte(&byte,0) == 1 && byte == 'a'+i);
+    for (int i=0; i<8; i++) assert(ktui_read_byte(&byte,0) == 1 && byte == 'a'+i);
+    assert(ktui_pending == ktui_inline_input && !ktui_pending_len);
+
+    // Both ends of the u16 coordinate range. Out-of-range sequences
+    // must reach the event decoder unchanged.
+    const char bounds[] = "\033[65537;1R\033[1;65537R\033[65536;65536R!";
+    assert(write(input[1],bounds,sizeof bounds-1) == sizeof bounds-1);
+    assert(ktui_native_cursor_position(&col,&row) && col == 65535 && row == 65535);
+    for (size_t i=0; i<20; i++) assert(ktui_read_byte(&byte,0) == 1 && byte == bounds[i]);
+    assert(ktui_read_byte(&byte,0) == 1 && byte == '!');
+
+    // Fail growth just after reading the first three bytes of a reply.
+    // The next bytes must remain on the fd and no second request is sent.
+    assert(ktui_pending_append(fill,sizeof fill));
+    assert(write(input[1],"xyz\033[1;1R",9) == 9);
+    reject_allocation = 1;
+    assert(!ktui_native_cursor_position(&col,&row));
+    assert(!ktui_native_cursor_position(&col,&row));
+    assert(ktui_pending_len == sizeof ktui_inline_input && col == 65535 && row == 65535);
+    reject_allocation = 0;
+    for (size_t i=0; i<sizeof fill; i++) assert(ktui_read_byte(&byte,0) == 1 && byte == 'f');
+    for (int i=0; i<9; i++) assert(ktui_read_byte(&byte,0) == 1 && byte == "xyz\033[1;1R"[i]);
+
+    // A query can time out after growing. A later query must skip
+    // apparent replies until the original paste ends.
+    uint8_t many[2048];
+    memset(many,'p',sizeof many);
+    memcpy(many,"\033[200~",6);
+    assert(write(input[1],many,sizeof many) == sizeof many);
+    assert(!ktui_native_cursor_position(&col,&row) && ktui_pending_len == sizeof many);
+    const char next[] = "\033[8;9R\033[201~\033[2;3Rk";
+    assert(write(input[1],next,sizeof next-1) == sizeof next-1);
+    assert(ktui_native_cursor_position(&col,&row) && col == 2 && row == 1);
+    header.len = 0;
+    stack.top = data;
+    assert(poll_now() == 1 && kind == 5 && header.len == sizeof many);
+    assert(!memcmp(data,many+6,sizeof many-6));
+    assert(!memcmp(data+sizeof many-6,next,6));
+    assert(poll_now() == 1 && value == 'k' && ktui_pending == ktui_inline_input);
+    // Split the longest accepted reply at each byte boundary. Force
+    // the ring to wrap before the first chunk and grow during the reply.
+    uint8_t report[68], prefix[sizeof ktui_inline_input];
+    memset(prefix,'x',sizeof prefix);
+    memset(report,'0',sizeof report);
+    memcpy(report,"\033[",2);
+    memcpy(report+63,"9;1Rq",5);
+    for (size_t split=1; split<67; split++) {
+        ktui_pending_head = 111;
+        size_t before = sizeof prefix-split;
+        assert(ktui_pending_append(prefix,before));
+        assert(write(input[1],report,sizeof report) == sizeof report);
+        assert(ktui_native_cursor_position(&col,&row) && col == 0 && row == 8);
+        assert(ktui_pending_capacity == 2*sizeof ktui_inline_input);
+        assert(ktui_pending_len == before+1);
+        for (size_t i=0; i<before; i++) assert(ktui_read_byte(&byte,0) == 1 && byte == 'x');
+        assert(ktui_read_byte(&byte,0) == 1 && byte == 'q');
+        assert(!ktui_pending_len && ktui_pending == ktui_inline_input);
+    }
     assert(dup2(saved,STDOUT_FILENO) == STDOUT_FILENO);
     close(saved);
     close(output[1]);
-    char queries[24];
-    assert(read(output[0],queries,sizeof queries) == 20);
+    char queries[4*(9+66)];
+    assert(read(output[0],queries,sizeof queries) == sizeof queries);
+    for (size_t i=0; i<sizeof queries; i+=4) assert(!memcmp(queries+i,"\033[6n",4));
+    assert(read(output[0],queries,sizeof queries) == 0);
     close(output[0]);
     close(input[0]);
     close(input[1]);
@@ -163,7 +231,7 @@ static void poll_boundaries(void) {
     // a zero-timeout poll while a key is still buffered.
     static const char burst[] = "\033[<28;7;9M\033[<35;1;1M\033[I\033[Oq";
     uint16_t w,h;
-    for (size_t start=0; start<sizeof ktui_pending; start++) {
+    for (size_t start=0; start<sizeof ktui_inline_input; start++) {
         ktui_pending_head = start;
         assert(ktui_pending_append((const uint8_t *)burst,sizeof burst-1));
         assert(ktui_native_read_captured(&kind,&code,&value,&mods,&detail,&x,&y,
@@ -206,7 +274,7 @@ int main(void) {
     invalid(0xF0,0x8F);
     invalid(0xF4,0x90);
     for (size_t n=0; n<=sizeof data; n++) paste_boundary(n);
-    uint8_t bytes[sizeof ktui_pending];
+    uint8_t bytes[sizeof ktui_inline_input];
     for (size_t i=0; i<sizeof bytes; i++) bytes[i] = (uint8_t)i;
     for (size_t start=0; start<sizeof bytes; start++) {
         ktui_pending_head = start;
@@ -218,9 +286,15 @@ int main(void) {
             assert(ktui_read_byte(&byte,0) == 1 && byte == bytes[i]);
         }
         assert(!ktui_pending_len && ktui_pending_head == start);
+        // Growing any wrapped, full ring linearizes its unread sequence.
+        assert(ktui_pending_append(bytes,sizeof bytes));
+        assert(ktui_pending_room() && ktui_pending_head == 0);
+        assert(ktui_pending_capacity == 2*sizeof bytes);
+        assert(ktui_pending_len == sizeof bytes && !memcmp(bytes,ktui_pending,sizeof bytes));
+        ktui_clear_pending();
     }
     extended_keys();
     query_boundaries();
     poll_boundaries();
-    puts("POSIX decoder passed all non-ASCII scalars, paste lengths 0..4096, 1024 ring positions and cursor query/poll boundaries");
+    puts("POSIX decoder passed all non-ASCII scalars, paste lengths 0..4096, 1024 ring positions, 66 cursor report splits and query/poll boundaries");
 }

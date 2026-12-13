@@ -13,6 +13,7 @@ verify_ktui() {
     ./tests/run.sh
     python3 tests/widget_lifetimes.py
     echo "Native and application PTY tests"
+    python3 tests/posix_input.py
     python3 tests/native_pty.py
     python3 tests/apps_pty.py
     echo "Z3 invariants and optimality certificates"
