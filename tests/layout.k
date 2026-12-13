@@ -76,6 +76,22 @@ fn check_layout_ties() {
     assert(layers[2] == ktui::rect(5,14,3,5));
     assert(overlap.with_ties(ktui::LayoutTies.Rational).split(view)[2] == ktui::rect(5,15,3,4));
 
+    // The End leading spacer rounds down at 10.495 even though
+    // the end of the first pane agrees with the exact projection.
+    let right = [ktui::ratio(14,200),ktui::ratio(137,200),ktui::constraint_max(2)];
+    let aligned = ktui::horizontal(right).with_flex(ktui::Flex.End).with_spacing(-1);
+    let window = ktui::rect(9,3,49,2);
+    let cells,outer = aligned.split_with_spacers(window);
+    assert(cells[0] == ktui::rect(19,3,4,2) && outer[0].width == 10);
+    assert(aligned.with_ties(ktui::LayoutTies.Rational).split(window)[0] == ktui::rect(20,3,3,2));
+
+    // Halving the surplus creates a tie with a denominator of just 100.
+    let centered = [ktui::ratio(118,200),ktui::ratio(56,200),ktui::constraint_max(2)];
+    let middle = ktui::vertical(centered).with_flex(ktui::Flex.Center).with_spacing(1);
+    let screen = ktui::rect(2,4,5,25);
+    assert(middle.split(screen)[0] == ktui::rect(2,4,5,14));
+    assert(middle.with_ties(ktui::LayoutTies.Rational).split(screen)[0] == ktui::rect(2,5,5,13));
+
     // Adjust both endpoints of the last zero-width pane at the tie.
     let tail = [ktui::ratio(113,200),ktui::ratio(4,200),ktui::ratio(4,200),ktui::constraint_max(0)];
     let fixed = ktui::horizontal(tail).with_spacing(1);

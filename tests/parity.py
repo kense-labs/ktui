@@ -504,6 +504,15 @@ def fixed_ratio_inputs():
                     yield pair + ["Max(5)"], mode, gap, basis+delta+2*gap
 
 
+def aligned_ratios():
+    import aligned_ratios as edges
+    labels = [f"{mode} basis={w} ratios=({a},{b})/200 max={cap} gap={gap}"
+              for w,a,b,cap,mode,gap in edges.cases()]
+    if len(labels) != 22700:
+        raise ValueError("unexpected aligned ratio coverage")
+    return labels, edges.RUST, edges.K.replace("BOTH","false")
+
+
 def overlap_ratios():
     import fixed_ratio_edges as edges
     labels = [f"Start basis={width} ratios={ns}/200 tail={last} gap={gap}"
@@ -4416,7 +4425,7 @@ def main():
     def widget_container():
         return container_frames(upstream)
 
-    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, wide_ratios, fixed_ratios, overlap_ratios, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, ascii_buffers, wide_buffers, backends, sparse_frames, viewports, streamed_viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, owned_text, line_composer, text_display, text_windows, paragraphs, paragraph_edges, paragraph_scroll,
+    suites = (geometry, layouts, overlapping_pairs, legacy_overlaps, signed_minima, weighted_boundaries, wide_ratios, fixed_ratios, overlap_ratios, aligned_ratios, isolated_lengths, length_runs, anchored_lengths, overlapping_lengths, overlapping_minima, heavy_fills, mixed_fills, mixed_shortages, proportional_shortages, zero_fills, zero_runs, zero_overlaps, capped_minima, flanking_lengths, grid, long_layouts, buffers, ascii_buffers, wide_buffers, backends, sparse_frames, viewports, streamed_viewports, inserted_rows, widget_refs, collection_windows, collection_navigation, rich_text, owned_text, line_composer, text_display, text_windows, paragraphs, paragraph_edges, paragraph_scroll,
               gauges, indicator_edges, bar_edges, widgets, block_titles, border_edges, chart_edges, chart_overlays, canvas_segments, canvas_fills, canvas_circles, calendars, calendar_events, applications, advanced_widget, color_explorer, release_header, github, widget_container, input_apps, custom_buttons, table_app, tea_app, scrollbars, todo, gauge_app, hyperlink, inline_app, inline_resizable, canvas_app, mouse_drawing, chart_app, error_apps, colors_rgb, constraint_explorer, constraints_app, demo_app, demo2_app, flex_app, surface_app, dense_layouts)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", action="append", choices=[s.__name__ for s in suites],

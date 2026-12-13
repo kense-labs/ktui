@@ -12,7 +12,7 @@ import parity
 def native_points(inputs):
     calls = []
     for cs, mode, gap, width in inputs:
-        if mode not in ("SpaceBetween", "Start") or not 2 <= len(cs) <= 12:
+        if mode not in ("SpaceBetween", "Start", "Center", "End") or not 2 <= len(cs) <= 12:
             raise ValueError(f"unsupported native tableau: {mode} {cs}")
         _, native = parity.length_constraints(cs)
         calls.append(f"probe([{native}],ktui::Flex.{mode},{gap},{width});")
@@ -23,7 +23,7 @@ fn probe(cs: const ktui::Constraint[:], mode: ktui::Flex, gap: i64, width: i64) 
     let layout = ktui::horizontal(cs).with_flex(mode).with_spacing(gap);
     let n = cs.len;
     let points = 2*n+2;
-    let rules = if mode == ktui::Flex.Start { 4*n } else { n*n+3*n };
+    let rules = if mode == ktui::Flex.SpaceBetween { n*n+3*n } else if mode == ktui::Flex.Center { 4*n+1 } else { 4*n };
     let m = points+5*n+2*rules+1;
     var t = ktui::BetweenTableau { stride: m, points: points, used: points+5*n, .. };
     t.init_between(n,width);
