@@ -1,5 +1,6 @@
 """Certify the distributed splits and check binary64 tie displacements."""
 import argparse
+import json
 from fractions import Fraction
 from functools import lru_cache
 from pathlib import Path
@@ -13,6 +14,8 @@ import between_projection
 import differences
 from fixed_chain import parse
 import parity
+import ties
+from z3 import sat, unsat
 
 
 def positions(w, a, b, cap, mode, gap):
@@ -120,6 +123,35 @@ def check_sizes(upstream):
     print(f"{len(inputs)} sizes matched, {distinct} unequal raw coordinates, max residual {residual}")
 
 
+def check_recorded_variants(inputs, groups, both):
+    # Keep the original replay failure separate from the later independent
+    # sample. Neither set of observations changes the live pass criterion.
+    path = parity.TESTS/"audits/f711172-distributed-variants.json"
+    record = json.loads(path.read_text())
+    i = record["index"]
+    if (record["revision"] != parity.REV or record["suite"] != "distributed_ratios"
+            or not 0 <= i < len(inputs) or record["label"] != parity.distributed_ratios()[0][i]):
+        raise ValueError("wrong distributed layout recording")
+    frames = record["frames"]
+    trials = record["independent"]
+    symbol = str(record["ktui"])
+    if (len(set(frames)) != len(frames) or len(frames) != 3
+            or len(record["replays"]) != 32 or len(trials) != 256
+            or set(trials) != set("012") or trials.count(symbol) != 63
+            or set(str(record["first"])+record["replays"]) != set(trials)-{symbol}
+            or frames[record["ktui"]] != both[2*i]):
+        raise ValueError("inconsistent distributed layout observations")
+    w,_,_,_,_,gap = inputs[i]
+    problem = ties.prepare(groups[i].splitlines()[1:],3)
+    exact = both[2*i+1]
+    if exact not in frames or exact == both[2*i]:
+        raise ValueError("missing exact alternative")
+    for frame in frames:
+        if ties.check(problem,w+2*gap,frame) != (sat if frame == exact else unsat):
+            raise ValueError(f"unexpected decimal certificate at {i}: {frame}")
+    print(f"recorded case {i}: no match in 32 replays, {trials.count(symbol)}/256 independent matches")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("upstream", type=Path)
@@ -135,6 +167,7 @@ def main():
     inputs = list(distributed_ratios.cases())
     if len(cases) != len(inputs) or len(both) != 2*len(inputs) or frames != both[::2]:
         raise ValueError("incomplete distributed frames")
+    check_recorded_variants(inputs,groups,both)
     probes, expected = [], []
     for i, (w,a,b,cap,mode,gap) in enumerate(inputs):
         if cases[i] != (3,mode,gap,w+2*gap):
