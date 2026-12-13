@@ -965,6 +965,22 @@ prove("fixed Start final tie reads only the pane end", fixed_bounds+[tie == pane
       And(2*tie+3 < 2*panes+2, 2*tie+4 == 2*panes+2))
 prove("interior Start ties have a successor pane", fixed_bounds+[tie >= 0, tie+1 < panes],
       And(2*tie+4 < 2*panes+2, tie+1 >= 1, tie+1 <= panes-1))
+# End swaps the two outer rules. Center adds equality of both margins.
+prove("centered target and spacer rows fit the extra error pair", fixed_bounds,
+      And(7*panes+2+2*(start_rules+1) < start_stride+2, start_stride+2 <= 185))
+denom, numer, whole = Ints("align_unit align_numerator align_whole")
+for label, divisor in [("End",1), ("Center",2)]:
+    # A threshold of 99/200 is already reduced. Only a multiple of
+    # 200 in the effective denominator can represent it exactly.
+    prove(f"{label} denominator filter preserves all half-hundredth ties",
+          [denom > 0, numer >= 0, whole >= 0,
+           200*numer == (200*whole+99)*denom*divisor],
+          denom % (200//divisor) == 0)
+lead_cell, lead_end = Ints("lead_cell lead_end")
+prove("a shifted leading edge preserves the opposite boundary",
+      [lead_cell > 0, lead_cell <= lead_end, lead_end <= 65535],
+      And(lead_cell-1 >= 0, lead_end-(lead_cell-1) <= 65535,
+          lead_cell-1+(lead_end-lead_cell+1) == lead_end))
 # At a shared fractional boundary each endpoint can move left by
 # one cell. A negative gap therefore never creates a visible spacer.
 end_cell, depth, end_shift, start_shift, extent = Ints(

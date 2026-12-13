@@ -438,11 +438,18 @@ fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit
     let anchored = spec.ties == LayoutTies.Ratatui && spec.flex == Flex.Start && unit%200 == 0;
     // Signed spacing enters Ratatui's ratio equation as a separate
     // constant. At a tie, the two sides of a spacer may round differently.
-    let spaced = anchored && gap != 0 && n >= 2 && n <= 12;
+    // For End and Center, the surplus also moves the first pane.
+    // Both alignment denominators divide 200, so scaling is exact.
+    // The reduced transition 99/200 needs a denominator divisible
+    // by 200. Center can supply one extra factor of two.
+    let aligned = spec.ties == LayoutTies.Ratatui &&
+        ((spec.flex == Flex.End && unit%200 == 0) || (spec.flex == Flex.Center && unit%100 == 0));
+    let project = n >= 2 && n <= 12 && ((anchored && gap != 0) || aligned);
+    let leading = project && aligned && (200*surplus/total)%(200*unit) == 99*unit;
     var ties: i64[>..] = [];
     var reduction = 0.0;
     var from_index = 0;
-    if anchored && !spaced && surplus == 0 {
+    if anchored && !project && surplus == 0 {
         let at,loss = ratio_deficit(spec.constraints,basis);
         from_index = at;
         reduction = loss;
@@ -466,8 +473,8 @@ fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit
             return panes;
         }
         var end = (200*offset+scaled+101*unit)/(200*unit);
-        if spaced {
-            if offset%unit == 99*(unit/200) { ties.push(i); }
+        if project {
+            if (200*offset+scaled)%(200*unit) == 99*unit { ties.push(i); }
             next = end+gap;
         } else if anchored {
             cursor += fixed_hundredths(c,basis);
@@ -482,7 +489,7 @@ fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit
         panes.push(layout_rect(area,axis,start,end));
         offset += gap*unit;
     }
-    if ties.len > 0 { between_ties(spec,area,extent,gap,ties,panes); }
+    if leading || ties.len > 0 { between_ties(spec,area,extent,gap,ties,panes,leading); }
     return panes;
 }
 
