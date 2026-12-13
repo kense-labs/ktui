@@ -256,23 +256,53 @@ prove("a decoded Windows surrogate pair is a supplementary Unicode scalar",
 # POSIX incremental input. The pending ring also holds bytes read in
 # the same block as the paste terminator, including the following event.
 head, queued, index = Ints("pending_head pending_len pending_index")
-capacity = 1024
-ring = [head >= 0, head < capacity, queued >= 0, queued <= capacity]
-tail = (head+queued)%capacity
+capacity, chunk, offset = Ints("pending_capacity query_chunk query_offset")
+ring = [capacity >= 1024, capacity <= 2**63, head >= 0, head < capacity,
+        queued >= 0, queued <= capacity]
+
+
+def physical(pos):
+    # head and pos are at most one capacity each. At most one wrap.
+    return If(head+pos >= capacity,head+pos-capacity,head+pos)
+
+
+tail = physical(queued)
 prove("pending append cannot overwrite unread input",
       ring+[queued < capacity, index >= 0, index < queued],
-      And(tail >= 0, tail < capacity, tail != (head+index)%capacity))
-prefix, report = Ints("query_prefix cursor_report")
-during_query = ring + [prefix >= 0, report >= 6, report <= 67,
-                       queued + prefix + report <= capacity]
+      And(tail >= 0, tail < capacity, tail != physical(index)))
+prove("pending ring offsets and increments fit size_t",
+      ring, And(head+queued < 2**64, head+1 < 2**64))
+prove("growing a full input ring leaves space for another block",
+      ring+[queued == capacity, capacity <= (2**64-1)//2],
+      And(2*capacity < 2**64, queued+1024 <= 2*capacity))
+first = capacity-head
+copied = If(index < first,head+index,index-first)
+prove("the two growth copies preserve every unread byte in order",
+      ring+[queued == capacity, index >= 0, index < queued],
+      And(first > 0, first+head == queued, copied == physical(index),
+          copied >= 0, copied < capacity))
+block = ring+[chunk > 0, chunk <= 1024, queued+chunk <= capacity,
+              offset >= 0, offset < chunk]
+first_copy = If(chunk < capacity-tail,chunk,capacity-tail)
+destination = If(offset < first_copy,tail+offset,offset-first_copy)
+prove("block append maps both copy spans to their logical ring positions",
+      block, And(destination == physical(queued+offset),
+                 destination >= 0, destination < capacity))
+prove("a query block cannot overwrite any prior input",
+      block+[index >= 0, index < queued], destination != physical(index))
+prefix, report, suffix = Ints("query_prefix cursor_report query_suffix")
+during_query = ring + [prefix >= 0, report >= 6, report <= 67, suffix >= 0,
+                       queued+prefix+report+suffix <= capacity]
 retained = queued + prefix + report - report
 prove("retiring a cursor report preserves the buffered and interleaved prefix",
       during_query + [index >= 0, index < queued+prefix],
       And(retained >= queued, retained < capacity, index < retained,
-          (head+retained)%capacity != (head+index)%capacity))
-# At the start of a query both counters are zero. Each read appends
-# one byte. A candidate restarts on ESC, extends on valid input, or
-# resets on rejection. A final R can only remove the current suffix.
+          physical(retained) != physical(index)))
+prove("bytes after a report remain after the prefix without exceeding capacity",
+      during_query + [index >= 0, index < suffix],
+      And(retained+suffix <= capacity, retained+index == queued+prefix+index,
+          physical(retained+index) >= 0, physical(retained+index) < capacity))
+# A candidate can start in an earlier block, but never before the query.
 read_count, candidate = Ints("query_read candidate_len")
 restart, extend = Bools("query_escape query_extend")
 next_candidate = If(restart, 1, If(extend, candidate+1, 0))
@@ -282,13 +312,23 @@ prove("a cursor candidate cannot retire bytes queued before the query",
       And(next_candidate >= 0, next_candidate <= read_count+1,
           queued+read_count+1 <= capacity,
           queued+read_count+1-(candidate+1) >= queued))
-new_head = (head+1)%capacity
+prove("a report crossing blocks leaves room for all following bytes",
+      block+[candidate >= 0, candidate <= queued+offset],
+      And(queued+offset+1 >= candidate+1,
+          queued+offset-candidate+chunk-offset-1 <= capacity))
+new_head = physical(1)
 prove("consuming one byte leaves subsequent pending bytes in order",
       ring+[index >= 1, index < queued],
-      (new_head+index-1)%capacity == (head+index)%capacity)
+      If(new_head+index-1 >= capacity,new_head+index-1-capacity,
+         new_head+index-1) == physical(index))
 prove("a rejected continuation can be returned to the same ring slot",
       ring+[queued > 0],
       And(queued-1 < capacity, If(new_head == 0,capacity-1,new_head-1) == head))
+coord, digit = Ints("cursor_coordinate cursor_digit")
+prove("testing the next report digit cannot overflow a signed int",
+      [coord >= 0, coord <= 65536, digit >= 0, digit <= 9], coord*10+digit < 2**31)
+prove("accepted one-based coordinates convert to u16 without truncation",
+      [coord >= 1, coord <= 65536], And(coord-1 >= 0, coord-1 <= 65535))
 size, allocated = Ints("paste_size paste_capacity")
 grow = If(allocated == 0,256,2*allocated)
 prove("paste growth leaves space for the next byte without size_t wrap",

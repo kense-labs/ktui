@@ -40,8 +40,34 @@ static int ktui_last_height = -1;
 static struct termios ktui_saved_termios;
 static int ktui_raw_depth;
 static int ktui_have_saved_termios;
-static uint8_t ktui_pending[1024];
+static uint8_t ktui_inline_input[1024];
+static uint8_t *ktui_pending = ktui_inline_input;
+static size_t ktui_pending_capacity = sizeof ktui_inline_input;
 static size_t ktui_pending_head, ktui_pending_len;
+
+static void ktui_clear_pending(void) {
+    if (ktui_pending != ktui_inline_input) free(ktui_pending);
+    ktui_pending = ktui_inline_input;
+    ktui_pending_capacity = sizeof ktui_inline_input;
+    ktui_pending_head = ktui_pending_len = 0;
+}
+
+// Reserve space before reading from the descriptor. A failed allocation
+// leaves the old ring and the unread stream untouched.
+static int ktui_pending_room(void) {
+    if (ktui_pending_len < ktui_pending_capacity) return 1;
+    if (ktui_pending_capacity > SIZE_MAX / 2) return 0;
+    uint8_t *larger = malloc(2 * ktui_pending_capacity);
+    if (!larger) return 0;
+    size_t first = ktui_pending_capacity - ktui_pending_head;
+    memcpy(larger, ktui_pending + ktui_pending_head, first);
+    memcpy(larger + first, ktui_pending, ktui_pending_head);
+    if (ktui_pending != ktui_inline_input) free(ktui_pending);
+    ktui_pending = larger;
+    ktui_pending_capacity *= 2;
+    ktui_pending_head = 0;
+    return 1;
+}
 
 // The caller's poll deadline can fall anywhere in an input sequence.
 // Keep only owned data across calls, never a pointer into a K event.
@@ -84,7 +110,7 @@ int32_t ktui_native_enable_raw(void) {
     raw.c_cc[VTIME] = 0;
     if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &raw) != 0) return 0;
     ktui_reset_decoder();
-    ktui_pending_len = 0;
+    ktui_clear_pending();
     ktui_last_width = ktui_last_height = -1;
     ktui_native_size(&ktui_last_width, &ktui_last_height);
     ktui_have_saved_termios = 1;
@@ -99,7 +125,7 @@ int32_t ktui_native_disable_raw(void) {
     if (!ktui_have_saved_termios) return 0;
     ktui_have_saved_termios = 0;
     ktui_reset_decoder();
-    ktui_pending_len = 0;
+    ktui_clear_pending();
     return tcsetattr(STDIN_FILENO, TCSAFLUSH, &ktui_saved_termios) == 0;
 }
 
@@ -151,30 +177,31 @@ static int ktui_read_byte(uint8_t *out, int timeout_ms) {
         if (ktui_decoder.state != INPUT_PASTE) return ktui_read_raw(out, 1, timeout_ms);
         // Read paste bursts in blocks. Bytes after the closing marker
         // stay in order for later keyboard, mouse and paste events.
-        int n = ktui_read_raw(ktui_pending, sizeof ktui_pending, timeout_ms);
+        int n = ktui_read_raw(ktui_pending, sizeof ktui_inline_input, timeout_ms);
         if (n <= 0) return n;
         ktui_pending_head = 0;
         ktui_pending_len = (size_t)n;
     }
     *out = ktui_pending[ktui_pending_head];
-    ktui_pending_head = (ktui_pending_head + 1) % sizeof ktui_pending;
-    ktui_pending_len--;
+    if (++ktui_pending_head == ktui_pending_capacity) ktui_pending_head = 0;
+    if (!--ktui_pending_len && ktui_pending != ktui_inline_input) ktui_clear_pending();
     return 1;
 }
 
 static int ktui_pending_append(const uint8_t *bytes, size_t len) {
-    if (len > sizeof ktui_pending - ktui_pending_len) return 0;
-    for (size_t i = 0; i < len; i++) {
-        size_t tail = (ktui_pending_head + ktui_pending_len) % sizeof ktui_pending;
-        ktui_pending[tail] = bytes[i];
-        ktui_pending_len++;
-    }
+    if (len > ktui_pending_capacity - ktui_pending_len) return 0;
+    size_t tail = (ktui_pending_head + ktui_pending_len) % ktui_pending_capacity;
+    size_t first = ktui_pending_capacity - tail;
+    if (first > len) first = len;
+    memcpy(ktui_pending + tail, bytes, first);
+    if (len > first) memcpy(ktui_pending, bytes + first, len - first);
+    ktui_pending_len += len;
     return 1;
 }
 
 static int ktui_pending_prepend(uint8_t byte) {
-    if (ktui_pending_len >= sizeof ktui_pending) return 0;
-    ktui_pending_head = ktui_pending_head ? ktui_pending_head-1 : sizeof ktui_pending-1;
+    if (ktui_pending_len >= ktui_pending_capacity) return 0;
+    ktui_pending_head = ktui_pending_head ? ktui_pending_head-1 : ktui_pending_capacity-1;
     ktui_pending[ktui_pending_head] = byte;
     ktui_pending_len++;
     return 1;
@@ -205,45 +232,68 @@ static ktui_paste_scan ktui_buffered_paste(void) {
              !memcmp(ktui_decoder.params, "200", ktui_decoder.len))
         scan.matched = 2 + ktui_decoder.len;
     for (size_t i = 0; i < ktui_pending_len; i++)
-        ktui_scan_marker(&scan, ktui_pending[(ktui_pending_head+i) % sizeof ktui_pending]);
+        ktui_scan_marker(&scan, ktui_pending[(ktui_pending_head+i) % ktui_pending_capacity]);
     return scan;
+}
+
+typedef struct {
+    ktui_paste_scan paste;
+    size_t len;
+    int row, part;
+} ktui_cursor_scan;
+
+// Return the length of a complete one-based report, including the R.
+// The public Position uses zero-based u16 coordinates.
+static size_t ktui_scan_cursor(ktui_cursor_scan *scan, uint8_t byte) {
+    ktui_scan_marker(&scan->paste, byte);
+    if (scan->paste.pasting) scan->len = 0;
+    else if (byte == 0x1b) {
+        scan->len = 1;
+        scan->row = scan->part = 0;
+    } else if (scan->len == 1 && byte == '[') scan->len++;
+    else if (scan->len >= 2 && byte == 'R' && scan->row && scan->part)
+        return scan->len + 1;
+    else if (scan->len >= 2 && scan->len < 66 && byte == ';' && !scan->row && scan->part) {
+        scan->row = scan->part;
+        scan->part = 0;
+        scan->len++;
+    } else if (scan->len >= 2 && scan->len < 66 && byte >= '0' && byte <= '9') {
+        scan->part = scan->part * 10 + byte - '0';
+        scan->len = scan->part <= 65536 ? scan->len + 1 : 0;
+    } else scan->len = 0;
+    return 0;
 }
 
 int32_t ktui_native_cursor_position(int32_t *x, int32_t *y) {
     static const uint8_t query[] = { 0x1B, '[', '6', 'n' };
-    if (sizeof ktui_pending - ktui_pending_len < 6) return 0;
+    if (!ktui_pending_room()) return 0;
     if (!ktui_native_write((ktui_u8_slice){query, 4})) return 0;
-    ktui_paste_scan scan = ktui_buffered_paste();
     int64_t deadline = ktui_monotonic_ms() + 500;
-    size_t len = 0;
-    int row = 0, part = 0;
-    // Enqueue first. Only a complete, valid response can retire a suffix.
-    while (ktui_pending_len < sizeof ktui_pending) {
+    ktui_cursor_scan scan = {0};
+    scan.paste = ktui_buffered_paste();
+    uint8_t block[sizeof ktui_inline_input];
+    for (;;) {
+        if (!ktui_pending_room()) return 0;
+        size_t room = ktui_pending_capacity - ktui_pending_len;
         int64_t left = deadline - ktui_monotonic_ms();
-        uint8_t byte;
-        if (left <= 0 || ktui_read_raw(&byte, 1, (int)left) != 1) return 0;
-        if (!ktui_pending_append(&byte, 1)) return 0;
-        ktui_scan_marker(&scan, byte);
-        if (scan.pasting) { len = 0; continue; }
-        if (byte == 0x1b) {
-            len = 1;
-            row = part = 0;
-        } else if (len == 1 && byte == '[') len++;
-        else if (len >= 2 && byte == 'R' && row && part) {
-            ktui_pending_len -= len + 1;
-            *x = part - 1;
-            *y = row - 1;
+        if (left <= 0) return 0;
+        int n = ktui_read_raw(block, room < sizeof block ? room : sizeof block, (int)left);
+        if (n <= 0) return 0;
+        for (int i = 0; i < n; i++) {
+            size_t report = ktui_scan_cursor(&scan, block[i]);
+            if (!report) continue;
+            // Only the report is removed. It may start in an earlier
+            // block, and this read may already contain the next event.
+            if (!ktui_pending_append(block, i+1)) return 0;
+            ktui_pending_len -= report;
+            if (!ktui_pending_append(block+i+1, n-i-1)) return 0;
+            if (!ktui_pending_len) ktui_clear_pending();
+            *x = scan.part - 1;
+            *y = scan.row - 1;
             return 1;
-        } else if (len >= 2 && len < 66 && byte == ';' && !row && part) {
-            row = part;
-            part = 0;
-            len++;
-        } else if (len >= 2 && len < 66 && byte >= '0' && byte <= '9' && part <= 1000000) {
-            part = part * 10 + byte - '0';
-            len++;
-        } else len = 0;
+        }
+        if (!ktui_pending_append(block, n)) return 0;
     }
-    return 0;
 }
 
 static uint8_t ktui_modifiers_from_csi(int parameter) {
