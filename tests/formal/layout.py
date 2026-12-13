@@ -942,17 +942,49 @@ prove("ratio deficit costs one unit per equal or higher neighbor",
       [loss > 0, here >= loss, neighbor >= here],
       distance(here-neighbor)-distance(here-loss-neighbor) == -loss)
 
-# Bounds for the incremental SpaceBetween tableau, including the objective.
+# The original square stride remains the logical symbol budget. A basic
+# symbol occupies one row, a nonbasic symbol occupies one column.
 panes, fills, row, col = Ints("between_n between_f between_row between_col")
 stride = 2*panes*panes+13*panes+3
 count = ((panes-1)*(panes-2)/2 + 2*panes + panes
          + fills*(fills-1)/2 + panes-1)
 bounds = [panes >= 2, panes <= 12, fills >= 2, fills <= panes]
-prove("all soft error pairs fit the tableau", bounds, 7*panes+2+2*count < stride)
-prove("the binary64 matrix fits in two MiB", bounds, 8*stride*stride <= 2**21)
-prove("the last symbol fits the allocated row-major matrix",
+prove("all soft error pairs fit the tableau", bounds,
+      And(7*panes+2+2*count < stride, panes*panes+3*panes <= 180))
+prove("the original symbol budget fits in two MiB", bounds, 8*stride*stride <= 2**21)
+prove("logical symbol pairs fit the original square matrix",
       bounds+[row >= 0, col >= 0, row < stride, col < stride],
       And(row*stride+col >= 0, row*stride+col < stride*stride))
+rules, inserted = Ints("tableau_rules tableau_inserted")
+width = 2*panes+rules+1
+height = width+3*panes+2
+rows = 5*panes+3+inserted
+cols = 2*panes+1+inserted
+compact = [panes >= 2, panes <= 12, rules >= 0, rules <= 180,
+           inserted >= 0, inserted <= rules]
+prove("packed row and column counts preserve the pivot budget", compact,
+      height+width-1 == 7*panes+3+2*rules)
+prove("packed coefficient storage fits 49815 doubles", compact,
+      And(height <= 243, width <= 205, height*width <= 49815))
+prove("every live coefficient fits the packed rectangle",
+      compact+[row >= 0, row < rows, col >= 0, col < cols],
+      And(row*width+col >= 0, row*width+col < height*width))
+prove("the next rule has room for one basic row and one nonbasic column",
+      compact+[cols < width], And(rows < height, rows*width+cols < height*width))
+prove("the next symbol pair follows every previous bound and error", compact,
+      rows+cols-1 == 7*panes+3+2*inserted)
+i = Ints("tableau_pane")[0]
+prove("bound rows and independent columns fit the initial rectangle",
+      compact+[i >= 0, i < panes, inserted == 0],
+      And(2*i+3 <= 2*panes+2, 2*panes+3+3*i+2 < rows, panes+i+1 < cols))
+# If x = a + b*y + c*z, solve for y. The old column of y
+# becomes x, with coefficient 1/b. Apply the substitution to d+e*y.
+a,b,c,x,y,z,d,e = Reals("pivot_a pivot_b pivot_c pivot_x pivot_y pivot_z pivot_d pivot_e")
+pivot = [b < 0, x == a+b*y+c*z]
+prove("the in-place column exchange solves the leaving equation", pivot,
+      (x-a-c*z)/b == y)
+prove("the exchanged column preserves the substituted affine row", pivot,
+      d+e*(x-a-c*z)/b == d+e*y)
 # Start fixes each interior gap, pins the leading edge and grows the tail.
 # Each Max adds two soft constraints. There are no Fill pair equations.
 caps, tie = Ints("start_caps start_tie")
@@ -967,7 +999,7 @@ prove("interior Start ties have a successor pane", fixed_bounds+[tie >= 0, tie+1
       And(2*tie+4 < 2*panes+2, tie+1 >= 1, tie+1 <= panes-1))
 # End swaps the two outer rules. Center adds equality of both margins.
 prove("centered target and spacer rows fit the extra error pair", fixed_bounds,
-      And(7*panes+2+2*(start_rules+1) < start_stride+2, start_stride+2 <= 185))
+      And(7*panes+2+2*(start_rules+1) < start_stride+2, start_stride+2 <= 185, 4*panes+1 <= 180))
 denom, numer, whole = Ints("align_unit align_numerator align_whole")
 for label, divisor in [("End",1), ("Center",2)]:
     # A threshold of 99/200 is already reduced. Only a multiple of
@@ -985,7 +1017,8 @@ for name, gaps in [("Between",middle_pairs+2*(panes-1)+2),
                    ("Around",middle_pairs+2+2*(panes+1)),
                    ("Evenly",even_pairs+2*(panes+1))]:
     prove(f"Space{name} fixed projections fit the allocated matrix", fixed_bounds,
-          And(gaps+panes+caps+panes-1 <= capacity, 8*distributed_stride**2 <= 2**21))
+          And(gaps+panes+caps+panes-1 <= capacity, capacity <= 180,
+              8*distributed_stride**2 <= 2**21))
 prove("flat endpoints address a pane and a coordinate", fixed_bounds+[tie >= 0, tie < 2*panes],
       And(tie/2 >= 0, tie/2 < panes, tie+2 >= 2, tie+2 <= 2*panes+1))
 share, prefix = Ints("distributed_surplus distributed_prefix")

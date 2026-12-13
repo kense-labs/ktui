@@ -25,10 +25,9 @@ fn probe(cs: const ktui::Constraint[:], mode: ktui::Flex, gap: i64, width: i64) 
     let points = 2*n+2;
     var weighted = false;
     for c in cs { match c { Fill => { weighted = true; }, _ => {}, } }
-    let rules = ktui::between_rules(n,mode,weighted);
-    let m = points+5*n+2*rules+1;
-    var t = ktui::BetweenTableau { stride: m, points: points, used: points+5*n, .. };
-    t.init_between(n,width);
+    var t = ktui::BetweenTableau { .. };
+    t.init_between(n,width,mode,weighted);
+    let m = t.stride;
     assert(t.between_constraints(layout,gap));
     var out: u8[>..] = [];
     for i in points { format(out,binary::bits_of_f64(t.data[(i+1)*m])," "); }

@@ -17,6 +17,7 @@ verify_ktui() {
     python3 tests/apps_pty.py
     echo "Z3 invariants and optimality certificates"
     python3 tests/formal/layout.py
+    python3 tests/formal/tableau.py
     python3 tests/formal/render.py
     python3 tests/formal/widgets.py
     python3 tests/formal/scrolling.py
