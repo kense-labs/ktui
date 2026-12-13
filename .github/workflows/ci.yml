@@ -42,14 +42,6 @@ jobs:
           "$K_BIN" --version
           "$K_BIN" toolchain
 
-      - name: Ensure llvm-cov on Linux
-        if: runner.os == 'Linux'
-        run: |
-          if ! command -v llvm-cov >/dev/null && ! command -v llvm-cov-18 >/dev/null; then
-            sudo apt-get -qq update
-            sudo apt-get -qq install -y --no-install-recommends llvm
-          fi
-
       - name: Install verification Python dependencies
         run: python3 -m pip install -r tests/requirements.txt
 
@@ -62,10 +54,15 @@ jobs:
       - name: Pure-K POSIX input decoder (ASan + UBSan)
         run: python3 tests/posix_input.py --sanitize
 
-      - name: Source-based K coverage gate (100% incl. 73 PTY E2E tests)
-        env:
-          CC: clang
+      - name: Source-based K coverage gate (100% incl. 73 PTY E2E tests, Linux GCC gcov)
+        if: runner.os == 'Linux'
         run: python3 tests/coverage.py --show-missed --min-percent 100.0 --jobs 4
+
+      - name: Native and application PTY end-to-end tests (73 scenarios, macOS)
+        if: runner.os == 'macOS'
+        run: |
+          python3 tests/native_pty.py
+          python3 tests/apps_pty.py
 
       - name: Z3 formal model obligations (529 proofs)
         run: |
