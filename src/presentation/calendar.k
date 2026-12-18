@@ -81,8 +81,8 @@ fn monthly_width(calendar: Monthly) -> i64 {
     var width = 21;
     if calendar.show_week_numbers { width += 3; }
     if calendar.has_block {
-        let left,right = calendar.container.horizontal_space();
-        width += left+right;
+        let left, right = calendar.container.horizontal_space();
+        width += left + right;
     }
     return if width > 65535 { 65535 } else { width };
 }
@@ -91,8 +91,8 @@ fn monthly_height(calendar: Monthly) -> i64 {
     if calendar.show_month { height++; }
     if calendar.show_weekdays { height++; }
     if calendar.has_block {
-        let top,bottom = calendar.container.vertical_space();
-        height += top+bottom;
+        let top, bottom = calendar.container.vertical_space();
+        height += top + bottom;
     }
     return if height > 65535 { 65535 } else { height };
 }
@@ -115,7 +115,7 @@ fn render_monthly(buf: Buffer&, target: Rect, calendar: Monthly) {
     // input order so the last occurrence of each date wins.
     if target.intersection(buf.area).is_empty() { return; }
     let first = calendar.display_date.first_of_month().days_from_civil() - calendar.calendar_leading_days();
-    var indices: i64[42] = [-1;42];
+    var indices: i64[42] = [-1; 42];
     for event, i in calendar.events {
         let delta = (event.date.year as i64) - calendar.display_date.year;
         if delta < -1 || delta > 1 || !event.date.is_valid_date() { continue; }
@@ -131,7 +131,7 @@ fn render_monthly(buf: Buffer&, target: Rect, calendar: Monthly) {
 // The callback is evaluated for each visible date and returns its event style.
 fn render_monthly_with<F>(buf: Buffer&, target: Rect, calendar: Monthly) {
     var area = target.intersection(buf.area);
-    area = render_container(buf,area,calendar);
+    area = render_container(buf, area, calendar);
     if area.is_empty() { return; }
     let background = Style { bg: calendar.default_style.bg,
         reset_colors: calendar.default_style.reset_colors & RESET_BG, .. };

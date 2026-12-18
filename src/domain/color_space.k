@@ -21,7 +21,7 @@ fn color_from_hsl(hue: f64, saturation: f64, lightness: f64) -> Color {
     let h = hue / 30.0;
     let s = clamp_unit(saturation);
     let l = clamp_unit(lightness);
-    return Color.Rgb { r: hsl_channel(h,s,l), g: hsl_channel(h+8.0,s,l), b: hsl_channel(h+4.0,s,l) };
+    return Color.Rgb { r: hsl_channel(h, s, l), g: hsl_channel(h + 8.0, s, l), b: hsl_channel(h + 4.0, s, l) };
 }
 
 fn srgb_byte(v: f64) -> u8 {
@@ -85,66 +85,66 @@ fn non_accented_palette(values: u32[10]) -> NonAccentedPalette {
 // Okhsv conversion adapted from palette 0.7.7 (PALETTE-LICENSE.txt).
 // Keep f32 arithmetic to match palette's Okhsv<f32> to Srgb<u8> path.
 let OK_MATRIX: f32[3][3] = [
-    [4.0767416621,-3.3077115913,0.2309699292],
-    [-1.2684380046,2.6097574011,-0.3413193965],
-    [-0.0041960863,-0.7034186147,1.7076147010],
+    [4.0767416621, -3.3077115913, 0.2309699292],
+    [-1.2684380046, 2.6097574011, -0.3413193965],
+    [-0.0041960863, -0.7034186147, 1.7076147010],
 ];
 
 fn ok_lms(l: f32, a: f32, b: f32) -> f32[3] {
-    return [l+0.3963377774*a+0.2158037573*b,
-            l-0.1055613458*a-0.0638541728*b,
-            l-0.0894841775*a-1.2914855480*b];
+    return [l + 0.3963377774 * a + 0.2158037573 * b,
+            l - 0.1055613458 * a - 0.0638541728 * b,
+            l - 0.0894841775 * a - 1.2914855480 * b];
 }
 
 fn ok_dot(w: f32[3], v: f32[3]) -> f32 {
-    w[0]*v[0]+w[1]*v[1]+w[2]*v[2]
+    w[0] * v[0] + w[1] * v[1] + w[2] * v[2]
 }
 
 fn ok_linear(l: f32, a: f32, b: f32) -> f32[3] {
-    var v = ok_lms(l,a,b);
-    for i in 3 { v[i] = v[i]*v[i]*v[i]; }
-    return [ok_dot(OK_MATRIX[0],v),ok_dot(OK_MATRIX[1],v),ok_dot(OK_MATRIX[2],v)];
+    var v = ok_lms(l, a, b);
+    for i in 3 { v[i] = v[i] * v[i] * v[i]; }
+    return [ok_dot(OK_MATRIX[0], v), ok_dot(OK_MATRIX[1], v), ok_dot(OK_MATRIX[2], v)];
 }
 
 // Select the first channel to reach zero, then refine the root with Halley's method.
 fn ok_saturation(a: f32, b: f32) -> f32 {
     let terms: f32[5][3] = [
-        [1.19086277,1.76576728,0.59662641,0.75515197,0.56771245],
-        [0.73956515,-0.45954404,0.08285427,0.12541070,0.14503204],
-        [1.35733652,-0.00915799,-1.15130210,-0.50559606,0.00692167],
+        [1.19086277, 1.76576728, 0.59662641, 0.75515197, 0.56771245],
+        [0.73956515, -0.45954404, 0.08285427, 0.12541070, 0.14503204],
+        [1.35733652, -0.00915799, -1.15130210, -0.50559606, 0.00692167],
     ];
-    let channel = if -1.88170328*a-0.80936493*b > 1.0 { 0 }
-        else if 1.81444104*a-1.19445276*b > 1.0 { 1 } else { 2 };
+    let channel = if -1.88170328 * a - 0.80936493 * b > 1.0 { 0 }
+        else if 1.81444104 * a - 1.19445276 * b > 1.0 { 1 } else { 2 };
     let c = terms[channel];
     let w = OK_MATRIX[channel];
-    let s = c[0]+c[1]*a+c[2]*b+c[3]*(a*a)+c[4]*a*b;
-    let k = ok_lms(0.0,a,b);
+    let s = c[0] + c[1] * a + c[2] * b + c[3] * (a * a) + c[4] * a * b;
+    let k = ok_lms(0.0, a, b);
     var v = k;
     var d = k;
     var dd = k;
-    for x,i in k {
-        let p = 1.0+s*x;
-        v[i] = p*p*p;
-        d[i] = 3.0*x*(p*p);
-        dd[i] = 6.0*(x*x)*p;
+    for x, i in k {
+        let p = 1.0 + s * x;
+        v[i] = p * p * p;
+        d[i] = 3.0 * x * (p * p);
+        dd[i] = 6.0 * (x * x) * p;
     }
-    let f = ok_dot(w,v);
-    let df = ok_dot(w,d);
-    return s-f*df/(df*df-0.5*f*ok_dot(w,dd));
+    let f = ok_dot(w, v);
+    let df = ok_dot(w, d);
+    return s - f * df / (df * df - 0.5 * f * ok_dot(w, dd));
 }
 
 fn ok_toe_inverse(x: f32) -> f32 {
     let k1: f32 = 0.206;
     let k2: f32 = 0.03;
-    let k3 = (1.0+k1)/(1.0+k2);
-    return (x*x+k1*x)/(k3*(x+k2));
+    let k3 = (1.0 + k1) / (1.0 + k2);
+    return (x * x + k1 * x) / (k3 * (x + k2));
 }
 
 fn ok_scale(l: f32, a: f32, b: f32) -> f32 {
-    let v = ok_linear(l,a,b);
+    let v = ok_linear(l, a, b);
     var largest = v[0];
     for x in v { if x > largest { largest = x; } }
-    return cbrt(1.0/largest);
+    return cbrt(1.0 / largest);
 }
 
 // Hue and saturation stay constant down each column of a value gradient.
@@ -152,21 +152,21 @@ struct OkhsvGradient { a: f32, b: f32, lightness: f32, chroma: f32, scale: f32 }
 
 fn okhsv_gradient(hue: f32, saturation: f32) -> OkhsvGradient {
     let sat = clamp_unit(saturation) as! f32;
-    if sat == 0.0 || !is_finite(hue) { return OkhsvGradient { 0.0,0.0,1.0,0.0,1.0 }; }
-    let angle = hue*0.017453292519943295;
+    if sat == 0.0 || !is_finite(hue) { return OkhsvGradient { 0.0, 0.0, 1.0, 0.0, 1.0 }; }
+    let angle = hue * 0.017453292519943295;
     let a = cos(angle);
     let b = sin(angle);
-    let max_s = ok_saturation(a,b);
-    let l = ok_scale(1.0,max_s*a,max_s*b);
-    let c = l*max_s;
-    let t = c/(1.0-l);
-    let k = 1.0-0.5/(c/l);
-    let denom = 0.5+t-t*k*sat;
-    let lv = 1.0-sat*0.5/denom;
-    let cv = sat*t*0.5/denom;
+    let max_s = ok_saturation(a, b);
+    let l = ok_scale(1.0, max_s * a, max_s * b);
+    let c = l * max_s;
+    let t = c / (1.0 - l);
+    let k = 1.0 - 0.5 / (c / l);
+    let denom = 0.5 + t - t * k * sat;
+    let lv = 1.0 - sat * 0.5 / denom;
+    let cv = sat * t * 0.5 / denom;
     let lt = ok_toe_inverse(lv);
-    let ct = cv*lt/lv;
-    return OkhsvGradient { a,b,lv,cv,ok_scale(lt,a*ct,b*ct) };
+    let ct = cv * lt / lv;
+    return OkhsvGradient { a, b, lv, cv, ok_scale(lt, a * ct, b * ct) };
 }
 
 fn ok_byte(x: f32) -> u8 {
@@ -174,8 +174,8 @@ fn ok_byte(x: f32) -> u8 {
     var lo = 0;
     var hi = SRGB_THRESHOLDS.len;
     while lo < hi {
-        let mid = (lo+hi)/2;
-        if x >= SRGB_THRESHOLDS[mid] { lo = mid+1; }
+        let mid = (lo + hi) / 2;
+        if x >= SRGB_THRESHOLDS[mid] { lo = mid + 1; }
         else { hi = mid; }
     }
     return lo as u8;
@@ -184,13 +184,13 @@ fn ok_byte(x: f32) -> u8 {
 fn at_value(g: OkhsvGradient, value: f32) -> Color {
     let v = clamp_unit(value) as! f32;
     if v == 0.0 { return color_from_u32(0); }
-    let l = v*g.lightness;
+    let l = v * g.lightness;
     let lt = ok_toe_inverse(l);
-    let c = v*g.chroma*lt/l*g.scale;
-    let rgb = ok_linear(lt*g.scale,c*g.a,c*g.b);
-    return Color.Rgb { ok_byte(rgb[0]),ok_byte(rgb[1]),ok_byte(rgb[2]) };
+    let c = v * g.chroma * lt / l * g.scale;
+    let rgb = ok_linear(lt * g.scale, c * g.a, c * g.b);
+    return Color.Rgb { ok_byte(rgb[0]), ok_byte(rgb[1]), ok_byte(rgb[2]) };
 }
 
 fn color_from_okhsv(hue: f32, saturation: f32, value: f32) -> Color {
-    okhsv_gradient(hue,saturation).at_value(value)
+    okhsv_gradient(hue, saturation).at_value(value)
 }

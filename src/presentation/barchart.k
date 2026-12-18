@@ -19,23 +19,23 @@ struct BarGroup {
 let EMPTY_BAR_GROUPS: BarGroup[0] = [];
 
 struct BarChart {
-    bars:        const Bar[:],
-    groups:      const BarGroup[:] = EMPTY_BAR_GROUPS,
-    container:   Block             = Block { .. },
-    has_block:   bool              = false,
-    style:       Style             = Style { .. },
-    bar_set:     const u8[:][9]    = SPARKLINE_BARS,
-    label_style: Style             = Style { .. },
-    bar_style:   Style             = Style { .. },
-    value_style: Style             = Style { .. },
-    bar_width:   u16               = 1,
-    bar_gap:     u16               = 1,
-    group_gap:   u16               = 0,
-    has_max:     bool              = false,
-    max:         u64               = 0,
-    use_unicode: bool              = true,
-    value_at_start: bool = true,
-    direction:   Direction         = Direction.Vertical,
+    bars:           const Bar[:],
+    groups:         const BarGroup[:] = EMPTY_BAR_GROUPS,
+    container:      Block             = Block { .. },
+    has_block:      bool              = false,
+    style:          Style             = Style { .. },
+    bar_set:        const u8[:][9]    = SPARKLINE_BARS,
+    label_style:    Style             = Style { .. },
+    bar_style:      Style             = Style { .. },
+    value_style:    Style             = Style { .. },
+    bar_width:      u16               = 1,
+    bar_gap:        u16               = 1,
+    group_gap:      u16               = 0,
+    has_max:        bool              = false,
+    max:            u64               = 0,
+    use_unicode:    bool              = true,
+    value_at_start: bool              = true,
+    direction:      Direction         = Direction.Vertical,
 }
 
 fn bar(value: u64) -> Bar { Bar { value: value, .. } }
@@ -121,7 +121,7 @@ fn draw_horizontal_bar(buf: Buffer&, area: Rect, y: i64, height: i64, lw_draw: i
         buf.set_line(area.x, y + height / 2, item.label, lw_draw);
     }
     if bar_area_width <= 0 { return; }
-    let ticks = chart_ticks(item.value,maximum,bar_area_width*8);
+    let ticks = chart_ticks(item.value, maximum, bar_area_width * 8);
     let filled = ticks / 8;
     let bar_style = c.style.patch(c.bar_style).patch(item.style);
     let fraction = if !c.value_at_start && c.use_unicode && filled < bar_area_width {
@@ -129,9 +129,9 @@ fn draw_horizontal_bar(buf: Buffer&, area: Rect, y: i64, height: i64, lw_draw: i
     } else { 0 };
     for dy in height {
         for dx in bar_area_width {
-            buf.set_string(bar_start_x + dx,y + dy,c.bar_set[if dx < filled { 8 } else { 0 }],bar_style);
+            buf.set_string(bar_start_x + dx, y + dy, c.bar_set[if dx < filled { 8 } else { 0 }], bar_style);
         }
-        if fraction > 0 { buf.set_string(bar_start_x+filled,y+dy,BAR_EIGHTHS[fraction],bar_style); }
+        if fraction > 0 { buf.set_string(bar_start_x + filled, y + dy, BAR_EIGHTHS[fraction], bar_style); }
     }
     var value_text: u8[>..] = [];
     if item.has_text || item.text.len > 0 { value_text.append(item.text); } else { format(value_text, item.value); }
@@ -140,8 +140,8 @@ fn draw_horizontal_bar(buf: Buffer&, area: Rect, y: i64, height: i64, lw_draw: i
     let val_style = c.style.patch(c.value_style).patch(item.value_style);
     if c.value_at_start {
         // Keep a wide cluster intact when the fill boundary cuts through it.
-        buf.set_stringn(bar_start_x,value_y,value_text,bar_area_width,bar_style);
-        buf.set_stringn(bar_start_x,value_y,value_text,filled,val_style);
+        buf.set_stringn(bar_start_x, value_y, value_text, bar_area_width, bar_style);
+        buf.set_stringn(bar_start_x, value_y, value_text, filled, val_style);
         return;
     }
     if value_width > 0 {
@@ -187,13 +187,13 @@ fn render_horizontal_barchart(buf: Buffer&, area: Rect, c: BarChart, maximum: u6
         if y + bar_width > area.bottom() { return; }
         for item in group.bars {
             if y + bar_width > area.bottom() { break; }
-            draw_horizontal_bar(buf,area,y,bar_width,lw_draw,bar_start_x,bar_area_width,item,maximum,c);
+            draw_horizontal_bar(buf, area, y, bar_width, lw_draw, bar_start_x, bar_area_width, item, maximum, c);
             y += bar_width + c.bar_gap;
         }
         let label_y = y - c.bar_gap;
         if c.group_gap > 0 && label_y < area.bottom() {
             if group.has_label && bar_area_width > 0 {
-                draw_group_label(buf,bar_start_x,label_y,bar_area_width,group.label,c.label_style);
+                draw_group_label(buf, bar_start_x, label_y, bar_area_width, group.label, c.label_style);
             }
             y += c.group_gap;
         }
@@ -202,15 +202,15 @@ fn render_horizontal_barchart(buf: Buffer&, area: Rect, c: BarChart, maximum: u6
 
 fn draw_group_label(buf: Buffer&, x: i64, y: i64, width: i64, label: Line, style: Style) {
     let w = if label.line_width() < width { label.line_width() } else { width };
-    let offset = aligned_offset(label.alignment,width,w);
-    let area = rect(x+offset,y,w,1);
-    buf.set_style(area,style);
-    render_line_widget(buf,area,label);
+    let offset = aligned_offset(label.alignment, width, w);
+    let area = rect(x + offset, y, w, 1);
+    buf.set_style(area, style);
+    render_line_widget(buf, area, label);
 }
 
 fn draw_vertical_bar(buf: Buffer&, area: Rect, x: i64, width: i64, graph_height: i64,
     label_y: i64, item: Bar, maximum: u64, c: BarChart) {
-    let ticks = chart_ticks(item.value,maximum,graph_height*8);
+    let ticks = chart_ticks(item.value, maximum, graph_height * 8);
     let filled = ticks / 8;
     let bar_style = c.style.patch(c.bar_style).patch(item.style);
     for row in graph_height {
@@ -218,7 +218,7 @@ fn draw_vertical_bar(buf: Buffer&, area: Rect, x: i64, width: i64, graph_height:
         let level = if row < filled { 8 } else if row == filled && c.use_unicode {
             ticks % 8
         } else { 0 };
-        for dx in width { buf.set_string(x + dx,y,c.bar_set[level],bar_style); }
+        for dx in width { buf.set_string(x + dx, y, c.bar_set[level], bar_style); }
     }
     var value_text: u8[>..] = [];
     if item.has_text || item.text.len > 0 { value_text.append(item.text); } else { format(value_text, item.value); }
@@ -231,15 +231,15 @@ fn draw_vertical_bar(buf: Buffer&, area: Rect, x: i64, width: i64, graph_height:
     if label_y < area.y + graph_height { return; }
     let label_width = item.label.line_width();
     let visible = if label_width > width { width } else { label_width };
-    let label_area = rect(x + (width-visible)/2, label_y, visible, 1);
+    let label_area = rect(x + (width - visible) / 2, label_y, visible, 1);
     buf.set_style(label_area, c.label_style);
     render_line_widget(buf, label_area, item.label);
 }
 
 fn render_barchart(buf: Buffer&, target: Rect, c: BarChart) {
     var area = target.intersection(buf.area);
-    buf.set_style(area,c.style);
-    area = render_container(buf,area,c);
+    buf.set_style(area, c.style);
+    area = render_container(buf, area, c);
     if area.is_empty() || (c.bars.len == 0 && c.groups.len == 0) { return; }
     if c.bar_width == 0 { return; }
     var maximum = c.max;
@@ -281,12 +281,12 @@ fn render_barchart(buf: Buffer&, target: Rect, c: BarChart) {
         let start = x;
         for item in group.bars {
             if x + bar_width > area.right() { break; }
-            draw_vertical_bar(buf,area,x,bar_width,graph_height,label_y,item,maximum,c);
+            draw_vertical_bar(buf, area, x, bar_width, graph_height, label_y, item, maximum, c);
             x += bar_width + c.bar_gap;
         }
         if x == start { break; }
         if group_rows > 0 && group.has_label {
-            draw_group_label(buf,start,area.bottom()-1,x-start-c.bar_gap,group.label,c.label_style);
+            draw_group_label(buf, start, area.bottom() - 1, x - start - c.bar_gap, group.label, c.label_style);
         }
         x += c.group_gap;
     }

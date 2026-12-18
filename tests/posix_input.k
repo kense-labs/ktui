@@ -125,12 +125,12 @@ fn check_paste_boundary(s: ktui::PosixInput&, length: i64) {
 
 fn query_boundaries() {
     var s = ktui::PosixInput { .. };
-    var fd_in: u8[>..] = [];
-    var fd_pos: i64 = 0;
+    var fd_in:  u8[>..] = [];
+    var fd_pos: i64     = 0;
     var fd_eof = false;
-    var fd_out: u8[>..] = [];
-    var clock_ms: i64 = 1000;
-    var paste: u8[>..] = [];
+    var fd_out:   u8[>..] = [];
+    var clock_ms: i64     = 1000;
+    var paste:    u8[>..] = [];
 
     fn mock_write(bytes: const u8[:]) -> bool {
         fd_out.append(bytes);
@@ -310,11 +310,11 @@ fn query_boundaries() {
 
 fn poll_boundaries() {
     var s = ktui::PosixInput { .. };
-    var fd_in: u8[>..] = [];
-    var fd_pos: i64 = 0;
+    var fd_in:  u8[>..] = [];
+    var fd_pos: i64     = 0;
     var fd_eof = false;
-    var clock_ms: i64 = 1000;
-    var paste: u8[>..] = [];
+    var clock_ms: i64     = 1000;
+    var paste:    u8[>..] = [];
 
     fn mock_read(out: u8[:], timeout_ms: i32) -> i32 {
         if fd_pos < fd_in.len {

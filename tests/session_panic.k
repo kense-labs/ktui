@@ -4,7 +4,7 @@ import os;
 
 fn fail(width: i64) {
     var reason: u8[>..] = [];
-    format(reason,"nested failure at width ",width);
+    format(reason, "nested failure at width ", width);
     defer print("helper scope released");
     ktui::panic(reason);
 }
@@ -20,5 +20,5 @@ fn main() {
             if frame.area().width > 0 { fail(frame.area().width); }
         }
     };
-    print("unexpected return ",ok);
+    print("unexpected return ", ok);
 }

@@ -87,14 +87,14 @@ fn test_date_styler() {
         ktui::CalendarEvent { first.add_days(41), ktui::styled(ktui::Color.Yellow) },
         ktui::CalendarEvent { first, ktui::styled(ktui::Color.Red) },
     ];
-    let march = ktui::date(2024,3,1);
+    let march = ktui::date(2024, 3, 1);
     let edges = [ktui::CalendarEvent { march.add_days(-5), ktui::styled(ktui::Color.Green) },
                  ktui::CalendarEvent { march.add_days(36), ktui::styled(ktui::Color.Yellow) }];
-    let styled = ktui::monthly_with_events(march,edges).with_surrounding_dates(ktui::style());
-    ktui::render_monthly(buf,buf.area,styled);
-    assert(buf.cell(2,0).style.fg == ktui::Color.Green && buf.cell(20,5).style.fg == ktui::Color.Yellow);
-    ktui::render_monthly(buf,buf.area,ktui::monthly_with_events(first,repeated));
-    assert(buf.cell(2,0).style.fg == ktui::Color.Red);
+    let styled = ktui::monthly_with_events(march, edges).with_surrounding_dates(ktui::style());
+    ktui::render_monthly(buf, buf.area, styled);
+    assert(buf.cell(2, 0).style.fg == ktui::Color.Green && buf.cell(20, 5).style.fg == ktui::Color.Yellow);
+    ktui::render_monthly(buf, buf.area, ktui::monthly_with_events(first, repeated));
+    assert(buf.cell(2, 0).style.fg == ktui::Color.Red);
     // One full Gregorian cycle includes every month length and weekday alignment.
     for year in 2000..2400 {
         for month in 1..13 {
@@ -121,12 +121,12 @@ fn test_custom_symbols() {
 }
 
 fn main() {
-    var narrow = ktui::buffer(ktui::rect(0,0,2,2));
-    let january = ktui::monthly(ktui::date(2021,1,1)).show_month_header(ktui::style());
+    var narrow = ktui::buffer(ktui::rect(0, 0, 2, 2));
+    let january = ktui::monthly(ktui::date(2021, 1, 1)).show_month_header(ktui::style());
     let boxed_jan = january.with_calendar_block(ktui::bordered()).with_week_numbers(ktui::style());
     assert(boxed_jan.monthly_width() == 26 && boxed_jan.monthly_height() == january.monthly_height() + 2);
-    ktui::render_monthly(narrow,narrow.area,january);
-    assert(narrow.symbol_at(0,0) == "r" && narrow.symbol_at(1,0) == "y");
+    ktui::render_monthly(narrow, narrow.area, january);
+    assert(narrow.symbol_at(0, 0) == "r" && narrow.symbol_at(1, 0) == "y");
     test_dates();
     test_calendar_render();
     test_date_styler();

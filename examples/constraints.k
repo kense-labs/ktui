@@ -49,7 +49,7 @@ fn illustration(buf: ktui::Buffer&, area: ktui::Rect, cs: const ktui::Constraint
         };
         let bg = theme_color(index, indexed);
         let panel = ktui::bordered().with_border_type(ktui::BorderType.QuadrantOutside)
-            .with_border_style(ktui::fg(ktui::reset_style(),bg).reversed())
+            .with_border_style(ktui::fg(ktui::reset_style(), bg).reversed())
             .with_block_style(ktui::styled(ktui::Color.White).on(bg));
         format(text, "\n", parts[i].width, " px");
         var para = ktui::paragraph(text).with_paragraph_block(panel);
@@ -63,8 +63,8 @@ fn examples(buf: ktui::Buffer&, state: State) {
     // The upstream demo reserves a trailing blank row of four cells for
     // every tab except Length. Short viewports squeeze the rows together.
     let count = COUNTS[state.tab] + (if state.tab == 2 { 0 } else { 1 });
-    let heights = [ktui::length(4);6];
-    let rows = ktui::split_vertical(buf.area,heights[..count]);
+    let heights = [ktui::length(4); 6];
+    let rows = ktui::split_vertical(buf.area, heights[..count]);
     match state.tab {
         0 => { for i in 5 { illustration(buf, rows[i], [ktui::percentage(100), ktui::constraint_min(i * 20)], indexed); } },
         1 => { for i in 5 { illustration(buf, rows[i], [ktui::percentage(0), ktui::constraint_max(i * 20)], indexed); } },
@@ -102,25 +102,25 @@ fn render(t: ktui::Terminal&, state: State) -> bool {
         for label, i in LABELS {
             titles.push(ktui::styled_line(label, ktui::styled(theme_color(6, state.indexed)).on(theme_color(i, state.indexed))));
         }
-        let hints = [ktui::styled_line("Constraints ",ktui::style().bold()),
+        let hints = [ktui::styled_line("Constraints ", ktui::style().bold()),
             ktui::raw_line(" Use h l or ◄ ► to change tab and j k or ▲ ▼  to scroll")];
         frame.render_widget(ktui::tabs(titles).with_tabs_padding("", "").with_tabs_divider(" ")
-            .with_tabs_block(ktui::new_block().with_titles(hints)).select_tab(state.tab),rows[0]);
+            .with_tabs_block(ktui::new_block().with_titles(hints)).select_tab(state.tab), rows[0]);
         if rows[1].height > 1 {
             var label: u8[>..] = [];
-            format(label,area.width," px");
-            let padding = (area.width as i64)-label.len/2-label.len;
+            format(label, area.width, " px");
+            let padding = (area.width as i64) - label.len / 2 - label.len;
             let space = if padding > 0 { padding } else { 0 };
             var axis: u8[>..] = [];
             axis.push('<');
-            for i in (space/2) { axis.push('-'); }
+            for i in (space / 2) { axis.push('-'); }
             axis.append(label);
-            for i in (space-space/2) { axis.push('-'); }
+            for i in (space - space / 2) { axis.push('-'); }
             axis.push('>');
-            let rule = ktui::rect(area.x,rows[1].y+1,area.width,1);
-            let pieces = [ktui::styled_span(axis,ktui::styled(ktui::Color.DarkGray))];
+            let rule = ktui::rect(area.x, rows[1].y + 1, area.width, 1);
+            let pieces = [ktui::styled_span(axis, ktui::styled(ktui::Color.DarkGray))];
             let lines = [ktui::spanned_line(pieces).aligned_line(ktui::Alignment.Center)];
-            frame.render_widget(ktui::paragraph_from_text(ktui::text_from_lines(lines)),rule);
+            frame.render_widget(ktui::paragraph_from_text(ktui::text_from_lines(lines)), rule);
         }
         let demo = rows[2];
         let height = COUNTS[state.tab] * 4;
@@ -151,7 +151,7 @@ fn main() {
     state.indexed = !terminal_theme::true_color(program, version);
     for arg in args() {
         if arg == "--snapshot" {
-            assert(!terminal_theme::true_color("Apple_Terminal","464.2") && terminal_theme::true_color("Apple_Terminal","465"));
+            assert(!terminal_theme::true_color("Apple_Terminal", "464.2") && terminal_theme::true_color("Apple_Terminal", "465"));
             var t = ktui::Terminal { .. };
             ktui::terminal(t, 81, 14);
             defer t.restore();
@@ -164,8 +164,8 @@ fn main() {
             }
             assert(ktui::contains_bytes(t.current.render_to_string(), "Fill(1)"));
             for width in 2 {
-                t.resize_terminal(ktui::Size { width as u16,8 });
-                assert(render(t,state));
+                t.resize_terminal(ktui::Size { width as u16, 8 });
+                assert(render(t, state));
             }
             print("constraints snapshot passed");
             return;

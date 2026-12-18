@@ -30,9 +30,9 @@ fn main() {
     assert(t.set_mouse_capture(false) && t.set_focus_capture(false));
     expect_char('a');
     var nested = ktui::Terminal { .. };
-    assert(nested.init_with_options(ktui::fixed_options(ktui::rect(0,0,5,1))));
+    assert(nested.init_with_options(ktui::fixed_options(ktui::rect(0, 0, 5, 1))));
     expect_mouse(ktui::MouseEventKind.Down);
-    let focus,ok = ktui::poll_event(2000);
+    let focus, ok = ktui::poll_event(2000);
     assert(ok);
     match focus { FocusGained => {}, _ => { assert(false); }, }
     assert(nested.try_restore());
@@ -40,14 +40,14 @@ fn main() {
     assert(t.set_mouse_motion(true));
     assert(t.draw() { frame => frame.render_widget("PARENT"); });
     assert(ktui::native_write("NEST") == 1);
-    assert(nested.init_with_options(ktui::fixed_options(ktui::rect(0,0,8,1))));
+    assert(nested.init_with_options(ktui::fixed_options(ktui::rect(0, 0, 8, 1))));
     var inner = ktui::Terminal { .. };
     assert(inner.init());
     assert(inner.draw() { frame => frame.render_widget("INNER"); });
     assert(inner.try_restore());
     assert(nested.try_restore());
     var memory = ktui::Terminal { .. };
-    memory.terminal(8,1);
+    memory.terminal(8, 1);
     assert(memory.draw() { frame => frame.render_widget("MEM"); });
     assert(memory.try_restore());
     assert(!t.try_draw() { frame => false });
@@ -59,14 +59,14 @@ fn main() {
     assert(t.set_mouse_motion(false));
     assert(t.set_mouse_motion(true) && t.set_focus_capture(true));
     expect_mouse(ktui::MouseEventKind.Moved);
-    let lost,received = ktui::poll_event(2000);
+    let lost, received = ktui::poll_event(2000);
     assert(received);
     match lost { FocusLost => {}, _ => { assert(false); }, }
     assert(t.set_mouse_motion(false));
     expect_mouse(ktui::MouseEventKind.ScrollUp);
     assert(t.set_mouse_capture(false) && t.set_focus_capture(false));
     assert(ktui::native_write("DRAIN") == 1);
-    let _,status = ktui::poll_event_checked(100);
+    let _, status = ktui::poll_event_checked(100);
     assert(status == ktui::ReadStatus.Timeout);
     assert(ktui::native_write("TIMEOUT") == 1);
     expect_char('q');

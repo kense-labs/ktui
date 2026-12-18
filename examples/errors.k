@@ -8,7 +8,7 @@ struct State { trace: bool = false, hook: bool = true, log: u8[>..] = [] }
 
 fn flag_names(out: u8[>..]&, flags: u8, names: const (const u8[:])[:]) {
     var first = true;
-    for name,i in names {
+    for name, i in names {
         if (flags & (1 << i)) == 0 { continue; }
         if !first { out.append(" | "); }
         out.append(name);
@@ -20,7 +20,7 @@ fn flag_names(out: u8[>..]&, flags: u8, names: const (const u8[:])[:]) {
 
 fn modifiers(out: u8[>..]&, flags: u8) {
     out.append("KeyModifiers(");
-    flag_names(out,flags,["SHIFT","CONTROL","ALT","SUPER","HYPER","META"]);
+    flag_names(out, flags, ["SHIFT", "CONTROL", "ALT", "SUPER", "HYPER", "META"]);
 }
 
 fn describe_key(out: u8[>..]&, code: ktui::KeyCode) {
@@ -30,12 +30,12 @@ fn describe_key(out: u8[>..]&, code: ktui::KeyCode) {
             if c.ch == 39 || c.ch == 92 { out.push(92); }
             if c.ch < 32 || c.ch == 127 {
                 out.append("\\u{");
-                format_int(out,c.ch,16,1,'0');
+                format_int(out, c.ch, 16, 1, '0');
                 out.push('}');
             } else { out.push_utf8(c.ch); }
             out.append("')");
         },
-        F f => format(out,"F(",f.number,")"),
+        F f => format(out, "F(", f.number, ")"),
         Backspace => out.append("Backspace"),
         Enter => out.append("Enter"),
         Left => out.append("Left"),
@@ -75,7 +75,7 @@ fn describe_key(out: u8[>..]&, code: ktui::KeyCode) {
                 RaiseVolume => "RaiseVolume",
                 MuteVolume => "MuteVolume",
             };
-            format(out,"Media(",label,")");
+            format(out, "Media(", label, ")");
         },
         Modifier k => {
             let label = match k.code {
@@ -94,7 +94,7 @@ fn describe_key(out: u8[>..]&, code: ktui::KeyCode) {
                 IsoLevel3Shift => "IsoLevel3Shift",
                 IsoLevel5Shift => "IsoLevel5Shift",
             };
-            format(out,"Modifier(",label,")");
+            format(out, "Modifier(", label, ")");
         },
     }
 }
@@ -103,31 +103,31 @@ fn describe(out: u8[>..]&, event: const ktui::Event..&) {
     match event {
         Key k => {
             out.append("Key(KeyEvent { code: ");
-            describe_key(out,k.key.code);
+            describe_key(out, k.key.code);
             out.append(", modifiers: ");
-            modifiers(out,k.key.modifiers);
+            modifiers(out, k.key.modifiers);
             let kind = match k.key.kind { Press => "Press", Repeat => "Repeat", Release => "Release", };
-            format(out,", kind: ",kind,", state: KeyEventState(");
-            flag_names(out,k.key.state,["KEYPAD","CAPS_LOCK","NUM_LOCK"]);
+            format(out, ", kind: ", kind, ", state: KeyEventState(");
+            flag_names(out, k.key.state, ["KEYPAD", "CAPS_LOCK", "NUM_LOCK"]);
             out.append(" })");
         },
-        Resize r => format(out,"Resize(",r.width,", ",r.height,")"),
+        Resize r => format(out, "Resize(", r.width, ", ", r.height, ")"),
         FocusGained => out.append("FocusGained"),
         FocusLost => out.append("FocusLost"),
-        Paste p => format(out,"Paste(",p.text.len," bytes)"),
+        Paste p => format(out, "Paste(", p.text.len, " bytes)"),
         Mouse m => {
             let kind = match m.kind {
                 Down => "Down", Up => "Up", Drag => "Drag", Moved => "Moved",
                 ScrollUp => "ScrollUp", ScrollDown => "ScrollDown",
                 ScrollLeft => "ScrollLeft", ScrollRight => "ScrollRight",
             };
-            format(out,"Mouse(MouseEvent { kind: ",kind);
+            format(out, "Mouse(MouseEvent { kind: ", kind);
             if m.kind == ktui::MouseEventKind.Down || m.kind == ktui::MouseEventKind.Up || m.kind == ktui::MouseEventKind.Drag {
                 let button = match m.button { Left => "Left", Right => "Right", Middle => "Middle", None => "None", };
-                format(out,"(",button,")");
+                format(out, "(", button, ")");
             }
-            format(out,", column: ",m.x,", row: ",m.y,", modifiers: ");
-            modifiers(out,m.modifiers);
+            format(out, ", column: ", m.x, ", row: ", m.y, ", modifiers: ");
+            modifiers(out, m.modifiers);
             out.append(" })");
         },
     }
@@ -135,7 +135,7 @@ fn describe(out: u8[>..]&, event: const ktui::Event..&) {
 
 fn record(s: State&, event: const ktui::Event..&) {
     var next: u8[>..] = [];
-    describe(next,event);
+    describe(next, event);
     var rows = 1;
     if s.log.len > 0 { next.push('\n'); rows++; }
     for c in s.log {
@@ -181,17 +181,17 @@ fn main() {
         if arg == "tracing" { s.trace = true; }
         if arg == "--snapshot" {
             var t = ktui::Terminal { .. };
-            ktui::terminal(t,80,12);
-            assert(view(t,s) && ktui::contains_bytes(t.current.render_to_string(),"currently: Enabled"));
+            ktui::terminal(t, 80, 12);
+            assert(view(t, s) && ktui::contains_bytes(t.current.render_to_string(), "currently: Enabled"));
             s.trace = true;
             let enter = ktui::key(ktui::KeyCode.Enter); s.record(enter);
-            assert(view(t,s) && ktui::contains_bytes(t.current.render_to_string(),"code: Enter"));
+            assert(view(t, s) && ktui::contains_bytes(t.current.render_to_string(), "code: Enter"));
             print("error and tracing snapshots passed");
             return;
         }
     }
     save = save && s.trace;
-    if save && !append_file("tracing.log","INFO Starting tracing example\n") {
+    if save && !append_file("tracing.log", "INFO Starting tracing example\n") {
         print("Cannot open tracing.log");
         return;
     }
@@ -200,8 +200,8 @@ fn main() {
         let ok = ktui::run() { t =>
             var success = true;
             loop {
-                if !view(t,s) { success = false; break; }
-                let event,status = ktui::poll_event_checked(if s.trace { 100 } else { -1 });
+                if !view(t, s) { success = false; break; }
+                let event, status = ktui::poll_event_checked(if s.trace { 100 } else { -1 });
                 if status == ktui::ReadStatus.InputError { success = false; break; }
                 if status == ktui::ReadStatus.Timeout { continue; }
                 if s.trace {
@@ -209,9 +209,9 @@ fn main() {
                     if save {
                         var row: u8[>..] = [];
                         row.append("DEBUG ");
-                        describe(row,event);
+                        describe(row, event);
                         row.push('\n');
-                        if !append_file("tracing.log",row) { success = false; break; }
+                        if !append_file("tracing.log", row) { success = false; break; }
                     }
                     match event {
                         Key k => { if k.key.kind == ktui::KeyEventKind.Press && k.key.code.is_char('q') { break; } },
@@ -242,7 +242,7 @@ fn main() {
     }
     exception::try<Failure>(body) { err => failure = err; };
     if save {
-        if append_file("tracing.log","INFO Exiting tracing example\n") { print("See the tracing.log file for the logs"); }
+        if append_file("tracing.log", "INFO Exiting tracing example\n") { print("See the tracing.log file for the logs"); }
         else { print("Cannot write tracing.log"); }
     }
     if failure == Failure.Panic {

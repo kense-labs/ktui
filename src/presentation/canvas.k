@@ -13,14 +13,14 @@ struct Canvas {
 }
 struct CanvasLabelRun { x: i64, y: i64, start: i64, end: i64, style: Style }
 root struct CanvasContext {
-    buffer:   Buffer&,
-    area:     Rect,
-    x_bounds: f64[2],
-    y_bounds: f64[2],
-    marker:   Marker,
-    patterns: u8[>..] = [],
-    labels: CanvasLabelRun[>..] = [],
-    label_bytes: u8[>..] = [],
+    buffer:      Buffer&,
+    area:        Rect,
+    x_bounds:    f64[2],
+    y_bounds:    f64[2],
+    marker:      Marker,
+    patterns:    u8[>..]             = [],
+    labels:      CanvasLabelRun[>..] = [],
+    label_bytes: u8[>..]             = [],
 }
 
 fn canvas(x_min: f64, x_max: f64, y_min: f64, y_max: f64) -> Canvas {
@@ -193,13 +193,13 @@ fn raster_pixels(ctx: CanvasContext&, x0: i64, y0: i64, x1: i64, y1: i64, fill_y
     var run_start = y;
     for i in major + 1 {
         if fill_y < 0 {
-            ctx.draw_canvas_coordinate(x,y,style);
+            ctx.draw_canvas_coordinate(x, y, style);
         } else if !steep || error > 0 || i == major {
             let top = if steep { run_start } else { y };
             let first = if fill_y < top { fill_y } else { top };
             let last = if fill_y > y { fill_y } else { y };
-            for row in first..(last + 1) { ctx.draw_canvas_coordinate(x,row,style); }
-            run_start = y+1;
+            for row in first..(last + 1) { ctx.draw_canvas_coordinate(x, row, style); }
+            run_start = y + 1;
         }
         if error > 0 {
             if steep { x += sx; } else { y += sy; }
@@ -258,7 +258,7 @@ fn draw_polyline(ctx: CanvasContext&, points: const DataPoint[:], style: Style) 
             if x != nx || y != ny { ctx.raster_pixels(x, y, nx, ny, -1, style); }
         } else {
             if nx >= 0 && ny >= 0 { ctx.draw_canvas_coordinate(nx, ny, style); }
-            ctx.draw_line(points[i-1], point, style);
+            ctx.draw_line(points[i - 1], point, style);
         }
         x = nx;
         y = ny;
@@ -272,11 +272,11 @@ fn circle_product(a: u64, b: u64) -> u64, u64 {
     let bl = b & 0xffffffff;
     let ah = a >> 32;
     let bh = b >> 32;
-    let lo = al*bl;
-    let p = al*bh;
-    let q = ah*bl;
-    let carry = (lo >> 32)+(p & 0xffffffff)+(q & 0xffffffff);
-    return ah*bh+(p >> 32)+(q >> 32)+(carry >> 32), ((carry & 0xffffffff) << 32) | (lo & 0xffffffff);
+    let lo = al * bl;
+    let p = al * bh;
+    let q = ah * bl;
+    let carry = (lo >> 32) + (p & 0xffffffff) + (q & 0xffffffff);
+    return ah * bh + (p >> 32) + (q >> 32) + (carry >> 32), ((carry & 0xffffffff) << 32) | (lo & 0xffffffff);
 }
 
 struct CircleAxis {
@@ -284,69 +284,69 @@ struct CircleAxis {
 }
 
 fn circle_axis(center: i64, bound: i64, radius: f64, scale: i64) -> CircleAxis {
-    let first = if center < 0 { -center } else if center > bound { center-bound } else { center & 1 };
-    let far = if center*2 > bound { center } else { bound-center };
-    let limit = (radius+1.0) as! i64;
+    let first = if center < 0 { -center } else if center > bound { center - bound } else { center & 1 };
+    let far = if center * 2 > bound { center } else { bound - center };
+    let limit = (radius + 1.0) as! i64;
     let last = if far < limit { far } else { limit };
-    return CircleAxis { center, bound, first, last-((last-center) & 1), round(radius*radius*scale) as! i64 };
+    return CircleAxis { center, bound, first, last - ((last - center) & 1), round(radius * radius * scale) as! i64 };
 }
 
 // Negative inside, zero on the boundary, positive outside. All coordinates
 // are in half dots. With the radius limit, each scaled square fits in i64.
 fn ellipse_corner(x: i64, y: i64, a: i64, b: i64, scale: i64) -> i64 {
-    let remain = a-x*x*scale;
+    let remain = a - x * x * scale;
     if remain < 0 { return 1; }
-    let hi,lo = circle_product((y*y*scale) as u64,a as u64);
-    let rh,rl = circle_product(remain as u64,b as u64);
+    let hi, lo = circle_product((y * y * scale) as u64, a as u64);
+    let rh, rl = circle_product(remain as u64, b as u64);
     if hi != rh { return if hi > rh { 1 } else { -1 }; }
     if lo == rl { return 0; }
     return if lo > rl { 1 } else { -1 };
 }
 
 fn draw_circle(ctx: CanvasContext&, center: DataPoint, radius: f64, style: Style) {
-    let width = ctx.x_bounds[1]-ctx.x_bounds[0];
-    let height = ctx.y_bounds[1]-ctx.y_bounds[0];
+    let width = ctx.x_bounds[1] - ctx.x_bounds[0];
+    let height = ctx.y_bounds[1] - ctx.y_bounds[0];
     if ctx.area.is_empty() || width <= 0.0 || height <= 0.0 { return; }
-    let sx = 2.0*((ctx.area.width*canvas_factor_x(ctx.marker)-1)/width);
-    let sy = 2.0*((ctx.area.height*canvas_factor_y(ctx.marker)-1)/height);
-    let cx = round((center.x-ctx.x_bounds[0])*sx);
-    let cy = round((ctx.y_bounds[1]-center.y)*sy);
+    let sx = 2.0 * ((ctx.area.width * canvas_factor_x(ctx.marker) - 1) / width);
+    let sy = 2.0 * ((ctx.area.height * canvas_factor_y(ctx.marker) - 1) / height);
+    let cx = round((center.x - ctx.x_bounds[0]) * sx);
+    let cy = round((ctx.y_bounds[1] - center.y) * sy);
     let r = if radius < 0.0 { -radius } else { radius };
-    let rx = r*sx;
-    let ry = r*sy;
-    let xmax = width*sx;
-    let ymax = height*sy;
+    let rx = r * sx;
+    let ry = r * sy;
+    let xmax = width * sx;
+    let ymax = height * sy;
     if !is_finite(cx) || !is_finite(cy) || !is_finite(rx) || !is_finite(ry) ||
-        !is_finite(xmax) || !is_finite(ymax) || cx < -rx-1.0 || cx > xmax+rx+1.0 ||
-        cy < -ry-1.0 || cy > ymax+ry+1.0 { return; }
+        !is_finite(xmax) || !is_finite(ymax) || cx < -rx - 1.0 || cx > xmax + rx + 1.0 ||
+        cy < -ry - 1.0 || cy > ymax + ry + 1.0 { return; }
     let largest = if rx > ry { rx } else { ry };
-    let squared = largest*largest;
+    let squared = largest * largest;
     var scale: i64 = 4294967296;
-    while squared*scale >= 576460752303423488.0 {
+    while squared * scale >= 576460752303423488.0 {
         if scale == 1 { return; }
         scale /= 2;
     }
-    let x = circle_axis(cx as! i64,xmax as! i64,rx,scale);
-    let y = circle_axis(cy as! i64,ymax as! i64,ry,scale);
+    let x = circle_axis(cx as! i64, xmax as! i64, rx, scale);
+    let y = circle_axis(cy as! i64, ymax as! i64, ry, scale);
     let degenerate = x.squared == 0 || y.squared == 0;
     // The near corner must lie inside the ellipse and the far corner
     // outside. As dy grows, the rightmost candidate can only move left.
     var right = x.last;
     var dy = y.first;
     while dy <= y.last && right >= x.first {
-        let near_y = if dy > 0 { dy-1 } else { 0 };
+        let near_y = if dy > 0 { dy - 1 } else { 0 };
         while !degenerate && right >= x.first {
-            let near_x = if right > 0 { right-1 } else { 0 };
-            if ellipse_corner(near_x,near_y,x.squared,y.squared,scale) <= 0 { break; }
+            let near_x = if right > 0 { right - 1 } else { 0 };
+            if ellipse_corner(near_x, near_y, x.squared, y.squared, scale) <= 0 { break; }
             right -= 2;
         }
         var dx = right;
         while dx >= x.first {
-            if !degenerate && ellipse_corner(dx+1,dy+1,x.squared,y.squared,scale) < 0 { break; }
-            for py in [y.center+dy,y.center-dy] {
+            if !degenerate && ellipse_corner(dx + 1, dy + 1, x.squared, y.squared, scale) < 0 { break; }
+            for py in [y.center + dy, y.center - dy] {
                 if py >= 0 && py <= y.bound {
-                    for px in [x.center+dx,x.center-dx] {
-                        if px >= 0 && px <= x.bound { ctx.draw_canvas_coordinate(px/2,py/2,style); }
+                    for px in [x.center + dx, x.center - dx] {
+                        if px >= 0 && px <= x.bound { ctx.draw_canvas_coordinate(px / 2, py / 2, style); }
                         if dx == 0 { break; }
                     }
                 }
@@ -401,7 +401,7 @@ fn draw(ctx: CanvasContext&, shape: CanvasPoints) { ctx.draw_points(shape.points
 
 fn render_canvas<F>(buf: Buffer&, target: Rect, c: Canvas) {
     var area = target.intersection(buf.area);
-    area = render_container(buf,area,c);
+    area = render_container(buf, area, c);
     if area.is_empty() { return; }
     buf.set_style(area, c.style.on(c.style.bg));
     if !is_finite(c.x_bounds[0]) || !is_finite(c.x_bounds[1]) ||
@@ -424,7 +424,7 @@ fn render_canvas_widget<F>(frame: Frame&, c: Canvas, area: Rect) {
 enum MapResolution { Low, High }
 struct CanvasMap {
     resolution: MapResolution = MapResolution.Low,
-    style: Style = Style { .. },
+    style:      Style         = Style { .. },
 }
 fn draw(ctx: CanvasContext&, shape: CanvasMap) {
     if shape.resolution == MapResolution.High {
@@ -436,7 +436,7 @@ fn draw(ctx: CanvasContext&, shape: CanvasMap) {
 
 struct CanvasFilledLine { from: DataPoint, to: DataPoint, baseline: f64, style: Style = Style { .. } }
 fn draw(ctx: CanvasContext&, shape: CanvasFilledLine) {
-    ctx.draw_filled_line(shape.from,shape.to,shape.baseline,shape.style);
+    ctx.draw_filled_line(shape.from, shape.to, shape.baseline, shape.style);
 }
 struct CanvasArea { vertices: const DataPoint[:], fill: bool = false, style: Style = Style { .. } }
 
@@ -444,16 +444,16 @@ struct CanvasArea { vertices: const DataPoint[:], fill: bool = false, style: Sty
 fn clip_polygon_edge(points: const DataPoint[:], vertical: bool, lower: bool, bound: f64) -> DataPoint[>..] {
     var result: DataPoint[>..] = [];
     if points.len == 0 { return result; }
-    var prev = points[points.len-1];
+    var prev = points[points.len - 1];
     for p in points {
         let a = if vertical { prev.x } else { prev.y };
         let b = if vertical { p.x } else { p.y };
         let inside_a = if lower { a >= bound } else { a <= bound };
         let inside_b = if lower { b >= bound } else { b <= bound };
         if inside_a != inside_b {
-            let t = (bound-a)/(b-a);
-            if vertical { result.push(DataPoint { bound,prev.y+t*(p.y-prev.y) }); }
-            else { result.push(DataPoint { prev.x+t*(p.x-prev.x),bound }); }
+            let t = (bound - a) / (b - a);
+            if vertical { result.push(DataPoint { bound, prev.y + t * (p.y - prev.y) }); }
+            else { result.push(DataPoint { prev.x + t * (p.x - prev.x), bound }); }
         }
         if inside_b { result.push(p); }
         prev = p;
@@ -463,48 +463,48 @@ fn clip_polygon_edge(points: const DataPoint[:], vertical: bool, lower: bool, bo
 struct CanvasVertex { x: i64, y: i64 }
 fn draw(ctx: CanvasContext&, shape: CanvasArea) {
     for p in shape.vertices { if !is_finite(p.x) || !is_finite(p.y) { return; } }
-    let left = clip_polygon_edge(shape.vertices,true,true,ctx.x_bounds[0]);
-    let right = clip_polygon_edge(left,true,false,ctx.x_bounds[1]);
-    let bottom = clip_polygon_edge(right,false,true,ctx.y_bounds[0]);
-    let points = clip_polygon_edge(bottom,false,false,ctx.y_bounds[1]);
+    let left = clip_polygon_edge(shape.vertices, true, true, ctx.x_bounds[0]);
+    let right = clip_polygon_edge(left, true, false, ctx.x_bounds[1]);
+    let bottom = clip_polygon_edge(right, false, true, ctx.y_bounds[0]);
+    let points = clip_polygon_edge(bottom, false, false, ctx.y_bounds[1]);
     if points.len == 0 { return; }
     var vertices: CanvasVertex[>..] = [];
     var low = ctx.area.height * canvas_factor_y(ctx.marker);
     var high = 0;
     for p in points {
-        let x,y = ctx.canvas_coordinates(p.x,p.y);
+        let x, y = ctx.canvas_coordinates(p.x, p.y);
         if x < 0 || y < 0 { return; }
         if y < low { low = y; }
         if y > high { high = y; }
-        vertices.push(CanvasVertex { x,y });
+        vertices.push(CanvasVertex { x, y });
     }
     // The polygon has already been clipped and projected for the scanlines.
-    var last = vertices[vertices.len-1];
+    var last = vertices[vertices.len - 1];
     for p in vertices {
-        ctx.raster_pixels(last.x,last.y,p.x,p.y,-1,shape.style);
+        ctx.raster_pixels(last.x, last.y, p.x, p.y, -1, shape.style);
         last = p;
     }
     if !shape.fill { return; }
     var crossings: i64[>..] = [];
-    for y in low..(high+1) {
+    for y in low..(high + 1) {
         crossings.clear();
-        var prev = vertices[vertices.len-1];
+        var prev = vertices[vertices.len - 1];
         for p in vertices {
             // Half-open edges count a shared vertex once.
             if (prev.y <= y && y < p.y) || (p.y <= y && y < prev.y) {
-                let x = prev.x+(y-prev.y)*(p.x-prev.x)/(p.y-prev.y);
+                let x = prev.x + (y - prev.y) * (p.x - prev.x) / (p.y - prev.y);
                 var i = crossings.len;
                 crossings.push(x);
-                while i > 0 && crossings[i-1] > x {
-                    crossings[i] = crossings[i-1];
+                while i > 0 && crossings[i - 1] > x {
+                    crossings[i] = crossings[i - 1];
                     i--;
                 }
                 crossings[i] = x;
             }
             prev = p;
         }
-        for i in crossings.len/2 {
-            for x in crossings[2*i]..(crossings[2*i+1]+1) { ctx.draw_canvas_coordinate(x,y,shape.style); }
+        for i in crossings.len / 2 {
+            for x in crossings[2 * i]..(crossings[2 * i + 1] + 1) { ctx.draw_canvas_coordinate(x, y, shape.style); }
         }
     }
 }

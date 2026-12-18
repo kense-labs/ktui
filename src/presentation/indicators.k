@@ -4,19 +4,19 @@ namespace ktui;
 import math;
 
 struct Tabs {
-    titles:          const Line[:],
-    selected:        i64         = 0,
-    container:       Block       = Block { .. },
-    has_block:       bool        = false,
-    style:           Style       = Style { .. },
-    highlight_style: Style       = Style { add_modifier: REVERSED, .. },
-    divider_style:   Style       = Style { .. },
-    left_line:       Line        = Line { .. },
-    right_line:      Line        = Line { .. },
-    has_padding_lines: bool      = false,
-    divider:         const u8[:] = "│",
-    padding_left:    const u8[:] = " ",
-    padding_right:   const u8[:] = " ",
+    titles:            const Line[:],
+    selected:          i64         = 0,
+    container:         Block       = Block { .. },
+    has_block:         bool        = false,
+    style:             Style       = Style { .. },
+    highlight_style:   Style       = Style { add_modifier: REVERSED, .. },
+    divider_style:     Style       = Style { .. },
+    left_line:         Line        = Line { .. },
+    right_line:        Line        = Line { .. },
+    has_padding_lines: bool        = false,
+    divider:           const u8[:] = "│",
+    padding_left:      const u8[:] = " ",
+    padding_right:     const u8[:] = " ",
 }
 
 fn tabs(titles: const Line[:]) -> Tabs {
@@ -76,7 +76,7 @@ fn render_tabs(buf: Buffer&, target: Rect, t: Tabs) {
     var area = target.intersection(buf.area);
     if area.is_empty() { return; }
     buf.set_style(area, t.style);
-    area = render_container(buf,area,t);
+    area = render_container(buf, area, t);
     if area.is_empty() { return; }
     let left = if t.has_padding_lines { t.left_line } else { raw_line(t.padding_left) };
     let right = if t.has_padding_lines { t.right_line } else { raw_line(t.padding_right) };
@@ -84,17 +84,17 @@ fn render_tabs(buf: Buffer&, target: Rect, t: Tabs) {
     var x = area.x as i64;
     for title, i in t.titles {
         if x >= area.right() { break; }
-        x = buf.set_line(x, area.y, left, area.right()-x);
+        x = buf.set_line(x, area.y, left, area.right() - x);
         if x >= area.right() { break; }
         let start = x;
-        x = buf.set_line(x, area.y, title, area.right()-x);
+        x = buf.set_line(x, area.y, title, area.right() - x);
         if i == t.selected && x > start {
-            buf.set_style(rect(start, area.y, x-start, 1), t.highlight_style);
+            buf.set_style(rect(start, area.y, x - start, 1), t.highlight_style);
         }
         if x >= area.right() { break; }
-        x = buf.set_line(x, area.y, right, area.right()-x);
-        if x >= area.right() || i+1 == t.titles.len { break; }
-        x = buf.set_span(x, area.y, divider, area.right()-x);
+        x = buf.set_line(x, area.y, right, area.right() - x);
+        if x >= area.right() || i + 1 == t.titles.len { break; }
+        x = buf.set_span(x, area.y, divider, area.right() - x);
     }
 }
 
@@ -157,7 +157,7 @@ fn normalized_ratio(value: f64) -> f64 {
 fn render_gauge(buf: Buffer&, target: Rect, g: Gauge) {
     var area = target.intersection(buf.area);
     buf.set_style(area, g.style);
-    area = render_container(buf,area,g);
+    area = render_container(buf, area, g);
     if area.is_empty() { return; }
     let ratio_value = normalized_ratio(g.ratio);
     let width = area.width as i64;
@@ -201,7 +201,7 @@ struct SparklineBar {
 }
 let EMPTY_SPARKLINE_BARS: SparklineBar[0] = [];
 struct Sparkline {
-    marker: Marker = Marker.Bar,
+    marker:              Marker = Marker.Bar,
     data:                const u64[:],
     bars:                const SparklineBar[:] = EMPTY_SPARKLINE_BARS,
     has_max:             bool                  = false,
@@ -274,7 +274,7 @@ fn with_marker(s: Sparkline, marker: Marker) -> Sparkline {
 
 fn spark_ticks(bar: SparklineBar, maximum: u64, scale: i64) -> i64 {
     if !bar.has_value { return 0; }
-    return chart_ticks(bar.value,maximum,scale);
+    return chart_ticks(bar.value, maximum, scale);
 }
 
 fn chart_ticks(value: u64, maximum: u64, scale: i64) -> i64 {
@@ -283,7 +283,7 @@ fn chart_ticks(value: u64, maximum: u64, scale: i64) -> i64 {
     if value <= 18446744073709551615 / (scale as u64) {
         return (value * (scale as u64) / maximum) as i64;
     }
-    return scaled_ratio(value,scale,maximum,0,0);
+    return scaled_ratio(value, scale, maximum, 0, 0);
 }
 
 fn spark_pattern(marker: Marker, ticks: i64, levels: i64, side: i64) -> u32 {
@@ -291,15 +291,15 @@ fn spark_pattern(marker: Marker, ticks: i64, levels: i64, side: i64) -> u32 {
     for row in levels {
         if row >= ticks { break; }
         let top = levels - row - 1;
-        if marker == Marker.Braille { mask |= BRAILLE_DOTS[side*4+top]; }
-        else { mask |= (1 << (2*top+side)) as u32; }
+        if marker == Marker.Braille { mask |= BRAILLE_DOTS[side * 4 + top]; }
+        else { mask |= (1 << (2 * top + side)) as u32; }
     }
     return mask;
 }
 
 fn render_sparkline(buf: Buffer&, target: Rect, s: Sparkline) {
     var area = target.intersection(buf.area);
-    area = render_container(buf,area,s);
+    area = render_container(buf, area, s);
     let len = if s.bars.len > 0 { s.bars.len } else { s.data.len };
     if area.is_empty() || len == 0 { return; }
     fn sample(i: i64) -> SparklineBar {
@@ -321,41 +321,41 @@ fn render_sparkline(buf: Buffer&, target: Rect, s: Sparkline) {
     assert(levels <= 65535);
     let scale = levels * area.height;
     for col in area.width {
-        let base = if pair { col*2 } else { col };
+        let base = if pair { col * 2 } else { col };
         if base >= len { break; }
-        let x = if reverse { area.right()-1-col } else { area.x+col };
-        let left = sample(if pair && reverse { base+1 } else { base });
-        let right = if pair { sample(if reverse { base } else { base+1 }) } else { absent_sparkline_bar() };
+        let x = if reverse { area.right() - 1 - col } else { area.x + col };
+        let left = sample(if pair && reverse { base + 1 } else { base });
+        let right = if pair { sample(if reverse { base } else { base + 1 }) } else { absent_sparkline_bar() };
         let bar = if right.has_value { right } else { left };
         if !bar.has_value {
             let absent = s.style.patch(s.absent_value_style);
-            for row in area.height { buf.set_string(x,area.y+row,s.absent_value_symbol,absent); }
+            for row in area.height { buf.set_string(x, area.y + row, s.absent_value_symbol, absent); }
             continue;
         }
         let paint = if bar.has_style { s.style.patch(bar.style) } else { s.style };
-        let lt = spark_ticks(left,maximum,scale);
-        let rt = spark_ticks(right,maximum,scale);
+        let lt = spark_ticks(left, maximum, scale);
+        let rt = spark_ticks(right, maximum, scale);
         for row in area.height {
-            let y = area.bottom()-1-row;
-            let ticks = lt - row*levels;
+            let y = area.bottom() - 1 - row;
+            let ticks = lt - row * levels;
             if pair {
-                let mask = spark_pattern(s.marker,ticks,levels,0) |
-                    spark_pattern(s.marker,rt-row*levels,levels,1);
+                let mask = spark_pattern(s.marker, ticks, levels, 0) |
+                    spark_pattern(s.marker, rt - row * levels, levels, 1);
                 let cp: u32 = match s.marker {
                     Quadrant => QUADRANTS[mask], Sextant => SEXTANTS[mask], Octant => OCTANTS[mask],
                     _ => 0x2800 + mask,
                 };
-                buf.set_codepoint(x,y,cp,paint);
+                buf.set_codepoint(x, y, cp, paint);
             } else if s.marker == Marker.Bar {
                 let level = if ticks < 0 { 0 } else if ticks > levels { levels } else { ticks };
-                buf.set_string(x,y,s.bar_set[level],paint);
-            } else if ticks <= 0 { buf.set_string(x,y," ",paint); }
+                buf.set_string(x, y, s.bar_set[level], paint);
+            } else if ticks <= 0 { buf.set_string(x, y, " ", paint); }
             else {
                 match s.marker {
-                    Custom c => buf.set_codepoint(x,y,c.code,paint),
-                    Dot => { buf.set_string(x,y,DOT,paint); },
-                    HalfBlock => { buf.set_string(x,y,if ticks == 1 { "▄" } else { "█" },paint); },
-                    _ => { buf.set_string(x,y,"█",paint); },
+                    Custom c => buf.set_codepoint(x, y, c.code, paint),
+                    Dot => { buf.set_string(x, y, DOT, paint); },
+                    HalfBlock => { buf.set_string(x, y, if ticks == 1 { "▄" } else { "█" }, paint); },
+                    _ => { buf.set_string(x, y, "█", paint); },
                 }
             }
         }
@@ -408,7 +408,7 @@ fn with_line_gauge_styles(g: LineGauge, filled_style: Style, unfilled_style: Sty
 fn render_line_gauge(buf: Buffer&, target: Rect, g: LineGauge) {
     var area = target.intersection(buf.area);
     buf.set_style(area, g.style);
-    area = render_container(buf,area,g);
+    area = render_container(buf, area, g);
     if area.is_empty() { return; }
 
     let ratio_value = normalized_ratio(g.ratio);
@@ -443,5 +443,5 @@ fn render_widget(frame: Frame&, g: LineGauge) { render_line_gauge(frame.buffer, 
 fn render_widget(frame: Frame&, g: LineGauge, area: Rect) { render_line_gauge(frame.buffer, area, g); }
 
 fn with_gauge_style(g: LineGauge, s: Style) -> LineGauge {
-    g.with_line_gauge_styles(bg(fg(s,s.fg),Color.Reset),bg(fg(s,s.bg),Color.Reset))
+    g.with_line_gauge_styles(bg(fg(s, s.fg), Color.Reset), bg(fg(s, s.bg), Color.Reset))
 }

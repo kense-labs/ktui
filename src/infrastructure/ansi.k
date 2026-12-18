@@ -124,10 +124,10 @@ fn push_sgr(out: u8[>..]&, style: Style) {
 }
 
 struct AnsiState {
-    has_position: bool = false,
-    has_style: bool = false,
-    cursor_x: i64 = 0,
-    last_y: i64 = 0,
+    has_position:  bool  = false,
+    has_style:     bool  = false,
+    cursor_x:      i64   = 0,
+    last_y:        i64   = 0,
     current_style: Style = Style { .. },
 }
 
@@ -147,12 +147,12 @@ fn push_update(out: u8[>..]&, state: AnsiState&, update: CellUpdate) {
     if update.cell.skip_update() { return; }
     let x = update.x as i64;
     let y = update.y as i64;
-    out.begin_update(state,x,y,update.cell.style);
+    out.begin_update(state, x, y, update.cell.style);
     if update.cell.symbol.len == 0 { out.push(' '); } else { out.append(update.cell.symbol); }
     for chunk in update.tail { out.append(chunk.symbol); }
     let sym_w = update.cell.cell_width();
     // Terminals disagree on VS16 advance. Reposition the next write.
-    if sym_w > 0 && !(sym_w > 1 && uncertain_advance(update.cell,update.tail)) {
+    if sym_w > 0 && !(sym_w > 1 && uncertain_advance(update.cell, update.tail)) {
         state.cursor_x = x + sym_w;
     } else {
         state.has_position = false;
@@ -162,7 +162,7 @@ fn push_update(out: u8[>..]&, state: AnsiState&, update: CellUpdate) {
 
 fn flush_updates(out: u8[>..]&, updates: const CellUpdate[:]) {
     var state = AnsiState { .. };
-    for update in updates { out.push_update(state,update); }
+    for update in updates { out.push_update(state, update); }
     if state.has_style { out.append("\x1b[0m"); }
 }
 
@@ -182,7 +182,7 @@ fn begin_ansi(out: u8[>..]&, plan: FramePlan) {
             Fullscreen => out.clear_all(),
             Inline => {
                 if plan.clear_current.height > 0 {
-                    out.move_to(0,plan.clear_current.y);
+                    out.move_to(0, plan.clear_current.y);
                     out.append("\x1b[0m\x1b[J");
                 }
             },
@@ -196,7 +196,7 @@ fn begin_ansi(out: u8[>..]&, plan: FramePlan) {
 
 fn end_ansi(out: u8[>..]&, plan: FramePlan) {
     if plan.visible {
-        out.move_to(plan.cursor.x,plan.cursor.y);
+        out.move_to(plan.cursor.x, plan.cursor.y);
         if plan.change_visibility { out.show_cursor(); }
     } else if plan.change_visibility { out.hide_cursor(); }
 }
@@ -211,7 +211,7 @@ fn encode_ansi_stream(out: u8[>..]&, plan: FramePlan, stream: CellStream&) -> bo
     out.begin_ansi(plan);
     var state = AnsiState { .. };
     fn run(start: Position, cells: const Cell[:]) -> bool {
-        out.begin_update(state,start.x,start.y,cells[0].style);
+        out.begin_update(state, start.x, start.y, cells[0].style);
         var stage: u8[..256] = "";
         for i in cells.len {
             if stage.len == 256 {
@@ -221,12 +221,12 @@ fn encode_ansi_stream(out: u8[>..]&, plan: FramePlan, stream: CellStream&) -> bo
             stage.push(cells[i].symbol[0]);
         }
         if stage.len > 0 { out.append(stage); }
-        state.cursor_x = start.x+cells.len;
+        state.cursor_x = start.x + cells.len;
         state.last_y = start.y;
         return true;
     }
     let ok = stream.try_each_run(run) { update =>
-        out.push_update(state,update);
+        out.push_update(state, update);
         true
     };
     if !ok { return false; }
@@ -238,5 +238,5 @@ fn encode_ansi_stream(out: u8[>..]&, plan: FramePlan, stream: CellStream&) -> bo
 fn encode_frame(t: Terminal&, updates: const CellUpdate[:]) {
     let plan = t.frame_plan();
     t.output.clear();
-    t.output.encode_ansi(plan,updates);
+    t.output.encode_ansi(plan, updates);
 }

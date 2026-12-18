@@ -4,11 +4,11 @@ namespace ktui;
 fn init(t: Terminal&) -> bool { t.init_with_options(fullscreen_options()) }
 
 fn init_with_options(t: Terminal&, options: TerminalOptions) -> bool {
-    t.init_native(options,Position { .. },false)
+    t.init_native(options, Position { .. }, false)
 }
 
 fn init_with_cursor_position(t: Terminal&, options: TerminalOptions, position: Position) -> bool {
-    t.init_native(options,position,true)
+    t.init_native(options, position, true)
 }
 
 fn init_native_with<ReadSize, ReadCursor, RawOn, RawOff, Write>(t: Terminal&, options: TerminalOptions,
@@ -34,7 +34,7 @@ fn init_native_with<ReadSize, ReadCursor, RawOn, RawOff, Write>(t: Terminal&, op
             }
             // Inline begins at column zero of the cursor row, even if a
             // previous writer left the cursor in the middle of the line.
-            let area,_,missing = inline_reservation(screen,cursor,inline.height,0);
+            let area, _, missing = inline_reservation(screen, cursor, inline.height, 0);
             target = area;
             reserve_lines = missing;
         },
@@ -109,11 +109,11 @@ fn try_restore(t: Terminal&) -> bool {
         if parent.focus { t.output.enable_focus(); }
         if parent.paste { t.output.enable_paste(); }
         if parent.visible {
-            t.output.move_to(parent.cursor.x,parent.cursor.y);
+            t.output.move_to(parent.cursor.x, parent.cursor.y);
             t.output.show_cursor();
         } else { t.output.hide_cursor(); }
     }
-    let wrote = write_terminal_output(t.output,parent.cursor,parent.managed && parent.visible);
+    let wrote = write_terminal_output(t.output, parent.cursor, parent.managed && parent.visible);
     if t.is_fullscreen() && !parent.alternate { native_set_alt_screen(0); }
     input_capture = parent;
     resume_repaint = parent.managed;
@@ -149,7 +149,7 @@ fn run_with_options<F>(options: TerminalOptions) -> bool {
     var t = Terminal { .. };
     if !t.init_with_options(options) { return false; }
     defer t.restore();
-    let outcome = session_body(t,F);
+    let outcome = session_body(t, F);
     let restored = t.try_restore();
     let ok, panicked, msg = finish_session_outcome(outcome, restored);
     if panicked { abort(msg); }
@@ -252,7 +252,7 @@ fn set_terminal_cursor_position(t: Terminal&, position: Position) -> bool {
     t.output.clear();
     t.output.move_to(position.x, position.y);
     t.output.show_cursor();
-    if !t.testing && native_write_cursor(t.output,position.x,position.y) != 1 { t.cursor_known = false; return false; }
+    if !t.testing && native_write_cursor(t.output, position.x, position.y) != 1 { t.cursor_known = false; return false; }
     t.cursor_position = position;
     t.cursor_visible = true;
     t.cursor_known = true;
@@ -298,7 +298,7 @@ fn clear(t: Terminal&) -> bool { return clear_with(t, native_write); }
 
 fn write_terminal_output(bytes: const u8[:], position: Position, visible: bool) -> bool {
     if bytes.len == 0 { return true; }
-    if visible { return native_write_cursor(bytes,position.x,position.y) == 1; }
+    if visible { return native_write_cursor(bytes, position.x, position.y) == 1; }
     return native_write(bytes) == 1;
 }
 
@@ -317,9 +317,9 @@ fn prepare_native_frame(t: Terminal&) {
 
 fn flush_native(t: Terminal&, commit: bool = false) -> bool {
     let testing = t.testing;
-    return t.submit_stream(commit) { out,plan,stream =>
-        out.encode_ansi_stream(plan,stream) &&
-            (testing || write_terminal_output(out[..],plan.cursor,plan.visible))
+    return t.submit_stream(commit) { out, plan, stream =>
+        out.encode_ansi_stream(plan, stream) &&
+            (testing || write_terminal_output(out[..], plan.cursor, plan.visible))
     };
 }
 
@@ -332,7 +332,7 @@ fn flush(t: Terminal&) -> bool {
 
 fn apply_buffer_with_cursor(t: Terminal&, position: Position, visible: bool = true) -> bool {
     t.prepare_native_frame();
-    let ok = t.apply_with_cursor(position,visible) { session => session.flush_native(true) };
+    let ok = t.apply_with_cursor(position, visible) { session => session.flush_native(true) };
     if ok { t.publish_capture(); }
     return ok;
 }

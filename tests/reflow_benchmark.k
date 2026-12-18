@@ -17,17 +17,17 @@ fn main() {
     var doc = ktui::OwnedText { .. };
     for i in 10000 { doc.push_line("01234567890123456789012345678901"); }
     doc.with_text() { text =>
-        var rows = ktui::word_wrapper(text,32);
-        consume(rows,10000);
+        var rows = ktui::word_wrapper(text, 32);
+        consume(rows, 10000);
         assert(rows.ranges.len == 1);
     };
-    for count in [1024,4096,16384,65536,262144] {
+    for count in [1024, 4096, 16384, 65536, 262144] {
         var raw: u8[>..] = [];
-        raw.resize(count,'a');
-        var rows = ktui::word_wrapper(ktui::raw_text(raw),32);
+        raw.resize(count, 'a');
+        var rows = ktui::word_wrapper(ktui::raw_text(raw), 32);
         let start = clock_ns();
-        consume(rows,count/32);
-        print(count," ",clock_ns()-start);
-        assert(rows.ranges.len == count/32);
+        consume(rows, count / 32);
+        print(count, " ", clock_ns() - start);
+        assert(rows.ranges.len == count / 32);
     }
 }

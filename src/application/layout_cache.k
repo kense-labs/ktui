@@ -3,31 +3,31 @@ namespace ktui;
 
 struct CachedPart {
     constraint: Constraint,
-    segment: Rect,
-    next: i64,
+    segment:    Rect,
+    next:       i64,
 }
 struct CachedSplit {
-    area: Rect,
+    area:      Rect,
     direction: Direction,
-    margin: Margin,
-    flex: Flex,
-    ties: LayoutTies,
-    spacing: i64,
-    count: i64,
-    first: i64,
-    bucket: i64,
+    margin:    Margin,
+    flex:      Flex,
+    ties:      LayoutTies,
+    spacing:   i64,
+    count:     i64,
+    first:     i64,
+    bucket:    i64,
     collision: i64 = -1,
-    newer: i64 = -1,
-    older: i64 = -1,
+    newer:     i64 = -1,
+    older:     i64 = -1,
 }
 var layout_entries: CachedSplit[>..<] = [];
-var layout_parts: CachedPart[>..<] = [];
+var layout_parts:   CachedPart[>..<]  = [];
 var layout_free = -1;
 var layout_newest = -1;
 var layout_oldest = -1;
 let DEFAULT_CACHE_SIZE = 500;
 var layout_capacity = DEFAULT_CACHE_SIZE;
-var layout_buckets: i64[1021] = [-1;1021];
+var layout_buckets: i64[1021] = [-1; 1021];
 var layout_hits = 0;
 
 fn init_layout_cache(capacity: i64 = DEFAULT_CACHE_SIZE) {
@@ -57,32 +57,32 @@ fn touch_layout(index: i64) {
 }
 
 fn find_layout(layout: Layout, area: Rect) -> i64 {
-    return find_in_bucket(layout,target_bucket(layout,area),area);
+    return find_in_bucket(layout, target_bucket(layout, area), area);
 }
 
 // Hashes only select a bucket. Check all fields and caller-owned constraints
 // before returning a cached split. Bounded arithmetic avoids signed overflow.
 fn target_bucket(layout: Layout, area: Rect) -> i64 {
-    var h = (area.x as i64)*31 + area.y;
-    h = (h*31 + area.width)*31 + area.height;
-    h = ((h*31 + layout.margin.horizontal)*31 + layout.margin.vertical);
-    h = (h*31 + (layout.spacing & 131071)) & 2147483647;
-    h = h*2 + (if layout.direction == Direction.Horizontal { 1 } else { 0 });
+    var h = (area.x as i64) * 31 + area.y;
+    h = (h * 31 + area.width) * 31 + area.height;
+    h = ((h * 31 + layout.margin.horizontal) * 31 + layout.margin.vertical);
+    h = (h * 31 + (layout.spacing & 131071)) & 2147483647;
+    h = h * 2 + (if layout.direction == Direction.Horizontal { 1 } else { 0 });
     let mode = match layout.flex {
         Start => 0, End => 1, Center => 2, SpaceBetween => 3,
         SpaceAround => 4, SpaceEvenly => 5, Legacy => 6,
     };
-    h = (h*7 + mode)*2 + (if layout.ties == LayoutTies.Rational { 1 } else { 0 });
+    h = (h * 7 + mode) * 2 + (if layout.ties == LayoutTies.Rational { 1 } else { 0 });
     for c in layout.constraints {
         let code = match c {
-            Length v => (v.value as i64)*7,
-            Percentage v => (v.value as i64)*7+1,
-            Min v => (v.value as i64)*7+2,
-            Max v => (v.value as i64)*7+3,
-            Fill v => (v.weight as i64)*7+4,
-            Ratio v => ((v.numerator as i64)*31+v.denominator)*7+5,
+            Length v => (v.value as i64) * 7,
+            Percentage v => (v.value as i64) * 7 + 1,
+            Min v => (v.value as i64) * 7 + 2,
+            Max v => (v.value as i64) * 7 + 3,
+            Fill v => (v.weight as i64) * 7 + 4,
+            Ratio v => ((v.numerator as i64) * 31 + v.denominator) * 7 + 5,
         };
-        h = (h*31+code) & 2147483647;
+        h = (h * 31 + code) & 2147483647;
     }
     return h % layout_buckets.len;
 }
@@ -90,7 +90,7 @@ fn target_bucket(layout: Layout, area: Rect) -> i64 {
 fn find_in_bucket(layout: Layout, bucket: i64, area: Rect) -> i64 {
     var at = layout_buckets[bucket];
     while at >= 0 {
-        if matches_layout(layout,area,at) { return at; }
+        if matches_layout(layout, area, at) { return at; }
         at = layout_entries[at].collision;
     }
     return -1;
@@ -159,11 +159,11 @@ fn remember_layout(layout: Layout, area: Rect, segments: const Rect[:], bucket: 
 
 fn split(layout: Layout, target: Rect) -> Rect[>..] {
     if layout_capacity == 0 { return layout.solve_layout(target); }
-    if layout_newest >= 0 && matches_layout(layout,target,layout_newest) {
+    if layout_newest >= 0 && matches_layout(layout, target, layout_newest) {
         return cached_segments(layout_newest);
     }
-    let bucket = target_bucket(layout,target);
-    let index = find_in_bucket(layout,bucket,target);
+    let bucket = target_bucket(layout, target);
+    let index = find_in_bucket(layout, bucket, target);
     if index < 0 {
         let result = layout.solve_layout(target);
         remember_layout(layout, target, result, bucket);

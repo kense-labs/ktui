@@ -113,16 +113,16 @@ fn test_merged_blocks() {
 }
 
 fn main() {
-    var backing = ktui::buffer(ktui::rect(0,0,30,16));
-    backing.set_style(backing.area,ktui::style().on(ktui::Color.Blue));
-    ktui::render_mascot(backing,backing.area,ktui::RatatuiMascot { .. });
-    assert(backing.cell(13,0).symbol == "▄" && backing.cell(13,0).style.bg == ktui::Color.Blue);
+    var backing = ktui::buffer(ktui::rect(0, 0, 30, 16));
+    backing.set_style(backing.area, ktui::style().on(ktui::Color.Blue));
+    ktui::render_mascot(backing, backing.area, ktui::RatatuiMascot { .. });
+    assert(backing.cell(13, 0).symbol == "▄" && backing.cell(13, 0).style.bg == ktui::Color.Blue);
     let quadrants = ktui::bordered().with_border_type(ktui::BorderType.QuadrantOutside);
-    var narrow = ktui::buffer(ktui::rect(2,3,1,4));
-    ktui::render_block(narrow,narrow.area,quadrants);
+    var narrow = ktui::buffer(ktui::rect(2, 3, 1, 4));
+    ktui::render_block(narrow, narrow.area, quadrants);
     assert(narrow.render_to_string() == "▛\n▐\n▐\n▙");
-    var short = ktui::buffer(ktui::rect(2,3,4,1));
-    ktui::render_block(short,short.area,quadrants);
+    var short = ktui::buffer(ktui::rect(2, 3, 4, 1));
+    ktui::render_block(short, short.area, quadrants);
     assert(short.render_to_string() == "▛▄▄▜");
 
     assert(ktui::border_set(ktui::BorderType.HeavyTripleDashed).top == "┅");

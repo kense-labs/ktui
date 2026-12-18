@@ -51,13 +51,13 @@ fn centered(area: Rect, width: Constraint, height: Constraint) -> Rect {
 fn try_areas(layout: Layout, target: Rect, out: Rect[:]) -> bool {
     if out.len != layout.constraints.len { return false; }
     let result = layout.split(target);
-    for item,i in result { out[i] = item; }
+    for item, i in result { out[i] = item; }
     true
 }
 fn areas(layout: Layout, target: Rect, out: Rect[:]) {
-    let ok = layout.try_areas(target,out);
+    let ok = layout.try_areas(target, out);
     assert(ok);
 }
 fn layout_vec(target: Rect, spec: Layout) -> Rect[>..] { spec.split(target) }
-fn try_layout(target: Rect, spec: Layout, out: Rect[:]) -> bool { spec.try_areas(target,out) }
-fn layout(target: Rect, spec: Layout, out: Rect[:]) { spec.areas(target,out); }
+fn try_layout(target: Rect, spec: Layout, out: Rect[:]) -> bool { spec.try_areas(target, out) }
+fn layout(target: Rect, spec: Layout, out: Rect[:]) { spec.areas(target, out); }

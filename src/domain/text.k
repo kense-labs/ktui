@@ -81,15 +81,15 @@ fn printable_ascii(s: const u8[:]) -> bool {
 // span alignment. Rendering filters control graphemes out of terminal output.
 fn control_cluster(s: const u8[:], at: i64) -> bool {
     let b = s[at];
-    return b < 32 || b == 127 || (b == 194 && at+1 < s.len && s[at+1] >= 128 && s[at+1] <= 159);
+    return b < 32 || b == 127 || (b == 194 && at + 1 < s.len && s[at + 1] >= 128 && s[at + 1] <= 159);
 }
 fn span_width(part: Span) -> i64 {
     if printable_ascii(part.content) { return part.content.len; }
     var total = 0;
     var at = 0;
     while at < part.content.len {
-        let next,width = next_grapheme(part.content,at);
-        total += if control_cluster(part.content,at) { 1 } else { width };
+        let next, width = next_grapheme(part.content, at);
+        total += if control_cluster(part.content, at) { 1 } else { width };
         at = next;
     }
     total
@@ -107,20 +107,20 @@ fn line_width(line: Line) -> i64 {
 
 // Like Rust str::lines, consume CRLF and omit a final terminator.
 fn each_text_line<F>(content: const u8[:]) {
-    each_text_line(content,if content.len == 0 { 1 } else { content.len },F);
+    each_text_line(content, if content.len == 0 { 1 } else { content.len }, F);
 }
 
 fn each_text_line<F>(content: const u8[:], limit: i64) {
     if limit <= 0 { return; }
     var remaining = limit;
     var start = 0;
-    for ch,i in content {
+    for ch, i in content {
         if ch == '\n' {
-            let end = if i > start && content[i-1] == '\r' { i-1 } else { i };
+            let end = if i > start && content[i - 1] == '\r' { i - 1 } else { i };
             F(content[start..end]);
             remaining--;
             if remaining == 0 { return; }
-            start = i+1;
+            start = i + 1;
         }
     }
     if start < content.len || content.len == 0 { F(content[start..]); }
@@ -145,7 +145,7 @@ fn text_width(text: Text) -> i64 {
 fn text_height(text: Text) -> i64 {
     if text.lines.len > 0 || text.explicit_lines { return text.lines.len; }
     if text.content.len == 0 { return 1; }
-    var lines = if text.content[text.content.len-1] == '\n' { 0 } else { 1 };
+    var lines = if text.content[text.content.len - 1] == '\n' { 0 } else { 1 };
     for byte in text.content { if byte == '\n' { lines++; } }
     return lines;
 }
@@ -197,18 +197,18 @@ fn each_styled_grapheme<F>(part: Span, base: Style) {
     let st = base.patch(part.style);
     var at = 0;
     while at < part.content.len {
-        let end,width = next_grapheme(part.content,at);
+        let end, width = next_grapheme(part.content, at);
         let symbol = part.content[at..end];
-        if !control_cluster(part.content,at) { F(StyledGrapheme { symbol,st }); }
+        if !control_cluster(part.content, at) { F(StyledGrapheme { symbol, st }); }
         at = end;
     }
 }
 fn each_styled_grapheme<F>(line: Line, base: Style) {
     let st = base.patch(line.style);
     if line.spans.len == 0 {
-        each_text_line(line.content) { s => span(s).each_styled_grapheme(st,F); };
+        each_text_line(line.content) { s => span(s).each_styled_grapheme(st, F); };
     }
-    for part in line.spans { part.each_styled_grapheme(st,F); }
+    for part in line.spans { part.each_styled_grapheme(st, F); }
 }
 
 fn aligned_text(text: Text, alignment: Alignment) -> Text {
@@ -217,7 +217,7 @@ fn aligned_text(text: Text, alignment: Alignment) -> Text {
     out
 }
 fn patch_style(part: Span, st: Style) -> Span {
-    styled_span(part.content,part.style.patch(st))
+    styled_span(part.content, part.style.patch(st))
 }
 fn patch_style(line: Line, st: Style) -> Line {
     var out = line;
@@ -233,12 +233,12 @@ fn reset_style(text: Text) -> Text { text.patch_style(reset_style()) }
 
 fn into_single_line(s: const u8[:]) -> const u8[:], bool {
     var end = s.len;
-    if end > 0 && s[end-1] == '\n' {
+    if end > 0 && s[end - 1] == '\n' {
         end--;
-        if end > 0 && s[end-1] == '\r' { end--; }
+        if end > 0 && s[end - 1] == '\r' { end--; }
     }
-    for i in end { if s[i] == '\n' { return s,false; } }
-    return s[..end],true;
+    for i in end { if s[i] == '\n' { return s, false; } }
+    return s[..end], true;
 }
 
 fn is_whitespace(g: StyledGrapheme) -> bool {
@@ -246,7 +246,7 @@ fn is_whitespace(g: StyledGrapheme) -> bool {
     if g.symbol == " " { return false; } // U+00A0
     var i = 0;
     while i < g.symbol.len {
-        let cp, n = utf8_decode(g.symbol,i);
+        let cp, n = utf8_decode(g.symbol, i);
         if !((cp >= 9 && cp <= 13) || cp == 32 || cp == 0x85 || cp == 0xA0 || cp == 0x1680 ||
             (cp >= 0x2000 && cp <= 0x200A) || cp == 0x2028 || cp == 0x2029 ||
             cp == 0x202F || cp == 0x205F || cp == 0x3000) { return false; }

@@ -24,8 +24,8 @@ fn rect(x: i64, y: i64, width: i64, height: i64) -> Rect {
     assert(x >= 0 && y >= 0 && width >= 0 && height >= 0);
     assert(x <= 65535 && y <= 65535);
     return Rect { x: x as u16, y: y as u16,
-        width: (if width > 65535-x { 65535-x } else { width }) as u16,
-        height: (if height > 65535-y { 65535-y } else { height }) as u16 };
+        width: (if width > 65535 - x { 65535 - x } else { width }) as u16,
+        height: (if height > 65535 - y { 65535 - y } else { height }) as u16 };
 }
 
 fn left(r: Rect) -> u16 { r.x }
@@ -33,7 +33,7 @@ fn top(r: Rect) -> u16 { r.y }
 fn area(s: Size) -> i64 { s.width as i64 * s.height }
 fn as_position(r: Rect) -> Position { r.position() }
 fn as_size(r: Rect) -> Size { r.size() }
-fn resize(r: Rect, s: Size) -> Rect { rect(r.x,r.y,s.width,s.height) }
+fn resize(r: Rect, s: Size) -> Rect { rect(r.x, r.y, s.width, s.height) }
 fn right(r: Rect) -> u16 {
     let value = r.x as i64 + r.width;
     return (if value > 65535 { 65535 } else { value }) as u16;
@@ -58,7 +58,7 @@ fn intersection(a: Rect, b: Rect) -> Rect {
     let y1 = if a.y > b.y { a.y as i64 } else { b.y as i64 };
     let x2 = if a.right() < b.right() { a.right() as i64 } else { b.right() as i64 };
     let y2 = if a.bottom() < b.bottom() { a.bottom() as i64 } else { b.bottom() as i64 };
-    return rect(x1,y1,grid_coordinate(x2-x1),grid_coordinate(y2-y1));
+    return rect(x1, y1, grid_coordinate(x2 - x1), grid_coordinate(y2 - y1));
 }
 
 fn intersects(a: Rect, b: Rect) -> bool {
@@ -79,7 +79,7 @@ fn inner(r: Rect, m: Margin) -> Rect {
     let vertical = grid_coordinate(m.vertical as i64 * 2);
     if r.width < horizontal || r.height < vertical { return Rect { .. }; }
     return Rect { grid_coordinate(r.x as i64 + m.horizontal), grid_coordinate(r.y as i64 + m.vertical),
-                  r.width-horizontal, r.height-vertical };
+                  r.width - horizontal, r.height - vertical };
 }
 
 fn outer(r: Rect, m: Margin) -> Rect {
@@ -87,7 +87,7 @@ fn outer(r: Rect, m: Margin) -> Rect {
     let y = grid_coordinate(r.y as i64 - m.vertical);
     let right = grid_coordinate(r.right() as i64 + m.horizontal);
     let bottom = grid_coordinate(r.bottom() as i64 + m.vertical);
-    return Rect { x,y,right-x,bottom-y };
+    return Rect { x, y, right - x, bottom - y };
 }
 
 fn padded(r: Rect, p: Padding) -> Rect {
@@ -119,11 +119,11 @@ fn clamp_rect(r: Rect, bounds: Rect) -> Rect {
     let available_y = bounds.bottom() - bounds.y;
     let w = if r.width < available_x { r.width } else { available_x };
     let h = if r.height < available_y { r.height } else { available_y };
-    let xmax = bounds.right()-w;
-    let ymax = bounds.bottom()-h;
+    let xmax = bounds.right() - w;
+    let ymax = bounds.bottom() - h;
     let x = if r.x < bounds.x { bounds.x } else if r.x > xmax { xmax } else { r.x };
     let y = if r.y < bounds.y { bounds.y } else if r.y > ymax { ymax } else { r.y };
-    return Rect { x,y,w,h };
+    return Rect { x, y, w, h };
 }
 
 fn clamp_position(r: Rect, p: Position) -> Position {
@@ -170,8 +170,8 @@ fn offset(p: Position, by: Offset) -> Position {
 }
 
 fn aligned_offset(alignment: VerticalAlignment, outer: i64, inner_height: i64) -> i64 {
-    let remaining = if outer > inner_height { outer-inner_height } else { 0 };
-    match alignment { Top => 0, Center => remaining/2, Bottom => remaining, }
+    let remaining = if outer > inner_height { outer - inner_height } else { 0 };
+    match alignment { Top => 0, Center => remaining / 2, Bottom => remaining, }
 }
 
 fn offset(r: Rect, by: Offset) -> Rect {
@@ -186,13 +186,13 @@ fn offset(r: Rect, by: Offset) -> Rect {
 // Row-major traversal without allocating one Position per cell.
 fn each_position<F>(r: Rect) {
     for y in (r.y as i64)..(r.bottom() as i64) {
-        for x in (r.x as i64)..(r.right() as i64) { F(Position { x as u16,y as u16 }); }
+        for x in (r.x as i64)..(r.right() as i64) { F(Position { x as u16, y as u16 }); }
     }
 }
 
 fn zero_padding() -> Padding { Padding { .. } }
-fn symmetric_padding(x: u16, y: u16) -> Padding { Padding { x,x,y,y } }
-fn horizontal_padding(n: u16) -> Padding { symmetric_padding(n,0) }
-fn vertical_padding(n: u16) -> Padding { symmetric_padding(0,n) }
-fn uniform_padding(n: u16) -> Padding { symmetric_padding(n,n) }
-fn proportional_padding(n: u16) -> Padding { symmetric_padding(grid_coordinate(2 * (n as i64)),n) }
+fn symmetric_padding(x: u16, y: u16) -> Padding { Padding { x, x, y, y } }
+fn horizontal_padding(n: u16) -> Padding { symmetric_padding(n, 0) }
+fn vertical_padding(n: u16) -> Padding { symmetric_padding(0, n) }
+fn uniform_padding(n: u16) -> Padding { symmetric_padding(n, n) }
+fn proportional_padding(n: u16) -> Padding { symmetric_padding(grid_coordinate(2 * (n as i64)), n) }

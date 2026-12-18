@@ -2,8 +2,8 @@
 import ktui from "..";
 
 var queue: ktui::WinRawRecord[64] = [ktui::WinRawRecord { .. }; 64];
-var front: i64 = 0;
-var back:  i64 = 0;
+var front: i64                    = 0;
+var back:  i64                    = 0;
 var screen_available = false;
 var fake_ms: i64 = 0;
 
@@ -25,12 +25,12 @@ fn test_read(rec: ktui::WinRawRecord&, timeout_ms: i32) -> i32 {
 fn push_key(vk: i32, ch: u32, flags: u32, down: bool = true, repeats: i32 = 1, scan: i32 = 0) {
     queue[back] = ktui::WinRawRecord {
         event_type: ktui::WIN_KEY_EVENT,
-        a: if down { 1 } else { 0 },
-        b: repeats,
-        c: vk,
-        d: scan,
-        e: ch,
-        f: flags,
+        a:          if down { 1 } else { 0 },
+        b:          repeats,
+        c:          vk,
+        d:          scan,
+        e:          ch,
+        f:          flags,
     };
     back++;
 }
@@ -40,13 +40,13 @@ fn push_mouse(buttons: u32, flags: i32, mx: i32 = 0, my: i32 = 0, ctrl: u32 = 0)
     let wt: i32 = if screen_available { 10 } else { 0 };
     queue[back] = ktui::WinRawRecord {
         event_type: ktui::WIN_MOUSE_EVENT,
-        a: mx,
-        b: my,
-        c: flags,
-        e: buttons,
-        f: ctrl,
-        win_left: wl,
-        win_top: wt,
+        a:          mx,
+        b:          my,
+        c:          flags,
+        e:          buttons,
+        f:          ctrl,
+        win_left:   wl,
+        win_top:    wt,
     };
     back++;
 }
@@ -54,7 +54,7 @@ fn push_mouse(buttons: u32, flags: i32, mx: i32 = 0, my: i32 = 0, ctrl: u32 = 0)
 fn push_focus(gained: bool) {
     queue[back] = ktui::WinRawRecord {
         event_type: ktui::WIN_FOCUS_EVENT,
-        a: if gained { 1 } else { 0 },
+        a:          if gained { 1 } else { 0 },
     };
     back++;
 }
@@ -62,8 +62,8 @@ fn push_focus(gained: bool) {
 fn push_resize(w: i32, h: i32) {
     queue[back] = ktui::WinRawRecord {
         event_type: ktui::WIN_WINDOW_BUFFER_SIZE_EVENT,
-        a: w,
-        b: h,
+        a:          w,
+        b:          h,
     };
     back++;
 }

@@ -79,17 +79,17 @@ fn interactive_console(trace: bool) {
     assert(!t.set_extended_keyboard(true) && !t.extended_keyboard);
     if trace { assert(t.set_mouse_capture(false) && t.set_focus_capture(false)); }
     assert(t.draw() { frame =>
-        assert(frame.area() == ktui::rect(0,0,60,16));
+        assert(frame.area() == ktui::rect(0, 0, 60, 16));
         frame.render_widget("READY");
     });
-    mirror_frame(t,trace);
+    mirror_frame(t, trace);
     if trace {
         await_repeats();
         assert(t.set_focus_capture(true) && t.set_mouse_motion(true));
         await_capture();
     } else { await_input('k'); }
     assert(t.draw() { frame => frame.render_widget("INPUT-OK"); });
-    mirror_frame(t,trace);
+    mirror_frame(t, trace);
     var resized = false;
     for i in 100 {
         let event, status = ktui::poll_event_checked(100);
@@ -102,10 +102,10 @@ fn interactive_console(trace: bool) {
     }
     assert(resized);
     assert(t.draw() { frame =>
-        assert(frame.area() == ktui::rect(0,0,37,9));
+        assert(frame.area() == ktui::rect(0, 0, 37, 9));
         frame.render_widget("RESIZED");
     });
-    mirror_frame(t,trace);
+    mirror_frame(t, trace);
     await_input('q');
     assert(t.try_restore());
 }
@@ -124,16 +124,16 @@ fn main() {
     assert(ok && size.width >= 12 && size.height >= 3);
     assert(t.draw() { frame =>
         frame.render_widget("ktui 界");
-        frame.set_cursor_position(ktui::Position { 8,1 });
+        frame.set_cursor_position(ktui::Position { 8, 1 });
     });
     let pos, known = ktui::cursor_position();
-    assert(known && pos == ktui::Position { 8,1 });
+    assert(known && pos == ktui::Position { 8, 1 });
     var child = ktui::Terminal { .. };
     assert(child.init());
     assert(child.draw() { frame => frame.render_widget("CHILD"); });
     assert(child.try_restore());
     let resumed, valid = ktui::cursor_position();
-    assert(valid && resumed == ktui::Position { 8,1 });
+    assert(valid && resumed == ktui::Position { 8, 1 });
     assert(t.draw() { frame => frame.render_widget("ktui 界"); });
     assert(t.output.len > 0);
     assert(!t.cursor_visible && t.frame_count == 2);

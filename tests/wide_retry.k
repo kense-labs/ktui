@@ -2,21 +2,21 @@
 import ktui from "..";
 
 fn main() {
-    let rows = ["        ","abcdefgh","界界界界","x❤️界ab ","❤️界abcd",
-        "👩‍👩‍👩‍👩‍👩‍❤️ab👩‍👩‍👩‍👩‍👩‍❤️cd","1️⃣2️⃣3️⃣4️⃣","👩‍💻a👋🏽bc "];
-    let area = ktui::rect(0,0,8,1);
+    let rows = ["        ", "abcdefgh", "界界界界", "x❤️界ab ", "❤️界abcd",
+        "👩‍👩‍👩‍👩‍👩‍❤️ab👩‍👩‍👩‍👩‍👩‍❤️cd", "1️⃣2️⃣3️⃣4️⃣", "👩‍💻a👋🏽bc "];
+    let area = ktui::rect(0, 0, 8, 1);
     var cases = 0;
     for before in rows {
         var a = ktui::buffer(area);
-        a.set_string(0,0,before,ktui::style().on(ktui::Color.Blue));
+        a.set_string(0, 0, before, ktui::style().on(ktui::Color.Blue));
         for after in rows {
             var b = ktui::buffer(area);
-            b.set_string(0,0,after,ktui::style().underlined());
+            b.set_string(0, 0, after, ktui::style().underlined());
             let size = a.diff(b).len;
-            for limit in (size+1) {
+            for limit in (size + 1) {
                 var t = ktui::Terminal { .. };
                 var device = ktui::TestBackend { .. };
-                device.test_backend(8,1);
+                device.test_backend(8, 1);
                 t.terminal_for(device);
                 defer t.restore();
                 t.current.copy_buffer(a);
@@ -39,7 +39,7 @@ fn main() {
                 assert(t.apply_cells_to(device));
                 t.current.copy_buffer(b);
                 var visits = 0;
-                assert(!t.apply_cells_to(device) { screen,plan,stream =>
+                assert(!t.apply_cells_to(device) { screen, plan, stream =>
                     let ok = stream.try_each_update() { update =>
                         visits++;
                         visits <= limit && screen.draw_updates([update])
@@ -49,7 +49,7 @@ fn main() {
                     // stream must not advance the committed frame.
                     !ok
                 });
-                assert(visits == (if limit == size { size } else { limit+1 }));
+                assert(visits == (if limit == size { size } else { limit + 1 }));
                 assert(t.frame_count == 3 && !t.previous.valid && !t.cursor_known);
                 assert(t.completed_frame().buffer.render_to_string() == a.render_to_string());
                 assert(t.apply_cells_to(device));
@@ -59,5 +59,5 @@ fn main() {
             }
         }
     }
-    print(cases," partial wide frame retries passed");
+    print(cases, " partial wide frame retries passed");
 }

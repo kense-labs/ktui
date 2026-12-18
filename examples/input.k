@@ -4,11 +4,11 @@ import os;
 import json;
 
 root struct Editor {
-    active: bool = false,
-    cursor: i64 = 0,
-    input: u8[>..] = [],
-    messages: u8[>..] = [],
-    submitted: i64 = 0,
+    active:    bool    = false,
+    cursor:    i64     = 0,
+    input:     u8[>..] = [],
+    messages:  u8[>..] = [],
+    submitted: i64     = 0,
 }
 
 fn previous(bytes: const u8[:], index: i64) -> i64 {
@@ -78,15 +78,15 @@ fn render(frame: ktui::Frame&, editor: const Editor&) {
     let bold = ktui::style().bold();
     let help = [
         ktui::span("Press "),
-        ktui::styled_span(if editor.active { "Esc" } else { "q" },bold),
+        ktui::styled_span(if editor.active { "Esc" } else { "q" }, bold),
         ktui::span(if editor.active { " to stop editing, " } else { " to exit, " }),
-        ktui::styled_span(if editor.active { "Enter" } else { "e" },bold),
+        ktui::styled_span(if editor.active { "Enter" } else { "e" }, bold),
         ktui::styled_span(if editor.active { " to record the message" } else { " to start editing." },
             if editor.active { ktui::style() } else { bold }),
     ];
     let line = ktui::spanned_line(help);
     if !areas[0].is_empty() {
-        frame.buffer.set_line(areas[0].x,areas[0].y,
+        frame.buffer.set_line(areas[0].x, areas[0].y,
             if editor.active { line } else { line.patch_style(ktui::style().rapid_blink()) }, areas[0].width);
     }
     let box = ktui::bordered().with_title(ktui::raw_line("Input"));
@@ -95,25 +95,25 @@ fn render(frame: ktui::Frame&, editor: const Editor&) {
     let shift = if position >= inner.width && inner.width > 0 { position - inner.width + 1 } else { 0 };
     let style = if editor.active { ktui::styled(ktui::Color.Yellow) } else { ktui::style() };
     frame.render_widget(ktui::paragraph(editor.input).with_paragraph_block(box)
-        .with_paragraph_style(style).with_scroll(shift,0), areas[1]);
+        .with_paragraph_style(style).with_scroll(shift, 0), areas[1]);
     if editor.active && !inner.is_empty() { cursor(frame, inner.x + position - shift, inner.y); }
     frame.render_widget(ktui::paragraph(editor.messages).with_paragraph_block(
         ktui::bordered().with_title(ktui::raw_line("Messages"))), areas[2]);
 }
 
 root struct Form {
-    focus: i64 = 0,
-    first: u8[>..] = [],
-    last: u8[>..] = [],
-    age: i64 = 0,
-    submitted: bool = false,
+    focus:     i64     = 0,
+    first:     u8[>..] = [],
+    last:      u8[>..] = [],
+    age:       i64     = 0,
+    submitted: bool    = false,
 }
 
 fn name_key(text: u8[>..]&, key: ktui::KeyCode) {
     match key {
-        Char c => push_utf8(text,c.ch),
+        Char c => push_utf8(text, c.ch),
         Backspace => {
-            let start = previous(text,text.len);
+            let start = previous(text, text.len);
             while text.len > start { text.remove_at(text.len - 1); }
         },
         _ => {},
@@ -124,8 +124,8 @@ fn edit(form: Form&, key: ktui::KeyCode) -> bool {
     if key == ktui::KeyCode.Esc { return false; }
     if key == ktui::KeyCode.Enter { form.submitted = true; return false; }
     if key == ktui::KeyCode.Tab { form.focus = (form.focus + 1) % 3; }
-    else if form.focus == 0 { name_key(form.first,key); }
-    else if form.focus == 1 { name_key(form.last,key); }
+    else if form.focus == 0 { name_key(form.first, key); }
+    else if form.focus == 1 { name_key(form.last, key); }
     else if key == ktui::KeyCode.Backspace { form.age /= 10; }
     else if key == ktui::KeyCode.Up || key.is_char('k') { if form.age < 130 { form.age++; } }
     else if key == ktui::KeyCode.Down || key.is_char('j') { if form.age > 0 { form.age--; } }
@@ -146,14 +146,14 @@ fn edit(form: Form&, key: ktui::KeyCode) -> bool {
 fn render(frame: ktui::Frame&, form: const Form&) {
     let labels = ["First Name: ", "Last Name: ", "Age: "];
     var age: u8[>..] = [];
-    format(age,form.age);
-    let areas = ktui::split_vertical(frame.area(), [ktui::length(1),ktui::length(1),ktui::length(1)]);
-    for label,i in labels {
+    format(age, form.age);
+    let areas = ktui::split_vertical(frame.area(), [ktui::length(1), ktui::length(1), ktui::length(1)]);
+    for label, i in labels {
         let area = areas[i];
         if area.is_empty() { continue; }
         let text = if i == 0 { form.first[..] } else if i == 1 { form.last[..] } else { age[..] };
-        let end = frame.buffer.set_string(area.x,area.y,label,ktui::style().bold());
-        frame.buffer.set_string(end,area.y,text,ktui::style());
+        let end = frame.buffer.set_string(area.x, area.y, label, ktui::style().bold());
+        frame.buffer.set_string(end, area.y, text, ktui::style());
         if form.focus == i {
             let x = area.x + label.len + ktui::string_width(text);
             frame.set_cursor_position(ktui::Position { x: (if x > 65535 { 65535 } else { x }) as u16, y: area.y });
@@ -164,16 +164,16 @@ fn render(frame: ktui::Frame&, form: const Form&) {
 fn submission(form: Form&) -> u8[>..] {
     var out: u8[>..] = [];
     out.append("{\n  \"first_name\": {\n    \"value\": ");
-    json::format_string(out,form.first);
+    json::format_string(out, form.first);
     out.append("\n  },\n  \"last_name\": {\n    \"value\": ");
-    json::format_string(out,form.last);
-    format(out,"\n  },\n  \"age\": {\n    \"value\": ",form.age,"\n  }\n}");
+    json::format_string(out, form.last);
+    format(out, "\n  },\n  \"age\": {\n    \"value\": ", form.age, "\n  }\n}");
     return out;
 }
 
 fn snapshots() {
     var t = ktui::Terminal { .. };
-    ktui::terminal(t,64,10);
+    ktui::terminal(t, 64, 10);
     defer t.restore();
     var editor = Editor { active: true, .. };
     editor.insert("界é!");
@@ -185,7 +185,7 @@ fn snapshots() {
     assert(t.cursor_position.x == 4);
     editor.edit(ktui::KeyCode.Enter);
     assert(t.draw() { frame => render(frame, editor); });
-    assert(ktui::contains_bytes(t.current.render_to_string(),"0: 界a!"));
+    assert(ktui::contains_bytes(t.current.render_to_string(), "0: 界a!"));
     var form = Form { .. };
     form.edit(ktui::KeyCode.Char { ch: 'A' });
     form.edit(ktui::KeyCode.Tab);
@@ -193,8 +193,8 @@ fn snapshots() {
     for c in "1309" { form.edit(ktui::KeyCode.Char { ch: c }); }
     assert(form.age == 130 && form.first == "A");
     form.edit(ktui::KeyCode.Down);
-    assert(t.draw() { frame => render(frame,form); });
-    assert(ktui::contains_bytes(t.current.render_to_string(),"Age: 129"));
+    assert(t.draw() { frame => render(frame, form); });
+    assert(ktui::contains_bytes(t.current.render_to_string(), "Age: 129"));
     assert(!form.edit(ktui::KeyCode.Enter) && form.submitted);
     print("input and form snapshots passed");
 }
@@ -212,7 +212,7 @@ fn main() {
         var running = true;
         while running {
             let drawn = t.draw() { frame =>
-                if use_form { render(frame,form); } else { render(frame,editor); }
+                if use_form { render(frame, form); } else { render(frame, editor); }
             };
             if !drawn { success = false; break; }
             let event, received = ktui::read_event();

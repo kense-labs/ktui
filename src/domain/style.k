@@ -33,11 +33,11 @@ let REVERSED:    u16 = 64;
 let HIDDEN:      u16 = 128;
 let CROSSED_OUT: u16 = 256;
 
-let UNDER_CURLED: u16 = 512;
+let UNDER_CURLED:      u16 = 512;
 let DOUBLE_UNDERLINED: u16 = 1024;
-let UNDER_DOTTED: u16 = 2048;
-let UNDER_DASHED: u16 = 4096;
-let ALL_UNDERLINES: u16 = UNDERLINED | UNDER_CURLED | DOUBLE_UNDERLINED | UNDER_DOTTED | UNDER_DASHED;
+let UNDER_DOTTED:      u16 = 2048;
+let UNDER_DASHED:      u16 = 4096;
+let ALL_UNDERLINES:    u16 = UNDERLINED | UNDER_CURLED | DOUBLE_UNDERLINED | UNDER_DOTTED | UNDER_DASHED;
 
 struct Style {
     fg:              Color = Color.Reset,
@@ -46,13 +46,13 @@ struct Style {
     add_modifier:    u16   = 0,
     sub_modifier:    u16   = 0,
     // Explicit reset overrides an inherited color. An unset channel inherits.
-    reset_colors:    u8    = 0,
+    reset_colors: u8 = 0,
 }
 
-let RESET_FG: u8 = 1;
-let RESET_BG: u8 = 2;
-let RESET_UNDERLINE: u8 = 4;
-let ALL_MODIFIERS: u16 = BOLD | DIM | ITALIC | ALL_UNDERLINES | SLOW_BLINK | RAPID_BLINK |
+let RESET_FG:        u8  = 1;
+let RESET_BG:        u8  = 2;
+let RESET_UNDERLINE: u8  = 4;
+let ALL_MODIFIERS:   u16 = BOLD | DIM | ITALIC | ALL_UNDERLINES | SLOW_BLINK | RAPID_BLINK |
     REVERSED | HIDDEN | CROSSED_OUT;
 
 fn style() -> Style { Style { .. } }
@@ -81,7 +81,7 @@ fn underline_color(s: Style, color: Color) -> Style {
     return out;
 }
 fn underline(s: Style, color: Color) -> Style {
-    return add_modifier(underline_color(s,color), UNDERLINED);
+    return add_modifier(underline_color(s, color), UNDERLINED);
 }
 fn add_modifier(s: Style, modifier: u16) -> Style {
     var out = s;
@@ -118,7 +118,7 @@ fn remove_modifier(s: Style, modifier: u16) -> Style {
     out.add_modifier &= ~modifier;
     return out;
 }
-fn styled(color: Color) -> Style { fg(style(),color) }
+fn styled(color: Color) -> Style { fg(style(), color) }
 fn on(s: Style, color: Color) -> Style { bg(s, color) }
 fn bold(s: Style) -> Style { add_modifier(s, BOLD) }
 fn dim(s: Style) -> Style { add_modifier(s, DIM) }
@@ -130,13 +130,13 @@ fn patch(base: Style, incoming: Style) -> Style {
     let other = normalize_underlines(incoming);
     var out = normalize_underlines(base);
     if other.fg != Color.Reset || (other.reset_colors & RESET_FG) != 0 {
-        out = fg(out,other.fg);
+        out = fg(out, other.fg);
     }
     if other.bg != Color.Reset || (other.reset_colors & RESET_BG) != 0 {
-        out = bg(out,other.bg);
+        out = bg(out, other.bg);
     }
     if other.underline_color != Color.Reset || (other.reset_colors & RESET_UNDERLINE) != 0 {
-        out = underline_color(out,other.underline_color);
+        out = underline_color(out, other.underline_color);
     }
     out.add_modifier = (out.add_modifier & ~other.sub_modifier) | other.add_modifier;
     out.sub_modifier = (out.sub_modifier & ~other.add_modifier) | other.sub_modifier;

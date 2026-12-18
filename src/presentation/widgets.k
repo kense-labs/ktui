@@ -91,51 +91,51 @@ struct WidgetJob { widget: const WidgetRef&, area: Rect }
 // Use a work list so nesting depth does not consume the call stack. Push
 // children in reverse to retain painter order for overlaps and callbacks.
 fn render_widget_tree<F>(frame: Frame&, root: const WidgetRef&, area: Rect) {
-    var job = WidgetJob { root,area };
+    var job = WidgetJob { root, area };
     var pending: WidgetJob[>..<] = [];
     loop {
         let target = job.area;
         match job.widget {
             Empty => {},
-            String s => frame.render_widget(s.text,target),
-            Slot s => F(s.index,target,frame),
+            String s => frame.render_widget(s.text, target),
+            Slot s => F(s.index, target, frame),
             Stack stack => {
                 assert(stack.children.len == stack.layout.constraints.len);
                 let parts = stack.layout.split(target);
                 for n in stack.children.len {
-                    let i = stack.children.len-1-n;
-                    pending.push(WidgetJob { stack.children[i],parts[i] });
+                    let i = stack.children.len - 1 - n;
+                    pending.push(WidgetJob { stack.children[i], parts[i] });
                 }
             },
             Layers layers => {
                 let inner = target.inner(layers.margin);
                 for n in layers.children.len {
-                    let i = layers.children.len-1-n;
-                    pending.push(WidgetJob { layers.children[i],inner });
+                    let i = layers.children.len - 1 - n;
+                    pending.push(WidgetJob { layers.children[i], inner });
                 }
             },
-            Span w => frame.render_widget(w.value,target),
-            Line w => frame.render_widget(w.value,target),
-            Text w => frame.render_widget(w.value,target),
-            OwnedText w => frame.render_widget(w.value,target),
-            Masked w => frame.render_widget(w.value,target),
-            Paragraph w => frame.render_widget(w.value,target),
-            Block w => frame.render_widget(w.value,target),
-            Clear w => frame.render_widget(w.value,target),
-            Fill w => frame.render_widget(w.value,target),
-            Shadow w => frame.render_widget(w.value,target),
-            List w => frame.render_widget(w.value,target),
-            Table w => frame.render_widget(w.value,target),
-            Scrollbar w => frame.render_widget(w.value,target),
-            Tabs w => frame.render_widget(w.value,target),
-            Gauge w => frame.render_widget(w.value,target),
-            LineGauge w => frame.render_widget(w.value,target),
-            Sparkline w => frame.render_widget(w.value,target),
-            BarChart w => frame.render_widget(w.value,target),
-            Chart w => frame.render_widget(w.value,target),
-            Monthly w => frame.render_widget(w.value,target),
-            RatatuiLogo w => frame.render_widget(w.value,target),
-            RatatuiMascot w => frame.render_widget(w.value,target),
+            Span w => frame.render_widget(w.value, target),
+            Line w => frame.render_widget(w.value, target),
+            Text w => frame.render_widget(w.value, target),
+            OwnedText w => frame.render_widget(w.value, target),
+            Masked w => frame.render_widget(w.value, target),
+            Paragraph w => frame.render_widget(w.value, target),
+            Block w => frame.render_widget(w.value, target),
+            Clear w => frame.render_widget(w.value, target),
+            Fill w => frame.render_widget(w.value, target),
+            Shadow w => frame.render_widget(w.value, target),
+            List w => frame.render_widget(w.value, target),
+            Table w => frame.render_widget(w.value, target),
+            Scrollbar w => frame.render_widget(w.value, target),
+            Tabs w => frame.render_widget(w.value, target),
+            Gauge w => frame.render_widget(w.value, target),
+            LineGauge w => frame.render_widget(w.value, target),
+            Sparkline w => frame.render_widget(w.value, target),
+            BarChart w => frame.render_widget(w.value, target),
+            Chart w => frame.render_widget(w.value, target),
+            Monthly w => frame.render_widget(w.value, target),
+            RatatuiLogo w => frame.render_widget(w.value, target),
+            RatatuiMascot w => frame.render_widget(w.value, target),
         }
         if pending.len == 0 { break; }
         job = pending.pop();
@@ -144,30 +144,30 @@ fn render_widget_tree<F>(frame: Frame&, root: const WidgetRef&, area: Rect) {
 
 // Unbound slots are optional and leave the existing cells untouched.
 fn render_widget(frame: Frame&, widget: WidgetRef, target: Rect) {
-    frame.render_widget_tree(widget,target) { index,area,f => };
+    frame.render_widget_tree(widget, target) { index, area, f => };
 }
 fn render_widget(frame: Frame&, widget: WidgetRef) {
-    frame.render_widget(widget,frame.area());
+    frame.render_widget(widget, frame.area());
 }
 
 fn render_widget_ref<W>(frame: Frame&, widget: const W&, target: Rect) {
-    frame.render_widget(widget,target);
+    frame.render_widget(widget, target);
 }
 
-fn render_stateful_widget_ref<W,S>(frame: Frame&, widget: const W&, state: S&, target: Rect) {
-    frame.render_stateful_widget(widget,state,target);
+fn render_stateful_widget_ref<W, S>(frame: Frame&, widget: const W&, state: S&, target: Rect) {
+    frame.render_stateful_widget(widget, state, target);
 }
 
-fn render_stateful_stack<W,S,F>(frame: Frame&, widgets: const W[:], states: S[:], layout: Layout, area: Rect) {
+fn render_stateful_stack<W, S, F>(frame: Frame&, widgets: const W[:], states: S[:], layout: Layout, area: Rect) {
     assert(widgets.len == states.len && widgets.len == layout.constraints.len);
     let parts = layout.split(area);
-    for widget,i in widgets { F(widget,parts[i],frame.buffer,states[i]); }
+    for widget, i in widgets { F(widget, parts[i], frame.buffer, states[i]); }
 }
 
-fn render_stateful_stack<W,S>(frame: Frame&, widgets: const W[:], states: S[:], layout: Layout, area: Rect) {
+fn render_stateful_stack<W, S>(frame: Frame&, widgets: const W[:], states: S[:], layout: Layout, area: Rect) {
     assert(widgets.len == states.len && widgets.len == layout.constraints.len);
     let parts = layout.split(area);
-    for widget,i in widgets { frame.render_stateful_widget(widget,states[i],parts[i]); }
+    for widget, i in widgets { frame.render_stateful_widget(widget, states[i], parts[i]); }
 }
 
 // A buffer can host the same widgets as a frame. Its temporary frame only
@@ -175,39 +175,39 @@ fn render_stateful_stack<W,S>(frame: Frame&, widgets: const W[:], states: S[:], 
 fn render_widget<W>(buf: Buffer&, widget: const W&, target: Rect) {
     var position = Position { .. };
     var visible = false;
-    var frame = Frame { buffer: buf,cursor_position: position,cursor_visible: visible,.. };
-    frame.render_widget(widget,target);
+    var frame = Frame { buffer: buf, cursor_position: position, cursor_visible: visible, .. };
+    frame.render_widget(widget, target);
 }
 
-fn render_stateful_widget<W,S>(buf: Buffer&, widget: const W&, state: S&, target: Rect) {
+fn render_stateful_widget<W, S>(buf: Buffer&, widget: const W&, state: S&, target: Rect) {
     var position = Position { .. };
     var visible = false;
-    var frame = Frame { buffer: buf,cursor_position: position,cursor_visible: visible,.. };
-    frame.render_stateful_widget(widget,state,target);
+    var frame = Frame { buffer: buf, cursor_position: position, cursor_visible: visible, .. };
+    frame.render_stateful_widget(widget, state, target);
 }
 
-fn render_widget_ref<W,F>(buf: Buffer&, widget: const W&, target: Rect) {
-    F(widget,target,buf);
+fn render_widget_ref<W, F>(buf: Buffer&, widget: const W&, target: Rect) {
+    F(widget, target, buf);
 }
 
-fn render_stateful_widget_ref<W,S,F>(buf: Buffer&, widget: const W&, state: S&, target: Rect) {
-    F(widget,target,buf,state);
+fn render_stateful_widget_ref<W, S, F>(buf: Buffer&, widget: const W&, state: S&, target: Rect) {
+    F(widget, target, buf, state);
 }
 
 fn render_widget_ref<W>(buf: Buffer&, widget: const W&, target: Rect) {
-    buf.render_widget(widget,target);
+    buf.render_widget(widget, target);
 }
 
-fn render_stateful_widget_ref<W,S>(buf: Buffer&, widget: const W&, state: S&, target: Rect) {
-    buf.render_stateful_widget(widget,state,target);
+fn render_stateful_widget_ref<W, S>(buf: Buffer&, widget: const W&, state: S&, target: Rect) {
+    buf.render_stateful_widget(widget, state, target);
 }
 
 // String literals are already borrowed slices, not references to a value.
 fn render_widget_ref(frame: Frame&, text: const u8[:], target: Rect) {
-    frame.buffer.render_widget(text,target);
+    frame.buffer.render_widget(text, target);
 }
 fn render_widget_ref(buf: Buffer&, text: const u8[:], target: Rect) {
-    buf.render_widget(text,target);
+    buf.render_widget(text, target);
 }
 
 fn render_widget(frame: Frame&, mask: Masked, area: Rect) {

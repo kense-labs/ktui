@@ -117,9 +117,9 @@ fn test_infrastructure_edges() {
     assert(!ktui::init_native_with(nt2, ktui::fullscreen_options(), ktui::Position { .. }, true,
         edge_ok_size, edge_ok_cursor, edge_raw_ok, edge_raw_ok, edge_write_fail));
     var nt3 = ktui::Terminal {
-        current: ktui::buffer(ktui::rect(0, 0, 4, 2)),
-        options: ktui::fixed_options(ktui::rect(0, 0, 4, 2)),
-        testing: false, active: true,
+        current:         ktui::buffer(ktui::rect(0, 0, 4, 2)),
+        options:         ktui::fixed_options(ktui::rect(0, 0, 4, 2)),
+        testing:         false, active: true,
         last_known_size: ktui::Size { width: 10, height: 4 }, ..
     };
     assert(!ktui::clear_with(nt3, edge_write_fail));
@@ -127,9 +127,9 @@ fn test_infrastructure_edges() {
     // Nested parent.visible restoration path.
     var nt4 = ktui::Terminal {
         previous_capture: ktui::InputCapture { managed: true, visible: true, cursor: ktui::Position { x: 1, y: 1 }, .. },
-        current: ktui::buffer(ktui::rect(0, 0, 4, 2)),
-        options: ktui::fixed_options(ktui::rect(0, 0, 4, 2)),
-        testing: false, active: true, ..
+        current:          ktui::buffer(ktui::rect(0, 0, 4, 2)),
+        options:          ktui::fixed_options(ktui::rect(0, 0, 4, 2)),
+        testing:          false, active: true, ..
     };
     nt4.try_restore();
     // session_body + panic + finish_session_outcome.
@@ -240,7 +240,7 @@ fn test_domain_edges() {
     assert(ktui::fixed_hundredths(ktui::length(12), 100) == 1200.0);
     assert(ktui::fixed_hundredths(ktui::fill(), 100) == 0.0);
     let empty_c: ktui::Constraint[0] = [];
-    let empty_s: i64[0] = [];
+    let empty_s: i64[0]              = [];
     assert(!ktui::scaled_peak_certificate(ktui::horizontal(empty_c), empty_s, 0, 1));
     // Heavy fills SpaceAround reserved >= extent (lines 757-759).
     var hf_c: ktui::Constraint[>..] = [ktui::Constraint.Min { value: 1 }];
@@ -262,7 +262,7 @@ fn test_domain_edges() {
     for i in 3 { sh3.push(ktui::LayoutShare { priority: 2, target: 5.0, .. }); }
     let comp_c = [ktui::length(10), ktui::length(10), ktui::fill(1)];
     assert(ktui::solve_secondary(ktui::horizontal(comp_c), ktui::rect(0, 0, 10, 1), sh3, 1, 10, 10, 0).len == 0);
-    var big_c: ktui::Constraint[>..] = [];
+    var big_c:  ktui::Constraint[>..]  = [];
     var big_sh: ktui::LayoutShare[>..] = [];
     for i in 120 { big_c.push(ktui::length(2)); big_sh.push(ktui::LayoutShare { priority: 2, target: 2.0, .. }); }
     assert(ktui::solve_secondary(ktui::horizontal(big_c).with_flex(ktui::Flex.SpaceAround),
@@ -300,7 +300,7 @@ fn test_presentation_edges() {
     let ct = [ktui::raw_line("abcdef"), ktui::raw_line("ghijkl")];
     let blk = ktui::Block {
         positioned_titles: pt, titles: ct, title_alignment: ktui::Alignment.Center,
-        borders: ktui::BORDER_ALL, ..
+        borders:           ktui::BORDER_ALL, ..
     };
     assert(blk.has_title_at(ktui::TitlePosition.Bottom));
     ktui::render_block(blkb, blkb.area, blk);

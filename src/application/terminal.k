@@ -3,18 +3,18 @@ namespace ktui;
 
 // State to restore when a nested terminal exits.
 struct InputCapture {
-    alternate: bool = false,
-    visible: bool = false,
-    cursor: Position = Position { .. },
-    managed: bool = false,
-    mouse:   bool = true,
-    motion:  bool = true,
-    focus:   bool = true,
-    paste:   bool = true,
+    alternate: bool     = false,
+    visible:   bool     = false,
+    cursor:    Position = Position { .. },
+    managed:   bool     = false,
+    mouse:     bool     = true,
+    motion:    bool     = true,
+    focus:     bool     = true,
+    paste:     bool     = true,
 }
 
 root struct Terminal {
-    previous_capture: InputCapture = InputCapture { .. },
+    previous_capture:  InputCapture    = InputCapture { .. },
     current:           Buffer          = Buffer { .. },
     previous:          Buffer          = Buffer { .. },
     output:            u8[>..]         = [],
@@ -28,10 +28,10 @@ root struct Terminal {
     focus_capture:     bool            = false,
     testing:           bool            = false,
     active:            bool            = false,
-    cursor_known: bool = false,
-    last_visible: bool = false,
-    pending_position: Position = Position { .. },
-    pending_visible: bool = false,
+    cursor_known:      bool            = false,
+    last_visible:      bool            = false,
+    pending_position:  Position        = Position { .. },
+    pending_visible:   bool            = false,
     completed_area:    Rect            = Rect { .. },
     frame_count:       u64             = 0,
     clear_requested:   bool            = false,
@@ -165,7 +165,7 @@ fn swap_buffers(t: Terminal&) {
 
 fn complete_frame(t: Terminal&) {
     t.completed_area = if t.is_fixed() { t.current.area } else {
-        rect(0,0,t.last_known_size.width,t.last_known_size.height)
+        rect(0, 0, t.last_known_size.width, t.last_known_size.height)
     };
     t.frame_count++;
 }
