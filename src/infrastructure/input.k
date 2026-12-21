@@ -9,9 +9,9 @@ fn publish_capture(t: const Terminal&) {
     if !t.testing {
         input_capture = InputCapture {
             alternate: t.previous_capture.alternate || t.is_fullscreen(),
-            visible: t.cursor_visible, cursor: t.cursor_position,
-            managed: true, mouse: t.mouse_capture, motion: t.mouse_motion,
-            focus: t.focus_capture, paste: t.paste_capture,
+            visible:   t.cursor_visible, cursor: t.cursor_position,
+            managed:   true, mouse: t.mouse_capture, motion: t.mouse_motion,
+            focus:     t.focus_capture, paste: t.paste_capture,
         };
     }
 }
@@ -101,7 +101,7 @@ fn mouse_button_from_native(value: u32) -> MouseButton {
     }
 }
 
-fn event_from_outcome(outcome: PosixOutcome, width: u16, height: u16, paste: const u8[>..]& ) -> Event.., ReadStatus {
+fn event_from_outcome(outcome: PosixOutcome, width: u16, height: u16, paste: const u8[>..]&) -> Event.., ReadStatus {
     match outcome.kind {
         0 => {
             let out = Event.Key { key: KeyEvent {

@@ -2,7 +2,7 @@
 namespace ktui;
 
 struct Palette {
-    c50: Color,
+    c50:  Color,
     c100: Color,
     c200: Color,
     c300: Color,
@@ -16,7 +16,7 @@ struct Palette {
 }
 
 struct AccentedPalette {
-    c50: Color,
+    c50:  Color,
     c100: Color,
     c200: Color,
     c300: Color,
@@ -33,7 +33,7 @@ struct AccentedPalette {
 }
 
 struct NonAccentedPalette {
-    c50: Color,
+    c50:  Color,
     c100: Color,
     c200: Color,
     c300: Color,
@@ -46,7 +46,7 @@ struct NonAccentedPalette {
 }
 
 let TAILWIND_SLATE = Palette {
-    c50: Color.Rgb { r: 248, g: 250, b: 252 },
+    c50:  Color.Rgb { r: 248, g: 250, b: 252 },
     c100: Color.Rgb { r: 241, g: 245, b: 249 },
     c200: Color.Rgb { r: 226, g: 232, b: 240 },
     c300: Color.Rgb { r: 203, g: 213, b: 225 },
@@ -60,7 +60,7 @@ let TAILWIND_SLATE = Palette {
 };
 
 let TAILWIND_GRAY = Palette {
-    c50: Color.Rgb { r: 249, g: 250, b: 251 },
+    c50:  Color.Rgb { r: 249, g: 250, b: 251 },
     c100: Color.Rgb { r: 243, g: 244, b: 246 },
     c200: Color.Rgb { r: 229, g: 231, b: 235 },
     c300: Color.Rgb { r: 209, g: 213, b: 219 },
@@ -74,7 +74,7 @@ let TAILWIND_GRAY = Palette {
 };
 
 let TAILWIND_ZINC = Palette {
-    c50: Color.Rgb { r: 250, g: 250, b: 250 },
+    c50:  Color.Rgb { r: 250, g: 250, b: 250 },
     c100: Color.Rgb { r: 244, g: 244, b: 245 },
     c200: Color.Rgb { r: 228, g: 228, b: 231 },
     c300: Color.Rgb { r: 212, g: 212, b: 216 },
@@ -88,7 +88,7 @@ let TAILWIND_ZINC = Palette {
 };
 
 let TAILWIND_NEUTRAL = Palette {
-    c50: Color.Rgb { r: 250, g: 250, b: 250 },
+    c50:  Color.Rgb { r: 250, g: 250, b: 250 },
     c100: Color.Rgb { r: 245, g: 245, b: 245 },
     c200: Color.Rgb { r: 229, g: 229, b: 229 },
     c300: Color.Rgb { r: 212, g: 212, b: 212 },
@@ -102,7 +102,7 @@ let TAILWIND_NEUTRAL = Palette {
 };
 
 let TAILWIND_STONE = Palette {
-    c50: Color.Rgb { r: 250, g: 250, b: 249 },
+    c50:  Color.Rgb { r: 250, g: 250, b: 249 },
     c100: Color.Rgb { r: 245, g: 245, b: 244 },
     c200: Color.Rgb { r: 231, g: 229, b: 228 },
     c300: Color.Rgb { r: 214, g: 211, b: 209 },
@@ -116,7 +116,7 @@ let TAILWIND_STONE = Palette {
 };
 
 let TAILWIND_RED = Palette {
-    c50: Color.Rgb { r: 254, g: 242, b: 242 },
+    c50:  Color.Rgb { r: 254, g: 242, b: 242 },
     c100: Color.Rgb { r: 254, g: 226, b: 226 },
     c200: Color.Rgb { r: 254, g: 202, b: 202 },
     c300: Color.Rgb { r: 252, g: 165, b: 165 },
@@ -130,7 +130,7 @@ let TAILWIND_RED = Palette {
 };
 
 let TAILWIND_ORANGE = Palette {
-    c50: Color.Rgb { r: 255, g: 247, b: 237 },
+    c50:  Color.Rgb { r: 255, g: 247, b: 237 },
     c100: Color.Rgb { r: 255, g: 237, b: 213 },
     c200: Color.Rgb { r: 254, g: 215, b: 170 },
     c300: Color.Rgb { r: 253, g: 186, b: 116 },
@@ -144,7 +144,7 @@ let TAILWIND_ORANGE = Palette {
 };
 
 let TAILWIND_AMBER = Palette {
-    c50: Color.Rgb { r: 255, g: 251, b: 235 },
+    c50:  Color.Rgb { r: 255, g: 251, b: 235 },
     c100: Color.Rgb { r: 254, g: 243, b: 199 },
     c200: Color.Rgb { r: 253, g: 230, b: 138 },
     c300: Color.Rgb { r: 252, g: 211, b: 77 },
@@ -158,7 +158,7 @@ let TAILWIND_AMBER = Palette {
 };
 
 let TAILWIND_YELLOW = Palette {
-    c50: Color.Rgb { r: 254, g: 252, b: 232 },
+    c50:  Color.Rgb { r: 254, g: 252, b: 232 },
     c100: Color.Rgb { r: 254, g: 249, b: 195 },
     c200: Color.Rgb { r: 254, g: 240, b: 138 },
     c300: Color.Rgb { r: 253, g: 224, b: 71 },
@@ -172,7 +172,7 @@ let TAILWIND_YELLOW = Palette {
 };
 
 let TAILWIND_LIME = Palette {
-    c50: Color.Rgb { r: 247, g: 254, b: 231 },
+    c50:  Color.Rgb { r: 247, g: 254, b: 231 },
     c100: Color.Rgb { r: 236, g: 252, b: 203 },
     c200: Color.Rgb { r: 217, g: 249, b: 157 },
     c300: Color.Rgb { r: 190, g: 242, b: 100 },
@@ -186,7 +186,7 @@ let TAILWIND_LIME = Palette {
 };
 
 let TAILWIND_GREEN = Palette {
-    c50: Color.Rgb { r: 240, g: 253, b: 244 },
+    c50:  Color.Rgb { r: 240, g: 253, b: 244 },
     c100: Color.Rgb { r: 220, g: 252, b: 231 },
     c200: Color.Rgb { r: 187, g: 247, b: 208 },
     c300: Color.Rgb { r: 134, g: 239, b: 172 },
@@ -200,7 +200,7 @@ let TAILWIND_GREEN = Palette {
 };
 
 let TAILWIND_EMERALD = Palette {
-    c50: Color.Rgb { r: 236, g: 253, b: 245 },
+    c50:  Color.Rgb { r: 236, g: 253, b: 245 },
     c100: Color.Rgb { r: 209, g: 250, b: 229 },
     c200: Color.Rgb { r: 167, g: 243, b: 208 },
     c300: Color.Rgb { r: 110, g: 231, b: 183 },
@@ -214,7 +214,7 @@ let TAILWIND_EMERALD = Palette {
 };
 
 let TAILWIND_TEAL = Palette {
-    c50: Color.Rgb { r: 240, g: 253, b: 250 },
+    c50:  Color.Rgb { r: 240, g: 253, b: 250 },
     c100: Color.Rgb { r: 204, g: 251, b: 241 },
     c200: Color.Rgb { r: 153, g: 246, b: 228 },
     c300: Color.Rgb { r: 94, g: 234, b: 212 },
@@ -228,7 +228,7 @@ let TAILWIND_TEAL = Palette {
 };
 
 let TAILWIND_CYAN = Palette {
-    c50: Color.Rgb { r: 236, g: 254, b: 255 },
+    c50:  Color.Rgb { r: 236, g: 254, b: 255 },
     c100: Color.Rgb { r: 207, g: 250, b: 254 },
     c200: Color.Rgb { r: 165, g: 243, b: 252 },
     c300: Color.Rgb { r: 103, g: 232, b: 249 },
@@ -242,7 +242,7 @@ let TAILWIND_CYAN = Palette {
 };
 
 let TAILWIND_SKY = Palette {
-    c50: Color.Rgb { r: 240, g: 249, b: 255 },
+    c50:  Color.Rgb { r: 240, g: 249, b: 255 },
     c100: Color.Rgb { r: 224, g: 242, b: 254 },
     c200: Color.Rgb { r: 186, g: 230, b: 253 },
     c300: Color.Rgb { r: 125, g: 211, b: 252 },
@@ -256,7 +256,7 @@ let TAILWIND_SKY = Palette {
 };
 
 let TAILWIND_BLUE = Palette {
-    c50: Color.Rgb { r: 239, g: 246, b: 255 },
+    c50:  Color.Rgb { r: 239, g: 246, b: 255 },
     c100: Color.Rgb { r: 219, g: 234, b: 254 },
     c200: Color.Rgb { r: 191, g: 219, b: 254 },
     c300: Color.Rgb { r: 147, g: 197, b: 253 },
@@ -270,7 +270,7 @@ let TAILWIND_BLUE = Palette {
 };
 
 let TAILWIND_INDIGO = Palette {
-    c50: Color.Rgb { r: 238, g: 242, b: 255 },
+    c50:  Color.Rgb { r: 238, g: 242, b: 255 },
     c100: Color.Rgb { r: 224, g: 231, b: 255 },
     c200: Color.Rgb { r: 199, g: 210, b: 254 },
     c300: Color.Rgb { r: 165, g: 180, b: 252 },
@@ -284,7 +284,7 @@ let TAILWIND_INDIGO = Palette {
 };
 
 let TAILWIND_VIOLET = Palette {
-    c50: Color.Rgb { r: 245, g: 243, b: 255 },
+    c50:  Color.Rgb { r: 245, g: 243, b: 255 },
     c100: Color.Rgb { r: 237, g: 233, b: 254 },
     c200: Color.Rgb { r: 221, g: 214, b: 254 },
     c300: Color.Rgb { r: 196, g: 181, b: 253 },
@@ -298,7 +298,7 @@ let TAILWIND_VIOLET = Palette {
 };
 
 let TAILWIND_PURPLE = Palette {
-    c50: Color.Rgb { r: 250, g: 245, b: 255 },
+    c50:  Color.Rgb { r: 250, g: 245, b: 255 },
     c100: Color.Rgb { r: 243, g: 232, b: 255 },
     c200: Color.Rgb { r: 233, g: 213, b: 255 },
     c300: Color.Rgb { r: 216, g: 180, b: 254 },
@@ -312,7 +312,7 @@ let TAILWIND_PURPLE = Palette {
 };
 
 let TAILWIND_FUCHSIA = Palette {
-    c50: Color.Rgb { r: 253, g: 244, b: 255 },
+    c50:  Color.Rgb { r: 253, g: 244, b: 255 },
     c100: Color.Rgb { r: 250, g: 232, b: 255 },
     c200: Color.Rgb { r: 245, g: 208, b: 254 },
     c300: Color.Rgb { r: 240, g: 171, b: 252 },
@@ -326,7 +326,7 @@ let TAILWIND_FUCHSIA = Palette {
 };
 
 let TAILWIND_PINK = Palette {
-    c50: Color.Rgb { r: 253, g: 242, b: 248 },
+    c50:  Color.Rgb { r: 253, g: 242, b: 248 },
     c100: Color.Rgb { r: 252, g: 231, b: 243 },
     c200: Color.Rgb { r: 251, g: 207, b: 232 },
     c300: Color.Rgb { r: 249, g: 168, b: 212 },
@@ -340,7 +340,7 @@ let TAILWIND_PINK = Palette {
 };
 
 let TAILWIND_ROSE = Palette {
-    c50: Color.Rgb { r: 255, g: 241, b: 242 },
+    c50:  Color.Rgb { r: 255, g: 241, b: 242 },
     c100: Color.Rgb { r: 255, g: 228, b: 230 },
     c200: Color.Rgb { r: 254, g: 205, b: 211 },
     c300: Color.Rgb { r: 253, g: 164, b: 175 },
@@ -356,7 +356,7 @@ let TAILWIND_BLACK: Color = Color.Rgb { r: 0, g: 0, b: 0 };
 let TAILWIND_WHITE: Color = Color.Rgb { r: 255, g: 255, b: 255 };
 
 let MATERIAL_RED = AccentedPalette {
-    c50: Color.Rgb { r: 255, g: 235, b: 238 },
+    c50:  Color.Rgb { r: 255, g: 235, b: 238 },
     c100: Color.Rgb { r: 255, g: 205, b: 210 },
     c200: Color.Rgb { r: 239, g: 154, b: 154 },
     c300: Color.Rgb { r: 229, g: 115, b: 115 },
@@ -373,7 +373,7 @@ let MATERIAL_RED = AccentedPalette {
 };
 
 let MATERIAL_PINK = AccentedPalette {
-    c50: Color.Rgb { r: 252, g: 228, b: 236 },
+    c50:  Color.Rgb { r: 252, g: 228, b: 236 },
     c100: Color.Rgb { r: 248, g: 187, b: 208 },
     c200: Color.Rgb { r: 244, g: 143, b: 177 },
     c300: Color.Rgb { r: 240, g: 98, b: 146 },
@@ -390,7 +390,7 @@ let MATERIAL_PINK = AccentedPalette {
 };
 
 let MATERIAL_PURPLE = AccentedPalette {
-    c50: Color.Rgb { r: 243, g: 229, b: 245 },
+    c50:  Color.Rgb { r: 243, g: 229, b: 245 },
     c100: Color.Rgb { r: 225, g: 190, b: 231 },
     c200: Color.Rgb { r: 206, g: 147, b: 216 },
     c300: Color.Rgb { r: 186, g: 104, b: 200 },
@@ -407,7 +407,7 @@ let MATERIAL_PURPLE = AccentedPalette {
 };
 
 let MATERIAL_DEEP_PURPLE = AccentedPalette {
-    c50: Color.Rgb { r: 237, g: 231, b: 246 },
+    c50:  Color.Rgb { r: 237, g: 231, b: 246 },
     c100: Color.Rgb { r: 209, g: 196, b: 233 },
     c200: Color.Rgb { r: 179, g: 157, b: 219 },
     c300: Color.Rgb { r: 149, g: 117, b: 205 },
@@ -424,7 +424,7 @@ let MATERIAL_DEEP_PURPLE = AccentedPalette {
 };
 
 let MATERIAL_INDIGO = AccentedPalette {
-    c50: Color.Rgb { r: 232, g: 234, b: 246 },
+    c50:  Color.Rgb { r: 232, g: 234, b: 246 },
     c100: Color.Rgb { r: 197, g: 202, b: 233 },
     c200: Color.Rgb { r: 159, g: 168, b: 218 },
     c300: Color.Rgb { r: 121, g: 134, b: 203 },
@@ -441,7 +441,7 @@ let MATERIAL_INDIGO = AccentedPalette {
 };
 
 let MATERIAL_BLUE = AccentedPalette {
-    c50: Color.Rgb { r: 227, g: 242, b: 253 },
+    c50:  Color.Rgb { r: 227, g: 242, b: 253 },
     c100: Color.Rgb { r: 187, g: 222, b: 251 },
     c200: Color.Rgb { r: 144, g: 202, b: 249 },
     c300: Color.Rgb { r: 100, g: 181, b: 246 },
@@ -458,7 +458,7 @@ let MATERIAL_BLUE = AccentedPalette {
 };
 
 let MATERIAL_LIGHT_BLUE = AccentedPalette {
-    c50: Color.Rgb { r: 225, g: 245, b: 254 },
+    c50:  Color.Rgb { r: 225, g: 245, b: 254 },
     c100: Color.Rgb { r: 179, g: 229, b: 252 },
     c200: Color.Rgb { r: 129, g: 212, b: 250 },
     c300: Color.Rgb { r: 79, g: 195, b: 247 },
@@ -475,7 +475,7 @@ let MATERIAL_LIGHT_BLUE = AccentedPalette {
 };
 
 let MATERIAL_CYAN = AccentedPalette {
-    c50: Color.Rgb { r: 224, g: 247, b: 250 },
+    c50:  Color.Rgb { r: 224, g: 247, b: 250 },
     c100: Color.Rgb { r: 178, g: 235, b: 242 },
     c200: Color.Rgb { r: 128, g: 222, b: 234 },
     c300: Color.Rgb { r: 77, g: 208, b: 225 },
@@ -492,7 +492,7 @@ let MATERIAL_CYAN = AccentedPalette {
 };
 
 let MATERIAL_TEAL = AccentedPalette {
-    c50: Color.Rgb { r: 224, g: 242, b: 241 },
+    c50:  Color.Rgb { r: 224, g: 242, b: 241 },
     c100: Color.Rgb { r: 178, g: 223, b: 219 },
     c200: Color.Rgb { r: 128, g: 203, b: 196 },
     c300: Color.Rgb { r: 77, g: 182, b: 172 },
@@ -509,7 +509,7 @@ let MATERIAL_TEAL = AccentedPalette {
 };
 
 let MATERIAL_GREEN = AccentedPalette {
-    c50: Color.Rgb { r: 232, g: 245, b: 233 },
+    c50:  Color.Rgb { r: 232, g: 245, b: 233 },
     c100: Color.Rgb { r: 200, g: 230, b: 201 },
     c200: Color.Rgb { r: 165, g: 214, b: 167 },
     c300: Color.Rgb { r: 129, g: 199, b: 132 },
@@ -526,7 +526,7 @@ let MATERIAL_GREEN = AccentedPalette {
 };
 
 let MATERIAL_LIGHT_GREEN = AccentedPalette {
-    c50: Color.Rgb { r: 241, g: 248, b: 233 },
+    c50:  Color.Rgb { r: 241, g: 248, b: 233 },
     c100: Color.Rgb { r: 220, g: 237, b: 200 },
     c200: Color.Rgb { r: 197, g: 225, b: 165 },
     c300: Color.Rgb { r: 174, g: 213, b: 129 },
@@ -543,7 +543,7 @@ let MATERIAL_LIGHT_GREEN = AccentedPalette {
 };
 
 let MATERIAL_LIME = AccentedPalette {
-    c50: Color.Rgb { r: 249, g: 251, b: 231 },
+    c50:  Color.Rgb { r: 249, g: 251, b: 231 },
     c100: Color.Rgb { r: 240, g: 244, b: 195 },
     c200: Color.Rgb { r: 230, g: 238, b: 156 },
     c300: Color.Rgb { r: 220, g: 231, b: 117 },
@@ -560,7 +560,7 @@ let MATERIAL_LIME = AccentedPalette {
 };
 
 let MATERIAL_YELLOW = AccentedPalette {
-    c50: Color.Rgb { r: 255, g: 253, b: 231 },
+    c50:  Color.Rgb { r: 255, g: 253, b: 231 },
     c100: Color.Rgb { r: 255, g: 249, b: 196 },
     c200: Color.Rgb { r: 255, g: 245, b: 157 },
     c300: Color.Rgb { r: 255, g: 241, b: 118 },
@@ -577,7 +577,7 @@ let MATERIAL_YELLOW = AccentedPalette {
 };
 
 let MATERIAL_AMBER = AccentedPalette {
-    c50: Color.Rgb { r: 255, g: 248, b: 225 },
+    c50:  Color.Rgb { r: 255, g: 248, b: 225 },
     c100: Color.Rgb { r: 255, g: 236, b: 179 },
     c200: Color.Rgb { r: 255, g: 224, b: 130 },
     c300: Color.Rgb { r: 255, g: 213, b: 79 },
@@ -594,7 +594,7 @@ let MATERIAL_AMBER = AccentedPalette {
 };
 
 let MATERIAL_ORANGE = AccentedPalette {
-    c50: Color.Rgb { r: 255, g: 243, b: 224 },
+    c50:  Color.Rgb { r: 255, g: 243, b: 224 },
     c100: Color.Rgb { r: 255, g: 224, b: 178 },
     c200: Color.Rgb { r: 255, g: 204, b: 128 },
     c300: Color.Rgb { r: 255, g: 183, b: 77 },
@@ -611,7 +611,7 @@ let MATERIAL_ORANGE = AccentedPalette {
 };
 
 let MATERIAL_DEEP_ORANGE = AccentedPalette {
-    c50: Color.Rgb { r: 251, g: 233, b: 231 },
+    c50:  Color.Rgb { r: 251, g: 233, b: 231 },
     c100: Color.Rgb { r: 255, g: 204, b: 188 },
     c200: Color.Rgb { r: 255, g: 171, b: 145 },
     c300: Color.Rgb { r: 255, g: 138, b: 101 },
@@ -628,7 +628,7 @@ let MATERIAL_DEEP_ORANGE = AccentedPalette {
 };
 
 let MATERIAL_BROWN = NonAccentedPalette {
-    c50: Color.Rgb { r: 239, g: 235, b: 233 },
+    c50:  Color.Rgb { r: 239, g: 235, b: 233 },
     c100: Color.Rgb { r: 215, g: 204, b: 200 },
     c200: Color.Rgb { r: 188, g: 170, b: 164 },
     c300: Color.Rgb { r: 161, g: 136, b: 127 },
@@ -641,7 +641,7 @@ let MATERIAL_BROWN = NonAccentedPalette {
 };
 
 let MATERIAL_GRAY = NonAccentedPalette {
-    c50: Color.Rgb { r: 250, g: 250, b: 250 },
+    c50:  Color.Rgb { r: 250, g: 250, b: 250 },
     c100: Color.Rgb { r: 245, g: 245, b: 245 },
     c200: Color.Rgb { r: 238, g: 238, b: 238 },
     c300: Color.Rgb { r: 224, g: 224, b: 224 },
@@ -654,7 +654,7 @@ let MATERIAL_GRAY = NonAccentedPalette {
 };
 
 let MATERIAL_BLUE_GRAY = NonAccentedPalette {
-    c50: Color.Rgb { r: 236, g: 239, b: 241 },
+    c50:  Color.Rgb { r: 236, g: 239, b: 241 },
     c100: Color.Rgb { r: 207, g: 216, b: 220 },
     c200: Color.Rgb { r: 176, g: 190, b: 197 },
     c300: Color.Rgb { r: 144, g: 164, b: 174 },

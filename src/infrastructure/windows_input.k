@@ -224,9 +224,9 @@ fn win_poll_raw_with<ReadRec, GetSize, NowMs>(s: WinInput&, timeout_ms: i64, mou
         let ch = rec.e & 0xFFFF;
         let flags = rec.f;
         let mods = win_modifiers(flags);
-        var detail: u8 = if key_down { if repeat_count > 1 { 1 } else { 0 } } else { 2 };
-        var code: u32 = 0;
-        var val: u32 = paired_value;
+        var detail: u8  = if key_down { if repeat_count > 1 { 1 } else { 0 } } else { 2 };
+        var code:   u32 = 0;
+        var val:    u32 = paired_value;
         if ch >= 0xDC00 && ch <= 0xDFFF {
             code = 24;
             if val == 0 { val = 0xFFFD; }

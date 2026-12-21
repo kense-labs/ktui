@@ -31,13 +31,13 @@ fn compute_scroll_offset(heights: const i64[:], margins: const i64[:], selected:
     if scroll_padding <= 0 { return offset; }
     if sel - offset < scroll_padding {
         while offset > 0 && sel - offset < scroll_padding {
-            total += heights[offset-1];
-            if offset-1 < margins.len { total += margins[offset-1]; }
+            total += heights[offset - 1];
+            if offset - 1 < margins.len { total += margins[offset - 1]; }
             if total > max_height { break; }
             offset--;
         }
     } else {
-        let bottom = if scroll_padding < count-sel { sel+scroll_padding } else { count-1 };
+        let bottom = if scroll_padding < count - sel { sel + scroll_padding } else { count - 1 };
         total = items_span_height(heights, margins, offset, bottom);
         while offset < sel && total > max_height {
             total -= heights[offset];
@@ -48,8 +48,8 @@ fn compute_scroll_offset(heights: const i64[:], margins: const i64[:], selected:
     return offset;
 }
 
-fn measured_bounds<W,Measure>(items: const W[:], selected: i64, offset: i64, capacity: i64,
-    padding: i64, is_table: bool, partial: bool) -> i64, i64 {
+fn measured_bounds<W, Measure>(items: const W[:], selected: i64, offset: i64, capacity: i64,
+     padding: i64, is_table: bool, partial: bool) -> i64, i64 {
     if items.len == 0 { return 0, 0; }
     assert(selected < items.len);
     let last = items.len - 1;
@@ -73,11 +73,11 @@ fn measured_bounds<W,Measure>(items: const W[:], selected: i64, offset: i64, cap
         for radius in padding {
             if lo == 0 && hi == last { break; }
             if lo > 0 {
-                let h, cost = Measure(items[lo-1]);
+                let h, cost = Measure(items[lo - 1]);
                 total += cost;
             }
             if hi < last {
-                let h, cost = Measure(items[hi+1]);
+                let h, cost = Measure(items[hi + 1]);
                 total += cost;
             }
             if total > capacity { break; }
@@ -94,7 +94,7 @@ fn measured_bounds<W,Measure>(items: const W[:], selected: i64, offset: i64, cap
         first = end;
         used = 0;
         while first > lower {
-            let h, cost = Measure(items[first-1]);
+            let h, cost = Measure(items[first - 1]);
             if used + cost > capacity { break; }
             first--;
             used += cost;
@@ -163,7 +163,7 @@ fn scroll(state: ScrollbarState&, direction: ScrollDirection) {
 // Round value * scale / (a + b) without overflowing at u64::MAX.
 // Compare half-cell boundaries using base 2^32 limbs. Scale fits in u16.
 fn scroll_ratio(value: u64, scale: i64, a: u64, b: u64) -> i64 {
-    return scaled_ratio(value,scale,a,b,1);
+    return scaled_ratio(value, scale, a, b, 1);
 }
 
 // Half-cell comparison for rounding, exact boundary for truncation.
@@ -204,8 +204,8 @@ fn table_column_window(count: i64, offset: i64, selected: i64, width: i64,
     var start = offset;
     if tracking {
         if selected < start { start = selected; }
-        if selected-start >= limit { start = selected-limit+1; }
+        if selected - start >= limit { start = selected - limit + 1; }
     }
-    let length = count-start;
-    return start, if length > limit { start+limit } else { count };
+    let length = count - start;
+    return start, if length > limit { start + limit } else { count };
 }

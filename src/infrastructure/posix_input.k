@@ -6,12 +6,12 @@ extern fn native_raw_generation() -> i64 = "ktui_native_raw_generation";
 extern fn native_raw_size(width: i32&, height: i32&) = "ktui_native_raw_size";
 extern fn native_read_raw(out: u8[:], timeout_ms: i32) -> i32 = "ktui_native_read_raw";
 
-let POSIX_RING_INLINE: i64 = 1024;
-let POSIX_RING_DEFAULT_MAX: i64 = 67108864;
+let POSIX_RING_INLINE:       i64 = 1024;
+let POSIX_RING_DEFAULT_MAX:  i64 = 67108864;
 let POSIX_PASTE_DEFAULT_MAX: i64 = 16777216;
-let POSIX_KEY_PAD: u8 = 4;
-let POSIX_KEY_CAPS: u8 = 8;
-let POSIX_KEY_NUM: u8 = 16;
+let POSIX_KEY_PAD:           u8  = 4;
+let POSIX_KEY_CAPS:          u8  = 8;
+let POSIX_KEY_NUM:           u8  = 16;
 
 enum PosixState { Idle, Esc, Ss3, Csi, X10, Utf8, Paste }
 enum PosixStep { NeedMore, Emitted, Error }
@@ -301,7 +301,7 @@ fn posix_parse_decimal(params: const u8[:], at: i64&, fallback: i64) -> i64 {
 
 fn posix_emit_key(code: u32, value: u32, modifiers: u8, detail: u8) -> PosixOutcome {
     PosixOutcome {
-        status: PosixStep.Emitted, kind: 0, code: code, value: value,
+        status:    PosixStep.Emitted, kind: 0, code: code, value: value,
         modifiers: modifiers, detail: detail, ..
     }
 }
@@ -324,8 +324,8 @@ fn posix_emit_mouse(buttons: i64, px: i64, py: i64, pressed: bool) -> PosixOutco
     if (buttons & 8) != 0 { mods |= 4; }
     if (buttons & 16) != 0 { mods |= 2; }
     let button = buttons & 3;
-    var detail: u8 = 0;
-    var value: u32 = 255;
+    var detail: u8  = 0;
+    var value:  u32 = 255;
     if (buttons & 64) != 0 {
         detail = if button == 0 { 5 } else if button == 1 { 4 } else if button == 2 { 6 } else { 7 };
     } else if (buttons & 32) != 0 {
@@ -434,7 +434,7 @@ fn posix_parse_csi(final: u8, params: const u8[:]) -> PosixOutcome {
         }
     }
     key_detail |= posix_key_state(second);
-    var mapped: u32 = 15;
+    var mapped:    u32 = 15;
     var key_value: u32 = 0;
     if final == 'u' || (final == '~' && first == 27) {
         if final == '~' {

@@ -3,20 +3,20 @@
 namespace ktui;
 
 struct OwnedLine {
-    first: i64,
-    style: Style = Style { .. },
-    alignment: Alignment = Alignment.Left,
-    has_alignment: bool = false,
+    first:         i64,
+    style:         Style     = Style { .. },
+    alignment:     Alignment = Alignment.Left,
+    has_alignment: bool      = false,
 }
 
 struct OwnedSpan { start: i64, end: i64, style: Style }
 
 root struct OwnedText {
-    style: Style = Style { .. },
-    alignment: Alignment = Alignment.Left,
-    lines: OwnedLine[>..] = [],
-    spans: OwnedSpan[>..] = [],
-    bytes: u8[>..] = [],
+    style:     Style          = Style { .. },
+    alignment: Alignment      = Alignment.Left,
+    lines:     OwnedLine[>..] = [],
+    spans:     OwnedSpan[>..] = [],
+    bytes:     u8[>..]        = [],
 }
 
 fn clear(doc: OwnedText&) {
@@ -63,7 +63,7 @@ fn append_owned(text: Text, doc: OwnedText&) {
 
 fn line_end(doc: const OwnedText&, row: i64) -> i64 {
     assert(row >= 0 && row < doc.lines.len);
-    if row+1 < doc.lines.len { doc.lines[row+1].first } else { doc.spans.len }
+    if row + 1 < doc.lines.len { doc.lines[row + 1].first } else { doc.spans.len }
 }
 
 fn line_spans_mut(doc: OwnedText&, row: i64) -> OwnedSpan[:] {
@@ -77,26 +77,26 @@ fn lines_mut(doc: OwnedText&) -> OwnedLine[:] { doc.lines[..] }
 // Row and span indices in the borrowed view start at zero.
 fn with_text_window<F>(doc: const OwnedText&, first: i64, count: i64) {
     let start = if first < 0 { 0 } else if first > doc.lines.len { doc.lines.len } else { first };
-    let available = doc.lines.len-start;
+    let available = doc.lines.len - start;
     let take = if count < 0 { 0 } else if count > available { available } else { count };
-    let stop = start+take;
+    let stop = start + take;
     let base = if start < doc.lines.len { doc.lines[start].first } else { doc.spans.len };
     let end = if stop < doc.lines.len { doc.lines[stop].first } else { doc.spans.len };
     var spans: Span[>..] = [];
     for part in doc.spans[base..end] {
-        spans.push(styled_span(doc.bytes[part.start..part.end],part.style));
+        spans.push(styled_span(doc.bytes[part.start..part.end], part.style));
     }
     var lines: Line[>..] = [];
     for i in start..stop {
         let row = doc.lines[i];
-        lines.push(Line { spans: spans[row.first-base..doc.line_end(i)-base], style: row.style,
+        lines.push(Line { spans: spans[row.first - base..doc.line_end(i) - base], style: row.style,
             alignment: row.alignment, has_alignment: row.has_alignment, .. });
     }
     F(text_from_lines(lines).styled_text(doc.style).aligned_text(doc.alignment));
 }
 
 fn with_text<F>(doc: const OwnedText&) {
-    doc.with_text_window(0,doc.lines.len,F);
+    doc.with_text_window(0, doc.lines.len, F);
 }
 
 // A source view may borrow this document. Finish reading it before
@@ -124,19 +124,19 @@ fn into_owned<T>(source: T, doc: OwnedText&) {
 fn replace_span(doc: OwnedText&, row: i64, column: i64, part: Span) -> bool {
     if row < 0 || row >= doc.lines.len || column < 0 { return false; }
     let first = doc.lines[row].first;
-    if column >= doc.line_end(row)-first { return false; }
-    let index = first+column;
+    if column >= doc.line_end(row) - first { return false; }
+    let index = first + column;
     let old = doc.spans[index];
-    let delta = part.content.len-(old.end-old.start);
+    let delta = part.content.len - (old.end - old.start);
     var next: u8[>..] = [];
     next.append(doc.bytes[..old.start]);
     next.append(part.content);
     next.append(doc.bytes[old.end..]);
-    doc.spans[index] = OwnedSpan { old.start, old.end+delta, part.style };
+    doc.spans[index] = OwnedSpan { old.start, old.end + delta, part.style };
     doc.bytes.clear();
     doc.bytes.append(next);
     if delta != 0 {
-        for i in (index+1)..doc.spans.len {
+        for i in (index + 1)..doc.spans.len {
             doc.spans[i].start += delta;
             doc.spans[i].end += delta;
         }

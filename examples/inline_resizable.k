@@ -3,12 +3,12 @@ import ktui from "..";
 import os;
 
 struct Message {
-    text: const u8[:],
+    text:   const u8[:],
     number: i64 = -1,
 }
 struct App {
-    height: i64 = 6,
-    inserts: i64 = 0,
+    height:   i64          = 6,
+    inserts:  i64          = 0,
     messages: Message[>..] = [],
 }
 
@@ -59,7 +59,7 @@ fn draw_app(t: ktui::Terminal&, app: const App&, elapsed: i64) -> bool {
         frame.render_widget(ktui::styled_span(status, ktui::styled(ktui::Color.Green)), rows[0]);
         frame.render_widget(ktui::spanned_line([
             ktui::styled_span("Controls: ", ktui::styled(ktui::Color.Yellow).bold()),
-            ktui::span("'+' increase | '-' decrease | 'r' reset | 'i' insert | 'q' quit")
+            ktui::span("'+' increase | '-' decrease | 'r' reset | 'i' insert | 'q' quit"),
         ]), rows[1]);
         let count = if rows[2].height < app.messages.len { rows[2].height as i64 } else { app.messages.len };
         for i in count {

@@ -5,143 +5,143 @@ namespace ktui;
 struct LayoutTerm { col: i64, coefficient: f64 }
 struct LayoutRule { first: i64, end: i64, bound: f64, cost: f64, equality: bool }
 root struct LayoutProgram {
-    extent: f64, last: i64,
-    terms: LayoutTerm[>..] = [],
-    rules: LayoutRule[>..] = [],
-    penalties: i64 = 0,
-    compact: bool = false,
-    omitted: bool = false,
+    extent:    f64, last: i64,
+    terms:     LayoutTerm[>..] = [],
+    rules:     LayoutRule[>..] = [],
+    penalties: i64             = 0,
+    compact:   bool            = false,
+    omitted:   bool            = false,
 }
 
 // Coordinates are relative to the area. Boundary 0 is fixed at 0 and the
 // last boundary is fixed at extent. Even intervals are gaps, odd ones panes.
 fn endpoint(p: LayoutProgram&, col: i64, coefficient: f64) -> f64 {
-    if col == p.last { return coefficient*p.extent; }
-    if col > 0 { p.terms.push(LayoutTerm { col,coefficient }); }
+    if col == p.last { return coefficient * p.extent; }
+    if col > 0 { p.terms.push(LayoutTerm { col, coefficient }); }
     return 0.0;
 }
 fn interval(p: LayoutProgram&, edge: i64, scale: f64) -> f64 {
-    let end = p.endpoint(edge+1,scale);
-    let start = p.endpoint(edge,-scale);
-    return end+start;
+    let end = p.endpoint(edge + 1, scale);
+    let start = p.endpoint(edge, -scale);
+    return end + start;
 }
 fn rule(p: LayoutProgram&, first: i64, b: f64, cost: f64, equality: bool) {
-    p.rules.push(LayoutRule { first,p.terms.len,b,cost,equality });
+    p.rules.push(LayoutRule { first, p.terms.len, b, cost, equality });
     if cost > 0.0 { p.penalties++; }
 }
 fn prefer(p: LayoutProgram&, edge: i64, size: f64, cost: f64) {
     let first = p.terms.len;
-    let fixed = p.interval(edge,1.0);
-    p.rule(first,size-fixed,cost,true);
+    let fixed = p.interval(edge, 1.0);
+    p.rule(first, size - fixed, cost, true);
 }
 fn minimum(p: LayoutProgram&, edge: i64, size: f64, cost: f64) {
     let first = p.terms.len;
-    let fixed = p.interval(edge,-1.0);
-    p.rule(first,-size-fixed,cost,false);
+    let fixed = p.interval(edge, -1.0);
+    p.rule(first, -size - fixed, cost, false);
 }
 fn proportional(p: LayoutProgram&, a: i64, b: i64, left: f64, right: f64, cost: f64) {
     let first = p.terms.len;
-    let ca = p.interval(a,left);
-    let cb = p.interval(b,-right);
-    p.rule(first,-ca-cb,cost,true);
+    let ca = p.interval(a, left);
+    let cb = p.interval(b, -right);
+    p.rule(first, -ca - cb, cost, true);
 }
 
 fn flex_rules(p: LayoutProgram&, n: i64, flex: Flex, spacing: f64) {
     let space = 100100100.0;
     let empty = 1001000999.0;
-    let last = 2*n;
+    let last = 2 * n;
     if flex == Flex.SpaceBetween || flex == Flex.SpaceAround || flex == Flex.SpaceEvenly {
         let between = flex == Flex.SpaceBetween;
         let around = flex == Flex.SpaceAround && n > 1;
         let first = if between || around { 1 } else { 0 };
-        for i in first..(n+1-first) {
+        for i in first..(n + 1 - first) {
             if p.compact && i > first { break; }
-            for j in (i+1)..(n+1-first) { p.proportional(2*i,2*j,1.0,1.0,space); }
+            for j in (i + 1)..(n + 1 - first) { p.proportional(2 * i, 2 * j, 1.0, 1.0, space); }
         }
-        if p.compact && n+1-2*first > 2 { p.omitted = true; }
+        if p.compact && n + 1 - 2 * first > 2 { p.omitted = true; }
         if around {
-            p.proportional(2,0,1.0,2.0,space);
-            p.proportional(2,last,1.0,2.0,space);
+            p.proportional(2, 0, 1.0, 2.0, space);
+            p.proportional(2, last, 1.0, 2.0, space);
         }
         let low = if between { 1 } else { 0 };
-        for i in low..(n+1-low) {
-            p.minimum(2*i,spacing,space);
-            p.prefer(2*i,p.extent,10.0);
+        for i in low..(n + 1 - low) {
+            p.minimum(2 * i, spacing, space);
+            p.prefer(2 * i, p.extent, 10.0);
         }
         if between {
-            p.prefer(0,0.0,empty);
-            if n == 1 { p.prefer(last,p.extent,100.0); }
-            else { p.prefer(last,0.0,empty); }
+            p.prefer(0, 0.0, empty);
+            if n == 1 { p.prefer(last, p.extent, 100.0); }
+            else { p.prefer(last, 0.0, empty); }
         }
         return;
     }
-    for i in 1..n { p.prefer(2*i,spacing,space); }
-    if flex == Flex.Legacy || flex == Flex.Start { p.prefer(0,0.0,empty); }
-    else { p.prefer(0,p.extent,100.0); }
-    if flex == Flex.Legacy || flex == Flex.End { p.prefer(last,0.0,empty); }
-    else { p.prefer(last,p.extent,100.0); }
-    if flex == Flex.Center { p.proportional(0,last,1.0,1.0,space); }
+    for i in 1..n { p.prefer(2 * i, spacing, space); }
+    if flex == Flex.Legacy || flex == Flex.Start { p.prefer(0, 0.0, empty); }
+    else { p.prefer(0, p.extent, 100.0); }
+    if flex == Flex.Legacy || flex == Flex.End { p.prefer(last, 0.0, empty); }
+    else { p.prefer(last, p.extent, 100.0); }
+    if flex == Flex.Center { p.proportional(0, last, 1.0, 1.0, space); }
 }
 
 fn segment_rules(p: LayoutProgram&, spec: Layout, spacing: f64) {
     let n = spec.constraints.len;
     let legacy = spec.flex == Flex.Legacy;
-    let basis = p.extent - spacing*(n-1);
+    let basis = p.extent - spacing * (n - 1);
     var weights: f64[>..] = [];
-    for c,i in spec.constraints {
-        let edge = i*2+1;
-        let share = layout_share(c,basis,legacy);
+    for c, i in spec.constraints {
+        let edge = i * 2 + 1;
+        let share = layout_share(c, basis, legacy);
         weights.push(share.weight);
         match c {
             Min m => {
                 // Upstream converts the required minimum to signed i16.
-                if m.value <= 32767 { p.minimum(edge,m.value,100000000.0); }
-                if legacy { p.prefer(edge,m.value,10000.0); }
-                else { p.prefer(edge,p.extent,1000.0); }
+                if m.value <= 32767 { p.minimum(edge, m.value, 100000000.0); }
+                if legacy { p.prefer(edge, m.value, 10000.0); }
+                else { p.prefer(edge, p.extent, 1000.0); }
             },
             Max m => {
                 let first = p.terms.len;
-                let fixed = p.interval(edge,1.0);
-                p.rule(first,m.value-fixed,100000000.0,false);
-                p.prefer(edge,m.value,10000.0);
+                let fixed = p.interval(edge, 1.0);
+                p.rule(first, m.value - fixed, 100000000.0, false);
+                p.prefer(edge, m.value, 10000.0);
             },
-            Length => p.prefer(edge,share.target,10000000.0),
-            Percentage => p.prefer(edge,share.target,1000000.0),
-            Ratio => p.prefer(edge,share.target,100000.0),
-            Fill => p.prefer(edge,p.extent,1000.0),
+            Length => p.prefer(edge, share.target, 10000000.0),
+            Percentage => p.prefer(edge, share.target, 1000000.0),
+            Ratio => p.prefer(edge, share.target, 100000.0),
+            Fill => p.prefer(edge, p.extent, 1000.0),
         }
     }
     var linked = 0;
-    for a,i in weights {
+    for a, i in weights {
         if a == 0.0 { continue; }
         if p.compact && linked > 0 { break; }
-        for j in (i+1)..n {
+        for j in (i + 1)..n {
             if weights[j] <= 0.0 { continue; }
             linked++;
             // Normalize a pair of Fill(0) coefficients before pivoting.
             // The absolute penalty is unchanged, but no tiny pivot has
             // to amplify reduced costs from the much stronger gap rules.
             if a == 0.000001 && weights[j] == a {
-                p.proportional(2*i+1,2*j+1,1.0,1.0,0.0001);
+                p.proportional(2 * i + 1, 2 * j + 1, 1.0, 1.0, 0.0001);
             } else {
-                p.proportional(2*i+1,2*j+1,weights[j],a,100.0);
+                p.proportional(2 * i + 1, 2 * j + 1, weights[j], a, 100.0);
             }
         }
     }
     if p.compact && linked > 1 { p.omitted = true; }
     if !legacy {
-        for i in 1..n { p.proportional(2*i-1,2*i+1,1.0,1.0,1.0); }
+        for i in 1..n { p.proportional(2 * i - 1, 2 * i + 1, 1.0, 1.0, 1.0); }
     }
 }
 
 // A dictionary row is basic = rhs - sum(coefficient * nonbasic).
 // Column zero is the RHS, row zero is the objective to minimize.
 root struct LayoutTableau {
-    stride: i64, height: i64,
-    data: f64[>..] = [],
+    stride:      i64, height: i64,
+    data:        f64[>..] = [],
     active_cols: i64[>..] = [],
-    basic: i64[>..] = [],
-    nonbasic: i64[>..] = [],
+    basic:       i64[>..] = [],
+    nonbasic:    i64[>..] = [],
     // A soft row has slack - penalty = bound - terms. In a basis
     // containing either variable its opposite can only increase cost.
     // Outside the basis their columns are negatives and their reduced
@@ -154,46 +154,46 @@ root struct LayoutTableau {
 }
 fn initialize(t: LayoutTableau&, p: const LayoutProgram&) {
     let cols = t.stride;
-    t.data.resize(cols*t.height,0.0);
+    t.data.resize(cols * t.height, 0.0);
     for j in cols { t.nonbasic.push(j); }
     t.basic.push(0);
-    let slack = p.last+p.penalties;
-    t.opposite.resize(slack+p.rules.len,0);
-    t.reverse_cost.resize(slack+p.rules.len,0.0);
+    let slack = p.last + p.penalties;
+    t.opposite.resize(slack + p.rules.len, 0);
+    t.reverse_cost.resize(slack + p.rules.len, 0.0);
     var penalty = p.last;
-    for r,i in p.rules {
-        let offset = (i+1)*cols;
-        t.basic.push(slack+i);
+    for r, i in p.rules {
+        let offset = (i + 1) * cols;
+        t.basic.push(slack + i);
         // Start feasible at zero. For residual z with z(0) <= 0 use
         // |z| = 2 max(0,z) - z and max(0,-z) = max(0,z) - z.
         let sign = if r.bound < 0.0 { -1.0 } else { 1.0 };
-        t.data[offset] = sign*r.bound;
+        t.data[offset] = sign * r.bound;
         for k in r.first..r.end {
             let term = p.terms[k];
-            let v = term.coefficient*sign;
-            t.data[offset+term.col] += v;
-            if r.equality || sign < 0.0 { t.data[term.col] -= r.cost*v; }
+            let v = term.coefficient * sign;
+            t.data[offset + term.col] += v;
+            if r.equality || sign < 0.0 { t.data[term.col] -= r.cost * v; }
         }
         if r.cost > 0.0 {
-            let cost = if r.equality { 2.0*r.cost } else { r.cost };
-            t.opposite[slack+i] = penalty;
-            t.opposite[penalty] = slack+i;
-            t.reverse_cost[slack+i] = cost;
+            let cost = if r.equality { 2.0 * r.cost } else { r.cost };
+            t.opposite[slack + i] = penalty;
+            t.opposite[penalty] = slack + i;
+            t.reverse_cost[slack + i] = cost;
             penalty++;
         }
     }
 }
 fn pivot(t: LayoutTableau&, row: i64, col: i64) {
     let width = t.stride;
-    let start = row*width;
-    let scale = t.data[start+col];
-    t.data[start+col] = 1.0;
+    let start = row * width;
+    let scale = t.data[start + col];
+    t.data[start + col] = 1.0;
     // Initially almost all coefficients are zero. Only the support of
     // the pivot row can affect any other row during substitution.
     t.active_cols.clear();
     for j in width {
-        if t.data[start+j] != 0.0 {
-            t.data[start+j] /= scale;
+        if t.data[start + j] != 0.0 {
+            t.data[start + j] /= scale;
             t.active_cols.push(j);
         }
     }
@@ -203,15 +203,15 @@ fn pivot(t: LayoutTableau&, row: i64, col: i64) {
     if t.opposite[entering] != 0 { t.reverse_cost[entering] += reduced; }
     for j in t.active_cols {
         let id = if j == col { old } else { t.nonbasic[j] };
-        if t.opposite[id] != 0 { t.reverse_cost[id] += reduced*t.data[start+j]; }
+        if t.opposite[id] != 0 { t.reverse_cost[id] += reduced * t.data[start + j]; }
     }
     for i in t.height {
         if i == row { continue; }
-        let offset = i*width;
-        let weight = t.data[offset+col];
+        let offset = i * width;
+        let weight = t.data[offset + col];
         if weight == 0.0 { continue; }
-        t.data[offset+col] = 0.0;
-        for j in t.active_cols { t.data[offset+j] -= weight*t.data[start+j]; }
+        t.data[offset + col] = 0.0;
+        for j in t.active_cols { t.data[offset + j] -= weight * t.data[start + j]; }
     }
     t.basic[row] = entering;
     t.nonbasic[col] = old;
@@ -220,10 +220,10 @@ fn pivot(t: LayoutTableau&, row: i64, col: i64) {
 // the trailing endpoint, using the same Bland order for both pivots.
 // Penalty and slack ids follow all coordinates in either order.
 fn pivot_rank(id: i64, reverse_limit: i64) -> i64 {
-    if id < reverse_limit { reverse_limit-id } else { id }
+    if id < reverse_limit { reverse_limit - id } else { id }
 }
 fn minimize(t: LayoutTableau&, reverse_limit: i64) -> bool {
-    for step in t.height*10 {
+    for step in t.height * 10 {
         var entering = 0;
         var candidate = 0;
         for j in 1..t.stride {
@@ -233,7 +233,7 @@ fn minimize(t: LayoutTableau&, reverse_limit: i64) -> bool {
                 if t.opposite[id] == 0 || t.reverse_cost[id] >= -0.0000001 { continue; }
                 next = t.opposite[id];
             }
-            if entering == 0 || pivot_rank(next,reverse_limit) < pivot_rank(candidate,reverse_limit) { entering = j; candidate = next; }
+            if entering == 0 || pivot_rank(next, reverse_limit) < pivot_rank(candidate, reverse_limit) { entering = j; candidate = next; }
         }
         if entering == 0 { return true; }
         if candidate != t.nonbasic[entering] {
@@ -241,25 +241,25 @@ fn minimize(t: LayoutTableau&, reverse_limit: i64) -> bool {
             t.reverse_cost[candidate] = t.data[entering];
             t.data[entering] = t.reverse_cost[t.opposite[candidate]];
             for i in 1..t.height {
-                let index = i*t.stride+entering;
+                let index = i * t.stride + entering;
                 t.data[index] = -t.data[index];
             }
         }
         var leaving = 0;
         var limit = 0.0;
         for i in 1..t.height {
-            let offset = i*t.stride;
-            let slope = t.data[offset+entering];
+            let offset = i * t.stride;
+            let slope = t.data[offset + entering];
             if slope <= 0.000000001 { continue; }
-            let ratio = t.data[offset]/slope;
-            if leaving == 0 || ratio < limit-0.000000001 ||
-                (ratio <= limit+0.000000001 && pivot_rank(t.basic[i],reverse_limit) < pivot_rank(t.basic[leaving],reverse_limit)) {
+            let ratio = t.data[offset] / slope;
+            if leaving == 0 || ratio < limit - 0.000000001 ||
+                (ratio <= limit + 0.000000001 && pivot_rank(t.basic[i], reverse_limit) < pivot_rank(t.basic[leaving], reverse_limit)) {
                 leaving = i;
                 limit = ratio;
             }
         }
         if leaving == 0 { return false; }
-        t.pivot(leaving,entering);
+        t.pivot(leaving, entering);
     }
     false
 }
@@ -269,8 +269,8 @@ let LAYOUT_TABLEAU_CELLS = 1048576;
 
 fn pair_count(n: i64, compact: bool) -> i64 {
     if n < 2 { return 0; }
-    if compact { return n-1; }
-    return n*(n-1)/2;
+    if compact { return n - 1; }
+    return n * (n - 1) / 2;
 }
 
 fn fits_layout_tableau(spec: Layout, compact: bool = true) -> bool {
@@ -292,16 +292,16 @@ fn fits_layout_tableau(spec: Layout, compact: bool = true) -> bool {
             _ => {},
         }
     }
-    soft += pair_count(weighted,compact);
-    if !legacy { soft += n-1; }
+    soft += pair_count(weighted, compact);
+    if !legacy { soft += n - 1; }
     match spec.flex {
-        SpaceBetween => { soft += pair_count(n-1,compact) + 2*n; },
-        SpaceAround => { soft += pair_count(n-1,compact) + 2*n+4; },
-        SpaceEvenly => { soft += pair_count(n+1,compact) + 2*n+2; },
-        Center => { soft += n+2; },
-        _ => { soft += n+1; },
+        SpaceBetween => { soft += pair_count(n - 1, compact) + 2 * n; },
+        SpaceAround => { soft += pair_count(n - 1, compact) + 2 * n + 4; },
+        SpaceEvenly => { soft += pair_count(n + 1, compact) + 2 * n + 2; },
+        Center => { soft += n + 2; },
+        _ => { soft += n + 1; },
     }
-    return (2*n+1)*(3*n+1+soft) <= LAYOUT_TABLEAU_CELLS;
+    return (2 * n + 1) * (3 * n + 1 + soft) <= LAYOUT_TABLEAU_CELLS;
 }
 
 // Removing nonnegative pair penalties gives a lower bound. A minimizer
@@ -312,24 +312,24 @@ fn omitted_pairs_satisfied(spec: Layout, coords: const f64[:]) -> bool {
     let n = spec.constraints.len;
     if spec.flex == Flex.SpaceEvenly || spec.flex == Flex.SpaceAround || spec.flex == Flex.SpaceBetween {
         let first = if spec.flex == Flex.SpaceEvenly { 0 } else { 1 };
-        for i in (first+1)..(n+1-first) {
-            let gap = coords[2*i+1]-coords[2*i];
-            for j in (i+1)..(n+1-first) {
-                let delta = gap-(coords[2*j+1]-coords[2*j]);
+        for i in (first + 1)..(n + 1 - first) {
+            let gap = coords[2 * i + 1] - coords[2 * i];
+            for j in (i + 1)..(n + 1 - first) {
+                let delta = gap - (coords[2 * j + 1] - coords[2 * j]);
                 if delta < -0.000000001 || delta > 0.000000001 { return false; }
             }
         }
     }
     var skipped_anchor = false;
-    for c,i in spec.constraints {
-        let a = layout_share(c,0.0,spec.flex == Flex.Legacy).weight;
+    for c, i in spec.constraints {
+        let a = layout_share(c, 0.0, spec.flex == Flex.Legacy).weight;
         if a == 0.0 { continue; }
         if !skipped_anchor { skipped_anchor = true; continue; }
-        let width = coords[2*i+2]-coords[2*i+1];
-        for j in (i+1)..n {
-            let b = layout_share(spec.constraints[j],0.0,spec.flex == Flex.Legacy).weight;
+        let width = coords[2 * i + 2] - coords[2 * i + 1];
+        for j in (i + 1)..n {
+            let b = layout_share(spec.constraints[j], 0.0, spec.flex == Flex.Legacy).weight;
             if b == 0.0 { continue; }
-            let delta = b*width-a*(coords[2*j+2]-coords[2*j+1]);
+            let delta = b * width - a * (coords[2 * j + 2] - coords[2 * j + 1]);
             if delta < -0.000000001 || delta > 0.000000001 { return false; }
         }
     }
@@ -341,20 +341,20 @@ fn omitted_pairs_satisfied(spec: Layout, coords: const f64[:]) -> bool {
 // Each binary step leaves a remainder below total before the next bit.
 fn weighted_prefix(scale: i64, prefix: i64, total: i64) -> i64 {
     if scale == 0 || prefix == 0 { return 0; }
-    if prefix <= 9223372036854775807/scale { return scale*prefix/total; }
+    if prefix <= 9223372036854775807 / scale { return scale * prefix / total; }
     // Split scale into whole pools and a remainder. Below sqrt(i64::MAX)
     // even the largest remainder times prefix fits a signed word.
     if total <= 3037000499 {
-        return scale/total*prefix + (scale%total)*prefix/total;
+        return scale / total * prefix + (scale % total) * prefix / total;
     }
     var bit = 1;
-    while bit <= scale/2 { bit *= 2; }
+    while bit <= scale / 2 { bit *= 2; }
     var value = 0;
     var remainder = 0;
     while bit > 0 {
         remainder *= 2;
         if (scale & bit) != 0 { remainder += prefix; }
-        value = 2*value + remainder/total;
+        value = 2 * value + remainder / total;
         remainder %= total;
         bit /= 2;
     }
@@ -365,11 +365,11 @@ fn fixed_hundredths(c: Constraint, basis: i64) -> f64 {
     match c {
         Ratio r => {
             let den = if r.denominator > 0 { r.denominator as i64 } else { 1 };
-            return (100.0*basis)*(1.0*r.numerator/den);
+            return (100.0 * basis) * (1.0 * r.numerator / den);
         },
-        Percentage p => { return (100.0*basis)*(1.0*p.value/100.0); },
-        Length l => { return 100.0*l.value; },
-        Max m => { return 100.0*m.value; },
+        Percentage p => { return (100.0 * basis) * (1.0 * p.value / 100.0); },
+        Length l => { return 100.0 * l.value; },
+        Max m => { return 100.0 * m.value; },
         _ => { return 0.0; },
     }
 }
@@ -379,23 +379,23 @@ fn fixed_hundredths(c: Constraint, basis: i64) -> f64 {
 // local maximum saves one unit of adjacent variation per lower neighbor.
 // Break equal marginal costs in source order.
 fn ratio_deficit(cs: const Constraint[:], basis: i64) -> i64, f64 {
-    var left = 100.0*basis;
+    var left = 100.0 * basis;
     var previous = 0.0;
     var best = -3;
     var at = 0;
-    for c,i in cs {
-        match c { Ratio => {}, _ => { return 0,0.0; }, }
-        let size = fixed_hundredths(c,basis);
+    for c, i in cs {
+        match c { Ratio => {}, _ => { return 0, 0.0; }, }
+        let size = fixed_hundredths(c, basis);
         left -= size;
         var gain = 0;
         if i > 0 { gain += if size > previous { 1 } else { -1 }; }
-        if i+1 < cs.len {
-            gain += if size > fixed_hundredths(cs[i+1],basis) { 1 } else { -1 };
+        if i + 1 < cs.len {
+            gain += if size > fixed_hundredths(cs[i + 1], basis) { 1 } else { -1 };
         }
         if gain > best && size > 0.0 { best = gain; at = i; }
         previous = size;
     }
-    return at,(if left < 0.0 { left } else { 0.0 });
+    return at, (if left < 0.0 { left } else { 0.0 });
 }
 
 // Fixed targets can leave a fractional amount for alignment or gaps.
@@ -413,15 +413,15 @@ fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit
         Start => {},
         End => { before = 1; },
         Center => { before = 1; total = 2; },
-        SpaceBetween => { stride = 1; total = n-1; },
-        SpaceEvenly => { before = 1; stride = 1; total = n+1; },
-        SpaceAround => { before = 1; stride = 2; total = 2*n; },
+        SpaceBetween => { stride = 1; total = n - 1; },
+        SpaceEvenly => { before = 1; stride = 1; total = n + 1; },
+        SpaceAround => { before = 1; stride = 2; total = 2 * n; },
         // Legacy pins the outer gaps. Prefer the latest weakest
         // target. Exceeding Max costs more than growing Length.
         Legacy => {
             if surplus > 0 {
                 var best = -1;
-                for c,i in spec.constraints {
+                for c, i in spec.constraints {
                     let rank = match c {
                         Ratio => 3, Percentage => 2, Length => 1, Max => 0, _ => -1,
                     };
@@ -435,27 +435,27 @@ fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit
     // order Ratatui evaluates the ratio coefficient in binary64 and
     // accumulates hundredths. Consult it only at exact half-hundredths
     // that separate two cells. Keep all feasibility decisions integral.
-    let anchored = spec.ties == LayoutTies.Ratatui && spec.flex == Flex.Start && unit%200 == 0;
+    let anchored = spec.ties == LayoutTies.Ratatui && spec.flex == Flex.Start && unit % 200 == 0;
     // A cell transition at 99/200 needs a denominator divisible by
     // 200. Distributed gaps contribute their own denominator.
     let project = n >= 2 && n <= 12 && spec.ties == LayoutTies.Ratatui &&
         ((anchored && gap != 0) || spec.flex == Flex.End || spec.flex == Flex.Center ||
-         distributed_gaps(spec.flex)) && (unit%200)*total%200 == 0;
+         distributed_gaps(spec.flex)) && (unit % 200) * total % 200 == 0;
     var ties: i64[>..] = [];
     var reduction = 0.0;
     var from_index = 0;
     if anchored && !project && surplus == 0 {
-        let at,loss = ratio_deficit(spec.constraints,basis);
+        let at, loss = ratio_deficit(spec.constraints, basis);
         from_index = at;
         reduction = loss;
     }
     var cursor = 0.0;
     var next = 0;
-    var offset = edge*unit;
-    for c,i in spec.constraints {
-        let prefix = before+i*stride;
-        let scaled = weighted_prefix(200*surplus,prefix,total);
-        if gap < 0 && offset+scaled/200 < 0 {
+    var offset = edge * unit;
+    for c, i in spec.constraints {
+        let prefix = before + i * stride;
+        let scaled = weighted_prefix(200 * surplus, prefix, total);
+        if gap < 0 && offset + scaled / 200 < 0 {
             panes.clear();
             return panes;
         }
@@ -463,35 +463,35 @@ fn project_fixed_targets(spec: Layout, area: Rect, extent: i64, basis: i64, unit
         // Test divisibility before projecting either edge independently.
         // A trailing zero target in a distributed layout is one anchor.
         // Keep its rational position even if both binary64 edges drift.
-        let num,den = target_fraction(c,basis);
-        let exact = project && (num != 0 || i+1 < n || !distributed_gaps(spec.flex)) &&
-            (200*surplus%total)*prefix%total == 0;
-        if exact && (200*offset+scaled)%(200*unit) == 99*unit { ties.push(2*i); }
-        let start = if anchored { next } else { (200*offset+scaled+101*unit)/(200*unit) };
-        offset += num*(unit/den);
+        let num, den = target_fraction(c, basis);
+        let exact = project && (num != 0 || i + 1 < n || !distributed_gaps(spec.flex)) &&
+            (200 * surplus % total) * prefix % total == 0;
+        if exact && (200 * offset + scaled) % (200 * unit) == 99 * unit { ties.push(2 * i); }
+        let start = if anchored { next } else { (200 * offset + scaled + 101 * unit) / (200 * unit) };
+        offset += num * (unit / den);
         if i == grow { offset += surplus; }
-        if gap < 0 && offset+surplus-weighted_prefix(surplus,total-prefix,total) > extent*unit {
+        if gap < 0 && offset + surplus - weighted_prefix(surplus, total - prefix, total) > extent * unit {
             panes.clear();
             return panes;
         }
-        var end = (200*offset+scaled+101*unit)/(200*unit);
+        var end = (200 * offset + scaled + 101 * unit) / (200 * unit);
         if project {
-            if exact && (200*offset+scaled)%(200*unit) == 99*unit { ties.push(2*i+1); }
-            next = end+gap;
+            if exact && (200 * offset + scaled) % (200 * unit) == 99 * unit { ties.push(2 * i + 1); }
+            next = end + gap;
         } else if anchored {
-            cursor += fixed_hundredths(c,basis);
-            if offset%unit == 99*(unit/200) {
-                let boundary = if i >= from_index { cursor+reduction } else { cursor };
-                let rounded = ((boundary+0.5) as! i64 + 50)/100;
-                if rounded == end-1 { end = rounded; }
+            cursor += fixed_hundredths(c, basis);
+            if offset % unit == 99 * (unit / 200) {
+                let boundary = if i >= from_index { cursor + reduction } else { cursor };
+                let rounded = ((boundary + 0.5) as! i64 + 50) / 100;
+                if rounded == end - 1 { end = rounded; }
             }
-            next = end+gap;
-            cursor += 100.0*gap;
+            next = end + gap;
+            cursor += 100.0 * gap;
         }
-        panes.push(layout_rect(area,axis,start,end));
-        offset += gap*unit;
+        panes.push(layout_rect(area, axis, start, end));
+        offset += gap * unit;
     }
-    if ties.len > 0 { between_ties(spec,area,extent,spacing,ties,panes); }
+    if ties.len > 0 { between_ties(spec, area, extent, spacing, ties, panes); }
     return panes;
 }
 
@@ -504,10 +504,10 @@ fn solve_fitting_fills(spec: Layout, area: Rect, extent: i64, spacing: i64) -> R
     let around = spec.flex == Flex.SpaceAround;
     let even = spec.flex == Flex.SpaceEvenly;
     let edge = if spacing > 0 && (around || even) { spacing } else { 0 };
-    let gap = if around { 2*edge } else if even { edge } else { spacing };
-    let budget = extent-2*edge-(n-1)*gap;
+    let gap = if around { 2 * edge } else if even { edge } else { spacing };
+    let budget = extent - 2 * edge - (n - 1) * gap;
     if budget <= 0 { return panes; }
-    let basis = extent-(n-1)*spacing;
+    let basis = extent - (n - 1) * spacing;
     var unit = 1;
     var fixed = 0;
     var weight = 0;
@@ -525,71 +525,71 @@ fn solve_fitting_fills(spec: Layout, area: Rect, extent: i64, spacing: i64) -> R
             },
             _ => {
                 if n > 32768 && spacing != 0 { return panes; }
-                let num,den = target_fraction(c,basis);
-                let multiple = if den == 1 { 1 } else { den/layout_gcd(unit,den) };
+                let num, den = target_fraction(c, basis);
+                let multiple = if den == 1 { 1 } else { den / layout_gcd(unit, den) };
                 // The basis bounds both the pane budget and every fixed
                 // target, including overlap. Allow large common denominators
                 // while reserving room for two scaled terms and rounding.
                 if multiple > 1 {
-                    let limit = 9223372036854775807/(400*basis+101);
-                    if multiple > limit/unit { return panes; }
+                    let limit = 9223372036854775807 / (400 * basis + 101);
+                    if multiple > limit / unit { return panes; }
                     unit *= multiple;
                 }
-                fixed = fixed*multiple + num*(unit/den);
-                if fixed > budget*unit { return panes; }
+                fixed = fixed * multiple + num * (unit / den);
+                if fixed > budget * unit { return panes; }
             },
         }
     }
     if weight == 0 && zeros == 0 {
-        return project_fixed_targets(spec,area,extent,basis,unit,budget*unit-fixed,edge,gap,spacing);
+        return project_fixed_targets(spec, area, extent, basis, unit, budget * unit - fixed, edge, gap, spacing);
     }
-    if fixed == budget*unit { return panes; }
+    if fixed == budget * unit { return panes; }
     // A pool consisting only of Fill(0) next to fixed anchors can
     // trade proportionality for lower variation across the anchors.
     if weight == 0 && zeros != n { return panes; }
     let factor = if zeros > 0 { 1000000 } else { 1 };
-    let total = weight*factor+zeros;
-    let pool = budget*unit-fixed;
+    let total = weight * factor + zeros;
+    let pool = budget * unit - fixed;
     if minimum > budget { return panes; }
-    if minimum > 0 && weighted_prefix(pool,factor,total) < minimum*unit { return panes; }
+    if minimum > 0 && weighted_prefix(pool, factor, total) < minimum * unit { return panes; }
 
     var ties: i64[>..] = [];
     var prefix = 0;
     var start = edge;
-    var offset = edge*unit;
-    for c,i in spec.constraints {
+    var offset = edge * unit;
+    for c, i in spec.constraints {
         match c {
-            Fill f => { prefix += if f.weight == 0 { 1 } else { f.weight*factor }; },
+            Fill f => { prefix += if f.weight == 0 { 1 } else { f.weight * factor }; },
             Min => { prefix += factor; },
             _ => {
-                let num,den = target_fraction(c,basis);
-                offset += num*(unit/den);
+                let num, den = target_fraction(c, basis);
+                offset += num * (unit / den);
             },
         }
         // With overlap the relaxed solution must fit before rounding.
         // Use the complementary prefix for a ceiling without multiplication.
-        let scaled = weighted_prefix(pool*200,prefix,total);
+        let scaled = weighted_prefix(pool * 200, prefix, total);
         if gap < 0 {
-            if offset+pool-weighted_prefix(pool,total-prefix,total) > extent*unit ||
-                (i+1 < n && offset+scaled/200+gap*unit < 0) {
+            if offset + pool - weighted_prefix(pool, total - prefix, total) > extent * unit ||
+                (i + 1 < n && offset + scaled / 200 + gap * unit < 0) {
                 panes.clear();
                 return panes;
             }
         }
         // Round first to hundredths and then cells. The transition
         // occurs at 99/200, so flooring the scaled prefix is exact.
-        let projected = offset*200+scaled+101*unit;
-        let end = projected/(200*unit);
-        if spec.ties == LayoutTies.Ratatui && spec.flex == Flex.SpaceBetween && n <= 12 && i+1 < n &&
-            projected%(200*unit) == 0 && scaled+weighted_prefix(pool*200,total-prefix,total) == pool*200 {
-            ties.push(2*i+1);
-            ties.push(2*i+2);
+        let projected = offset * 200 + scaled + 101 * unit;
+        let end = projected / (200 * unit);
+        if spec.ties == LayoutTies.Ratatui && spec.flex == Flex.SpaceBetween && n <= 12 && i + 1 < n &&
+            projected % (200 * unit) == 0 && scaled + weighted_prefix(pool * 200, total - prefix, total) == pool * 200 {
+            ties.push(2 * i + 1);
+            ties.push(2 * i + 2);
         }
-        panes.push(layout_rect(area,spec.direction == Direction.Horizontal,start,end));
-        start = end+gap;
-        offset += gap*unit;
+        panes.push(layout_rect(area, spec.direction == Direction.Horizontal, start, end));
+        start = end + gap;
+        offset += gap * unit;
     }
-    if ties.len > 0 { between_ties(spec,area,extent,spacing,ties,panes); }
+    if ties.len > 0 { between_ties(spec, area, extent, spacing, ties, panes); }
     return panes;
 }
 
@@ -603,58 +603,58 @@ fn solve_mixed_fills(spec: Layout, area: Rect, extent: i64, spacing: i64,
     let n = spec.constraints.len;
     let around = spec.flex == Flex.SpaceAround;
     let even = spec.flex == Flex.SpaceEvenly;
-    let basis = extent-spacing*(n-1);
-    let budget = basis - (if around { spacing } else if even { 2*spacing } else { 0 });
+    let basis = extent - spacing * (n - 1);
+    let budget = basis - (if around { spacing } else if even { 2 * spacing } else { 0 });
     if budget <= 0 { return panes; }
     if weight <= 1000000 || (spacing > 0 && n > 32768) {
-        return solve_conflict(spec,area,extent,spacing);
+        return solve_conflict(spec, area, extent, spacing);
     }
     let factor = if zeros == 0 { 1 } else { 1000000 };
-    let total = weight*factor+zeros;
-    let pool_price = 1000.0 + 100000000.0*minima*factor/total;
+    let total = weight * factor + zeros;
+    let pool_price = 1000.0 + 100000000.0 * minima * factor / total;
     var unit = 1;
     for c in spec.constraints {
-        let _,den = target_fraction(c,basis);
-        let multiple = den/layout_gcd(unit,den);
-        if multiple > 1000000/unit { return solve_conflict(spec,area,extent,spacing); }
+        let _, den = target_fraction(c, basis);
+        let multiple = den / layout_gcd(unit, den);
+        if multiple > 1000000 / unit { return solve_conflict(spec, area, extent, spacing); }
         unit *= multiple;
     }
-    let prices = [10000000.0,1000000.0,100000.0,10000.0,10.0+100100100.0/n,pool_price];
-    var limits = [0,0,0,0,0,0];
-    var counts = [0,0,0,0,0,0];
+    let prices = [10000000.0, 1000000.0, 100000.0, 10000.0, 10.0 + 100100100.0 / n, pool_price];
+    var limits = [0, 0, 0, 0, 0, 0];
+    var counts = [0, 0, 0, 0, 0, 0];
     fn target(c: Constraint) -> i64, i64 {
         let rank = match c {
             Length => 0, Percentage => 1, Ratio => 2, Max => 3, _ => 5,
         };
         if rank == 5 {
-            return rank,match c {
-                Fill f => if f.weight == 0 { 1 } else { f.weight*factor },
+            return rank, match c {
+                Fill f => if f.weight == 0 { 1 } else { f.weight * factor },
                 _ => factor,
             };
         }
-        let num,den = target_fraction(c,basis);
-        return rank,num*(unit/den);
+        let num, den = target_fraction(c, basis);
+        return rank, num * (unit / den);
     }
     for c in spec.constraints {
-        let rank,size = target(c);
+        let rank, size = target(c);
         if rank < 5 && size > 0 { limits[rank] += size; counts[rank]++; }
     }
-    if around { limits[4] = n*spacing*unit; }
-    limits[5] = budget*unit;
-    var allocation = [0,0,0,0,0,0];
-    var left = budget*unit;
+    if around { limits[4] = n * spacing * unit; }
+    limits[5] = budget * unit;
+    var allocation = [0, 0, 0, 0, 0, 0];
+    var left = budget * unit;
     while left > 0 {
         var best = 5;
         for rank in 5 {
             if limits[rank] > 0 && prices[rank] > prices[best] { best = rank; }
         }
         for rank in 6 {
-            if rank != best && limits[rank] > 0 && prices[rank]+4.0 >= prices[best] {
-                return solve_conflict(spec,area,extent,spacing);
+            if rank != best && limits[rank] > 0 && prices[rank] + 4.0 >= prices[best] {
+                return solve_conflict(spec, area, extent, spacing);
             }
         }
         if left < limits[best] && counts[best] > 1 {
-            return solve_conflict(spec,area,extent,spacing);
+            return solve_conflict(spec, area, extent, spacing);
         }
         let take = if left < limits[best] { left } else { limits[best] };
         allocation[best] = take;
@@ -662,24 +662,24 @@ fn solve_mixed_fills(spec: Layout, area: Rect, extent: i64, spacing: i64,
         left -= take;
     }
     let pool = allocation[5];
-    let space = n*spacing*unit+allocation[4];
+    let space = n * spacing * unit + allocation[4];
     var fixed = 0;
     var prefix = 0;
     fn boundary(i: i64) -> i64 {
         // Partial SpaceAround gaps only occur with an empty pool.
         // Otherwise each gap offset is an exact multiple of half a cell.
-        let scaled = fixed*200+weighted_prefix(pool*200,prefix,total);
-        let offset = if around { (2*i+1)*space*100 }
-                     else { (i+(if even { 1 } else { 0 }))*spacing*unit*200*n };
-        let hundredths = (scaled*n+offset+unit*n)/(2*unit*n);
-        return (hundredths+50)/100;
+        let scaled = fixed * 200 + weighted_prefix(pool * 200, prefix, total);
+        let offset = if around { (2 * i + 1) * space * 100 }
+                     else { (i + (if even { 1 } else { 0 })) * spacing * unit * 200 * n };
+        let hundredths = (scaled * n + offset + unit * n) / (2 * unit * n);
+        return (hundredths + 50) / 100;
     }
-    for c,i in spec.constraints {
+    for c, i in spec.constraints {
         let start = boundary(i);
-        let rank,size = target(c);
+        let rank, size = target(c);
         if rank == 5 { prefix += size; }
         else { fixed += if size < allocation[rank] { size } else { allocation[rank] }; }
-        panes.push(layout_rect(area,spec.direction == Direction.Horizontal,start,boundary(i)));
+        panes.push(layout_rect(area, spec.direction == Direction.Horizontal, start, boundary(i)));
     }
     return panes;
 }
@@ -700,7 +700,7 @@ fn solve_heavy_fills(spec: Layout, area: Rect, extent: i64, spacing: i64) -> Rec
     var index = -1;
     var mixed = false;
     var zeros = 0;
-    for c,i in spec.constraints {
+    for c, i in spec.constraints {
         var weight = 1;
         match c {
             Min m => {
@@ -713,7 +713,7 @@ fn solve_heavy_fills(spec: Layout, area: Rect, extent: i64, spacing: i64) -> Rec
             _ => { mixed = true; continue; },
         }
         if previous > 0 {
-            variation += if weight > previous { weight-previous } else { previous-weight };
+            variation += if weight > previous { weight - previous } else { previous - weight };
         }
         total += weight;
         previous = weight;
@@ -723,48 +723,48 @@ fn solve_heavy_fills(spec: Layout, area: Rect, extent: i64, spacing: i64) -> Rec
         // Below 900000 the Min price still exceeds Length even after
         // the proportional discount. Above it a fixed target can win.
         if total < 900000 { return empty; }
-        return solve_mixed_fills(spec,area,extent,spacing,total,zeros,minima);
+        return solve_mixed_fills(spec, area, extent, spacing, total, zeros, minima);
     }
     let n = spec.constraints.len;
     let around = spec.flex == Flex.SpaceAround;
     let even = spec.flex == Flex.SpaceEvenly;
     // At equality the two slopes cancel. Adjacent widths decide the
     // split, so keep every penalty in the bounded solver.
-    if total == 1000000 { return solve_conflict(spec,area,extent,spacing); }
+    if total == 1000000 { return solve_conflict(spec, area, extent, spacing); }
     if total < 1000000 {
         // Below the proportional threshold a single Min absorbs the
         // budget until satisfied. Its Fill neighbours reduce the gain
         // of shrinking SpaceAround gaps even while they have zero size.
         if !around || spacing == 0 || minima != 1 { return empty; }
-        let degree = if index == 0 || index == n-1 { 1 } else { 2 };
-        let gain = 100000000 - 100*(total-1) + 990 - degree;
-        if gain*n >= 100100100 || extent >= 2*n*spacing+minimum { return empty; }
-        let budget = if extent > 2*n*spacing { extent-2*n*spacing } else { 0 };
+        let degree = if index == 0 || index == n - 1 { 1 } else { 2 };
+        let gain = 100000000 - 100 * (total - 1) + 990 - degree;
+        if gain * n >= 100100100 || extent >= 2 * n * spacing + minimum { return empty; }
+        let budget = if extent > 2 * n * spacing { extent - 2 * n * spacing } else { 0 };
         var sizes: i64[>..] = [];
-        sizes.resize(n,0);
+        sizes.resize(n, 0);
         sizes[index] = budget;
-        return project_around(spec,area,sizes,extent-budget,0);
+        return project_around(spec, area, sizes, extent - budget, 0);
     }
     var gap = spacing;
     if around {
         // Each Min gets B/W < 1, so its marginal benefit is constant.
         // Reducing the outer half-gaps costs 100100100/n per column.
-        let benefit = 990*total + 100000000*minima - variation;
-        if benefit*n <= 100100100*total { gap *= 2; }
+        let benefit = 990 * total + 100000000 * minima - variation;
+        if benefit * n <= 100100100 * total { gap *= 2; }
     }
-    let reserved = gap*(if around { n } else if even { n+1 } else { n-1 });
+    let reserved = gap * (if around { n } else if even { n + 1 } else { n - 1 });
     if around && reserved >= extent {
         var zeros: i64[>..] = [];
-        zeros.resize(n,0);
-        return project_around(spec,area,zeros,extent,0);
+        zeros.resize(n, 0);
+        return project_around(spec, area, zeros, extent, 0);
     }
     if reserved >= extent { return empty; }
     var sizes: i64[>..] = [];
     for c in spec.constraints {
         let weight = match c { Fill f => f.weight as i64, _ => 1, };
-        sizes.push((extent-reserved)*weight);
+        sizes.push((extent - reserved) * weight);
     }
-    return project_scaled(spec,area,sizes,total,gap,if even { gap } else { 0 },around);
+    return project_scaled(spec, area, sizes, total, gap, if even { gap } else { 0 }, around);
 }
 
 // At zero width each Fill contributes at most 100*weight to the
@@ -785,7 +785,7 @@ fn secondary_weight(c: Constraint) -> i64 {
 // slopes of |width[i]-width[i+1]| and require a common marginal cost on every
 // shortened pane. A tie permits any slope in [-1,1].
 fn peak_certificate(spec: Layout, sizes: const i64[:], marginal: i64) -> bool {
-    scaled_peak_certificate(spec,sizes,marginal,1)
+    scaled_peak_certificate(spec, sizes, marginal, 1)
 }
 
 // An unequal pair fixes the slope of its absolute difference. At
@@ -799,25 +799,25 @@ fn edge_slopes(low: i64, high: i64, a: i64, b: i64, den: i64) -> i64, i64 {
 // Widths and slopes share one denominator. Only the final partially
 // lowered group can be fractional.
 fn scaled_peak_certificate(spec: Layout, sizes: const i64[:], marginal: i64, den: i64) -> bool {
-    if sizes.len != spec.constraints.len || den < 1 || den > 65535 || marginal < -2*den || marginal > 2*den { return false; }
+    if sizes.len != spec.constraints.len || den < 1 || den > 65535 || marginal < -2 * den || marginal > 2 * den { return false; }
     var fill_weight = 0;
     var has_minimum = false;
     var low = 0;
     var high = 0;
-    for c,i in spec.constraints {
+    for c, i in spec.constraints {
         match c {
             Length l => {
-                if sizes[i] < 0 || sizes[i] > l.value*den { return false; }
+                if sizes[i] < 0 || sizes[i] > l.value * den { return false; }
                 // right slope - left slope equals marginal below target,
                 // and is at most marginal at a target's absolute-value kink.
-                low = if sizes[i] < l.value*den { low+marginal } else { -den };
+                low = if sizes[i] < l.value * den { low + marginal } else { -den };
                 // At zero the nonnegative-width constraint permits a
                 // larger slope difference (no further shrinking).
-                high = if sizes[i] == 0 { den } else { high+marginal };
+                high = if sizes[i] == 0 { den } else { high + marginal };
             },
             Min m => {
                 has_minimum = true;
-                if m.value > 32767 || sizes[i] != m.value*den { return false; }
+                if m.value > 32767 || sizes[i] != m.value * den { return false; }
                 low = -den;
                 high = den;
             },
@@ -831,8 +831,8 @@ fn scaled_peak_certificate(spec: Layout, sizes: const i64[:], marginal: i64, den
                 high = den;
             },
         }
-        if i+1 == sizes.len { return low <= 0 && high >= 0 && (!has_minimum || fill_weight <= MAX_SECONDARY_WEIGHT); }
-        let lower,upper = edge_slopes(low,high,sizes[i],sizes[i+1],den);
+        if i + 1 == sizes.len { return low <= 0 && high >= 0 && (!has_minimum || fill_weight <= MAX_SECONDARY_WEIGHT); }
+        let lower, upper = edge_slopes(low, high, sizes[i], sizes[i + 1], den);
         low = lower;
         high = upper;
         if low > high { return false; }
@@ -851,22 +851,22 @@ struct LengthLevel { end: i64, cap: i64 }
 // span. For cost +/-1 the key is twice the span, for +/-2 it is the span.
 let SMALL_RUNS = 16;
 root struct LengthQueue {
-    runs: LengthRun[>..] = [],
-    negative: i64[>..] = [],
-    neutral: i64 = -1,
-    positive: i64[>..] = [],
+    runs:     LengthRun[>..] = [],
+    negative: i64[>..]       = [],
+    neutral:  i64            = -1,
+    positive: i64[>..]       = [],
 }
 
 fn bucket_run(queue: LengthQueue&, index: i64) {
     let r = queue.runs[index];
-    let span = r.end-r.start;
-    let key = if r.cost == 1 || r.cost == -1 { 2*span } else { span };
+    let span = r.end - r.start;
+    let key = if r.cost == 1 || r.cost == -1 { 2 * span } else { span };
     if r.cost < 0 {
-        if queue.negative.len <= key { queue.negative.resize(key+1,-1); }
+        if queue.negative.len <= key { queue.negative.resize(key + 1, -1); }
         queue.runs[index].next = queue.negative[key];
         queue.negative[key] = index;
     } else if r.cost > 0 {
-        if queue.positive.len <= key { queue.positive.resize(key+1,-1); }
+        if queue.positive.len <= key { queue.positive.resize(key + 1, -1); }
         queue.runs[index].next = queue.positive[key];
         queue.positive[key] = index;
     } else {
@@ -883,7 +883,7 @@ fn record_run(queue: LengthQueue&, start: i64, end: i64,
     while low < top {
         var high = top;
         var cost = 0;
-        for neighbor in [before,after] {
+        for neighbor in [before, after] {
             if neighbor < 0 { continue; }
             if neighbor > low {
                 cost--;
@@ -891,7 +891,7 @@ fn record_run(queue: LengthQueue&, start: i64, end: i64,
             } else { cost++; }
         }
         let index = queue.runs.len;
-        queue.runs.push(LengthRun { start,end,high-low,cost,-1 });
+        queue.runs.push(LengthRun { start, end, high - low, cost, -1 });
         if index == SMALL_RUNS {
             for j in 0..SMALL_RUNS { queue.bucket_run(j); }
         }
@@ -913,7 +913,7 @@ fn order_small_runs(runs: LengthRun[:], trailing_zero: bool) -> i64 {
         var next = head;
         while next >= 0 {
             let other = runs[next];
-            let diff = run.cost*(other.end-other.start) - other.cost*(run.end-run.start);
+            let diff = run.cost * (other.end - other.start) - other.cost * (run.end - run.start);
             if diff < 0 || (diff == 0 && (run.cost < 0 || (run.cost == 0 && !trailing_zero))) { break; }
             prev = next;
             next = other.next;
@@ -925,13 +925,13 @@ fn order_small_runs(runs: LengthRun[:], trailing_zero: bool) -> i64 {
 }
 
 fn take_bucket(queue: LengthQueue&, step: i64, trailing_zero: bool = false) -> i64 {
-    if queue.runs.len <= SMALL_RUNS { return order_small_runs(queue.runs[..],trailing_zero); }
+    if queue.runs.len <= SMALL_RUNS { return order_small_runs(queue.runs[..], trailing_zero); }
     if step < queue.negative.len { return queue.negative[step]; }
     let neutral = step == queue.negative.len;
     if neutral && !trailing_zero { return queue.neutral; }
     // Positive costs come last, in descending span order. Reverse
     // only the buckets we actually use to preserve trailing-first ties.
-    let key = queue.positive.len+queue.negative.len-step;
+    let key = queue.positive.len + queue.negative.len - step;
     var index = if neutral { queue.neutral } else { queue.positive[key] };
     var head = -1;
     while index >= 0 {
@@ -945,7 +945,7 @@ fn take_bucket(queue: LengthQueue&, step: i64, trailing_zero: bool = false) -> i
 
 fn distribute_lengths(sizes: i64[:], budget: i64) -> i64, i64 {
     let empty: Constraint[>..] = [];
-    distribute_runs(sizes,budget,empty)
+    distribute_runs(sizes, budget, empty)
 }
 
 fn distribute_runs(sizes: i64[:], budget: i64, constraints: const Constraint[:], rank: i64 = 1) -> i64, i64 {
@@ -957,8 +957,8 @@ fn distribute_runs(sizes: i64[:], budget: i64, constraints: const Constraint[:],
     // the right so disjoint equal-price runs prefer earlier panes.
     var last = n;
     var last_height = 0;
-    for step in 0..(n+1) {
-        let i = n-1-step;
+    for step in 0..(n + 1) {
+        let i = n - 1 - step;
         var fixed = i < 0;
         if !fixed && constraints.len > 0 {
             match constraints[i] {
@@ -971,27 +971,27 @@ fn distribute_runs(sizes: i64[:], budget: i64, constraints: const Constraint[:],
             }
         }
         let cap = if fixed { 0 } else { sizes[i] };
-        var end = i+1;
+        var end = i + 1;
         // The stack holds increasing caps. Each pop closes a maximal
         // run of available heights above both of its outside neighbors.
-        while stack.len > 0 && stack[stack.len-1].cap > cap {
+        while stack.len > 0 && stack[stack.len - 1].cap > cap {
             let level = stack.pop();
             end = level.end;
-            let below = if stack.len == 0 { 0 } else { stack[stack.len-1].cap };
+            let below = if stack.len == 0 { 0 } else { stack[stack.len - 1].cap };
             let base = if below > cap { below } else { cap };
             let before = if i < 0 { -1 } else if fixed { sizes[i] } else { 0 };
             let after = if end == n { -1 } else if end == last { last_height } else { 0 };
-            queue.record_run(i+1,end,base,level.cap,before,after);
+            queue.record_run(i + 1, end, base, level.cap, before, after);
         }
         if fixed && i >= 0 {
             left -= sizes[i];
-            if left < 0 { return 0,0; }
+            if left < 0 { return 0, 0; }
             last = i;
             last_height = sizes[i];
-            if i+1 < n { sizes[i+1] -= last_height; }
+            if i + 1 < n { sizes[i + 1] -= last_height; }
         } else if !fixed {
-            if cap > 0 && (stack.len == 0 || stack[stack.len-1].cap < cap) {
-                stack.push(LengthLevel { end,cap });
+            if cap > 0 && (stack.len == 0 || stack[stack.len - 1].cap < cap) {
+                stack.push(LengthLevel { end, cap });
             }
             // After reading this cap, reuse its slot as a difference.
             // Only the nearest fixed neighbor is needed by later pops.
@@ -1000,20 +1000,20 @@ fn distribute_runs(sizes: i64[:], budget: i64, constraints: const Constraint[:],
     }
     // Only the final run may need a fractional level. Accumulate the
     // integral part by range updates to avoid revisiting nested runs.
-    for step in 0..(queue.negative.len+1+queue.positive.len) {
-        var index = queue.take_bucket(step,rank > 1);
+    for step in 0..(queue.negative.len + 1 + queue.positive.len) {
+        var index = queue.take_bucket(step, rank > 1);
         while index >= 0 {
             let run = queue.runs[index];
-            let count = run.end-run.start;
-            let room = count*run.height;
+            let count = run.end - run.start;
+            let room = count * run.height;
             if left <= room {
                 var level = 0;
                 for i in 0..n {
                     level += sizes[i];
-                    sizes[i] = level*count;
+                    sizes[i] = level * count;
                     if i >= run.start && i < run.end { sizes[i] += left; }
                 }
-                return run.cost,count;
+                return run.cost, count;
             }
             sizes[run.start] += run.height;
             if run.end < n { sizes[run.end] -= run.height; }
@@ -1021,7 +1021,7 @@ fn distribute_runs(sizes: i64[:], budget: i64, constraints: const Constraint[:],
             index = run.next;
         }
     }
-    return 0,0;
+    return 0, 0;
 }
 
 // No cell can remove more than two units of adjacent variation. A
@@ -1037,13 +1037,13 @@ fn fill_between_minima(spec: Layout, sizes: i64[:], available: i64) {
     var left = available;
     var previous = -3;
     var cap = 0;
-    for c,i in spec.constraints {
+    for c, i in spec.constraints {
         match c {
             Min => {
-                if i-previous == 2 && left > 0 {
-                    let room = between_capacity(sizes[i-2],cap,sizes[i]);
-                    sizes[i-1] = if room < left { room } else { left };
-                    left -= sizes[i-1];
+                if i - previous == 2 && left > 0 {
+                    let room = between_capacity(sizes[i - 2], cap, sizes[i]);
+                    sizes[i - 1] = if room < left { room } else { left };
+                    left -= sizes[i - 1];
                 }
                 previous = i;
             },
@@ -1072,7 +1072,7 @@ fn supports_full_overlap(spec: Layout, extent: i64) -> bool {
 }
 
 fn around_overlap_can_grow(n: i64, minima: i64) -> bool {
-    n <= 65535 && minima > 0 && (992+100*(minima-1))*(n-1) > 200200200
+    n <= 65535 && minima > 0 && (992 + 100 * (minima - 1)) * (n - 1) > 200200200
 }
 
 // For a fixed pane budget the smallest Min panes rise together. Separating
@@ -1094,53 +1094,53 @@ fn around_level(spec: Layout, sizes: const i64[:], minima: i64, level: i64, over
     var changes = 0;
     var used = 0;
     var previous = false;
-    for size,i in sizes {
-        let growing = growing_minimum(spec.constraints[i],level);
+    for size, i in sizes {
+        let growing = growing_minimum(spec.constraints[i], level);
         if growing { active++; used += level; } else { used += size; }
         if i > 0 && previous != growing {
-            let neighbor = if growing { sizes[i-1] } else { size };
+            let neighbor = if growing { sizes[i - 1] } else { size };
             changes += if neighbor > level { 1 } else { -1 };
         }
         previous = growing;
     }
-    let saving = active*(990+100*(minima-active))+changes;
-    let raise = if overlap { saving*(n-1) > 200200200*active }
-        else { saving*n > 100100100*active };
-    return used,active,raise;
+    let saving = active * (990 + 100 * (minima - active)) + changes;
+    let raise = if overlap { saving * (n - 1) > 200200200 * active }
+        else { saving * n > 100100100 * active };
+    return used, active, raise;
 }
 
 fn solve_around_minima(spec: Layout, area: Rect, extent: i64, gap: i64,
     sizes: i64[:], minima: i64) -> Rect[>..] {
     let n = sizes.len;
     let overlap = gap < 0;
-    let lower_gap = if overlap { 0 } else { 2*gap };
-    let lower = if overlap { extent } else { extent-2*n*gap };
-    let upper = if overlap { extent-(n-1)*gap } else { extent-n*gap };
+    let lower_gap = if overlap { 0 } else { 2 * gap };
+    let lower = if overlap { extent } else { extent - 2 * n * gap };
+    let upper = if overlap { extent - (n - 1) * gap } else { extent - n * gap };
     // Each new active pane lowers the pair saving per column by 100.
     // The boundary term per active pane is in [-2,2]. Between Min
     // thresholds it can only decrease as fixed neighbors are passed.
     var low = 0;
-    var high = extent+1;
-    while high-low > 1 {
-        let mid = (low+high)/2;
-        let used,count,raise = around_level(spec,sizes,minima,mid-1,overlap);
+    var high = extent + 1;
+    while high - low > 1 {
+        let mid = (low + high) / 2;
+        let used, count, raise = around_level(spec, sizes, minima, mid - 1, overlap);
         let limit = if raise { upper } else { lower };
-        if count == 0 || used+count <= limit { low = mid; } else { high = mid; }
+        if count == 0 || used + count <= limit { low = mid; } else { high = mid; }
     }
-    let used,count,raise = around_level(spec,sizes,minima,low,overlap);
+    let used, count, raise = around_level(spec, sizes, minima, low, overlap);
     let limit = if raise { upper } else { lower };
     if used < limit {
         // The last step hit a gap bound between two integer levels.
-        let extra = limit-used;
-        for size,i in sizes {
-            sizes[i] = if growing_minimum(spec.constraints[i],low) { low*count+extra } else { size*count };
+        let extra = limit - used;
+        for size, i in sizes {
+            sizes[i] = if growing_minimum(spec.constraints[i], low) { low * count + extra } else { size * count };
         }
-        return project_scaled(spec,area,sizes,count,(if raise { gap } else { lower_gap }),0,!overlap);
+        return project_scaled(spec, area, sizes, count, (if raise { gap } else { lower_gap }), 0, !overlap);
     }
     if overlap && used > extent {
-        return project_overlap_targets(spec,area,extent,used-extent,false,low);
+        return project_overlap_targets(spec, area, extent, used - extent, false, low);
     }
-    return project_around(spec,area,sizes,extent-used,low);
+    return project_around(spec, area, sizes, extent - used, low);
 }
 
 // Round the absolute half-gap offset to hundredths before rounding to cells.
@@ -1148,11 +1148,11 @@ fn project_around(spec: Layout, area: Rect, sizes: const i64[:], space: i64, low
     var result: Rect[>..] = [];
     let n = sizes.len;
     var offset = 0;
-    for size,i in sizes {
-        let width = if size < low && growing_minimum(spec.constraints[i],low) { low } else { size };
-        let hundredths = ((2*i+1)*space*100+n)/(2*n);
-        let start = offset+(hundredths+50)/100;
-        result.push(layout_rect(area,spec.direction == Direction.Horizontal,start,start+width));
+    for size, i in sizes {
+        let width = if size < low && growing_minimum(spec.constraints[i], low) { low } else { size };
+        let hundredths = ((2 * i + 1) * space * 100 + n) / (2 * n);
+        let start = offset + (hundredths + 50) / 100;
+        result.push(layout_rect(area, spec.direction == Direction.Horizontal, start, start + width));
         offset += width;
     }
     return result;
@@ -1174,86 +1174,86 @@ fn solve_peaks(spec: Layout, area: Rect, extent: i64, spacing: i64) -> Rect[>..]
     // so their combined price covers at most 20 negative middle gaps.
     let distributed = spacing < 0 && spec.flex == Flex.SpaceAround && n >= 22;
     let pinned = spacing < 0 && (spec.flex == Flex.SpaceEvenly || (spec.flex == Flex.SpaceAround && !distributed));
-    let gap = if pinned { 0 } else if around && n < 11 { 2*spacing } else { spacing };
+    let gap = if pinned { 0 } else if around && n < 11 { 2 * spacing } else { spacing };
     let edge = if spec.flex == Flex.SpaceEvenly { gap } else { 0 };
-    let reserved = if around { n*gap } else { 2*edge + (n-1)*gap };
-    var deficit = reserved-extent;
+    let reserved = if around { n * gap } else { 2 * edge + (n - 1) * gap };
+    var deficit = reserved - extent;
     var minima = 0;
     var secondary = false;
     var mandatory = 0;
     var capacity = 0;
     var previous = -3;
     var sizes: i64[>..] = [];
-    for c,i in spec.constraints {
+    for c, i in spec.constraints {
         match c {
             Length l => { sizes.push(l.value); },
             Min m => {
                 if m.value > 32767 { return result; }
                 minima++;
                 mandatory += m.value;
-                if i-previous == 2 { capacity += between_capacity(sizes[i-2],sizes[i-1],m.value); }
+                if i - previous == 2 { capacity += between_capacity(sizes[i - 2], sizes[i - 1], m.value); }
                 previous = i;
                 sizes.push(m.value);
             },
             _ => { secondary = true; sizes.push(0); },
         }
-        deficit += sizes[sizes.len-1];
+        deficit += sizes[sizes.len - 1];
     }
     // If every stronger request fits, growth and proportional terms
     // can give remaining space to the secondary panes.
     if secondary && deficit <= 0 { return result; }
     if distributed && deficit <= 0 {
-        if around_overlap_can_grow(n,minima) {
-            return solve_around_minima(spec,area,extent,spacing,sizes[..],minima);
+        if around_overlap_can_grow(n, minima) {
+            return solve_around_minima(spec, area, extent, spacing, sizes[..], minima);
         }
         // Two edge equalities cost less than shrinking a Length. Keep
         // every target and spread the required overlap over n-1 gaps.
         // Growing a Min must not pay for another unit of overlap.
-        let excess = deficit-reserved;
+        let excess = deficit - reserved;
         if excess <= 0 { return result; }
-        return project_overlap_targets(spec,area,extent,excess,false);
+        return project_overlap_targets(spec, area, extent, excess, false);
     }
-    if around && minima > 0 && deficit <= 0 && (992+100*(minima-1))*n > 100100100 {
-        return solve_around_minima(spec,area,extent,spacing,sizes[..],minima);
+    if around && minima > 0 && deficit <= 0 && (992 + 100 * (minima - 1)) * n > 100100100 {
+        return solve_around_minima(spec, area, extent, spacing, sizes[..], minima);
     }
     if around && n < 11 && deficit <= 0 { return result; }
     if deficit <= 0 {
         // All targets fit. The gap price must dominate even the greatest
         // possible saving from growing a minimum and equalizing Min pairs.
-        if !around || -deficit > n*spacing { return result; }
-        return project_around(spec,area,sizes[..],n*spacing-deficit,0);
+        if !around || -deficit > n * spacing { return result; }
+        return project_around(spec, area, sizes[..], n * spacing - deficit, 0);
     }
-    if extent < reserved+mandatory { return result; }
-    if capacity >= extent-reserved-mandatory {
-        fill_between_minima(spec,sizes[..],extent-reserved-mandatory);
-        return project_peaks(spec,area,sizes,-2,1,gap,edge,around);
+    if extent < reserved + mandatory { return result; }
+    if capacity >= extent - reserved - mandatory {
+        fill_between_minima(spec, sizes[..], extent - reserved - mandatory);
+        return project_peaks(spec, area, sizes, -2, 1, gap, edge, around);
     }
     let constraints = if minima == 0 { spec.constraints[..0] } else { spec.constraints };
-    let price,scale = distribute_runs(sizes[..],extent-reserved,constraints);
-    return project_peaks(spec,area,sizes,price,scale,gap,edge,around);
+    let price, scale = distribute_runs(sizes[..], extent - reserved, constraints);
+    return project_peaks(spec, area, sizes, price, scale, gap, edge, around);
 }
 
 fn project_peaks(spec: Layout, area: Rect, sizes: const i64[:], marginal: i64, den: i64,
     spacing: i64, edge: i64, around: bool) -> Rect[>..] {
     var result: Rect[>..] = [];
-    if !scaled_peak_certificate(spec,sizes,marginal,den) { return result; }
-    return project_scaled(spec,area,sizes,den,spacing,edge,around);
+    if !scaled_peak_certificate(spec, sizes, marginal, den) { return result; }
+    return project_scaled(spec, area, sizes, den, spacing, edge, around);
 }
 
 // Only the first unsatisfied priority competes for the remaining budget.
 // Stronger targets are fixed anchors. Weaker ones still separate runs.
 fn shortage_rank(items: const LayoutShare[:], budget: f64) -> i64 {
-    var totals = [0.0,0.0,0.0,0.0,0.0];
-    var counts = [0,0,0,0,0];
+    var totals = [0.0, 0.0, 0.0, 0.0, 0.0];
+    var counts = [0, 0, 0, 0, 0];
     for item in items {
         if item.priority >= 5 { continue; }
         totals[item.priority] += item.target;
         counts[item.priority]++;
     }
     var left = budget;
-    for total,rank in totals {
+    for total, rank in totals {
         if left <= 0.000001 { return 0; }
-        if total > left+0.000001 {
+        if total > left + 0.000001 {
             return if rank >= 2 && counts[rank] >= 2 { rank } else { 0 };
         }
         left -= total;
@@ -1265,7 +1265,7 @@ fn layout_gcd(a: i64, b: i64) -> i64 {
     var x = a;
     var y = b;
     while y > 0 {
-        let remainder = x%y;
+        let remainder = x % y;
         x = y;
         y = remainder;
     }
@@ -1278,17 +1278,17 @@ fn target_fraction(c: Constraint, basis: i64) -> i64, i64 {
     var num = 0;
     var den = 1;
     match c {
-        Length l => { return l.value,1; },
-        Min m => { return m.value,1; },
-        Max m => { return m.value,1; },
+        Length l => { return l.value, 1; },
+        Min m => { return m.value, 1; },
+        Max m => { return m.value, 1; },
         Percentage p => { num = p.value; den = 100; },
         Ratio r => { num = r.numerator; if r.denominator > 0 { den = r.denominator; } },
-        Fill => { return 0,1; },
+        Fill => { return 0, 1; },
     }
-    if num >= den { return basis,1; }
+    if num >= den { return basis, 1; }
     num *= basis;
-    let divisor = layout_gcd(num,den);
-    return num/divisor,den/divisor;
+    let divisor = layout_gcd(num, den);
+    return num / divisor, den / divisor;
 }
 
 fn solve_secondary(spec: Layout, area: Rect, items: const LayoutShare[:], rank: i64,
@@ -1300,13 +1300,13 @@ fn solve_secondary(spec: Layout, area: Rect, items: const LayoutShare[:], rank: 
     let price = if rank == 2 { 1000000 } else if rank == 3 { 100000 } else { 10000 };
     let around = spec.flex == Flex.SpaceAround;
     // Both half-sized edge ties must support the marginal price.
-    if around && ((spacing > 0 && (price-8)*n > 100100100) ||
-        (spacing < 0 && (price-8)*(n-1) > 200200200)) { return empty; }
+    if around && ((spacing > 0 && (price - 8) * n > 100100100) ||
+        (spacing < 0 && (price - 8) * (n - 1) > 200200200)) { return empty; }
     var unit = 1;
     var minima = 0;
     var fill_weight = 0;
     var fills = 0;
-    for c,i in spec.constraints {
+    for c, i in spec.constraints {
         match c {
             Min m => {
                 if m.value > 32767 { return empty; }
@@ -1316,14 +1316,14 @@ fn solve_secondary(spec: Layout, area: Rect, items: const LayoutShare[:], rank: 
             _ => {},
         }
         if items[i].priority > rank { continue; }
-        let _,den = target_fraction(c,basis);
-        let factor = den/layout_gcd(unit,den);
-        if factor > 1000000/unit { return empty; }
+        let _, den = target_fraction(c, basis);
+        let factor = den / layout_gcd(unit, den);
+        if factor > 1000000 / unit { return empty; }
         unit *= factor;
     }
     // A Fill growing from zero can save 100 for each Min neighbour.
-    if minima > 0 && (fill_weight > MAX_SECONDARY_WEIGHT || 1004+100*minima >= price) { return empty; }
-    if basis*unit > 1000000000000 { return empty; }
+    if minima > 0 && (fill_weight > MAX_SECONDARY_WEIGHT || 1004 + 100 * minima >= price) { return empty; }
+    if basis * unit > 1000000000000 { return empty; }
     // At either outer boundary a negative internal gap needs a pane
     // at least as wide as the overlap, unless the outer spacer grows.
     // Moving that space into a weaker target must not increase cost.
@@ -1332,60 +1332,60 @@ fn solve_secondary(spec: Layout, area: Rect, items: const LayoutShare[:], rank: 
     var sizes: i64[>..] = [];
     var fixed = 0;
     var total = 0;
-    for c,i in spec.constraints {
+    for c, i in spec.constraints {
         var value = 0;
         if items[i].priority <= rank {
-            let num,den = target_fraction(c,basis);
-            value = num*(unit/den);
-        } else if depth > 0 && (i == 0 || i+1 == n) {
+            let num, den = target_fraction(c, basis);
+            value = num * (unit / den);
+        } else if depth > 0 && (i == 0 || i + 1 == n) {
             if items[i].priority == 5 {
                 // Fill growth is worth 1000 per cell. Eight Min links
                 // cost at most 800, even against a 100-point edge gap.
                 if minima > 8 || fills != 1 { return empty; }
             } else if items[i].target < depth { return empty; }
-            value = depth*unit;
+            value = depth * unit;
         }
         if items[i].priority != rank { fixed += value; }
         total += value;
         sizes.push(value);
     }
-    if fixed >= budget*unit || total <= budget*unit { return empty; }
-    let marginal,den = distribute_runs(sizes[..],budget*unit,spec.constraints,rank);
+    if fixed >= budget * unit || total <= budget * unit { return empty; }
+    let marginal, den = distribute_runs(sizes[..], budget * unit, spec.constraints, rank);
     if den <= 0 { return empty; }
     var low = 0;
     var high = 0;
     var sum = 0;
-    for c,i in spec.constraints {
+    for c, i in spec.constraints {
         let size = sizes[i];
         sum += size;
         if items[i].priority == rank {
-            let num,divisor = target_fraction(c,basis);
-            let cap = num*(unit/divisor)*den;
+            let num, divisor = target_fraction(c, basis);
+            let cap = num * (unit / divisor) * den;
             if size < 0 || size > cap { return empty; }
-            low = if size < cap { low+marginal } else { -den };
-            high = if size == 0 { den } else { high+marginal };
+            low = if size < cap { low + marginal } else { -den };
+            high = if size == 0 { den } else { high + marginal };
         } else {
             if items[i].priority < rank {
-                let num,divisor = target_fraction(c,basis);
-                if size != num*(unit/divisor)*den { return empty; }
+                let num, divisor = target_fraction(c, basis);
+                if size != num * (unit / divisor) * den { return empty; }
             } else {
-                let required = if i == 0 || i+1 == n { depth*unit*den } else { 0 };
+                let required = if i == 0 || i + 1 == n { depth * unit * den } else { 0 };
                 if size != required { return empty; }
             }
             low = -den;
             high = den;
         }
-        if i+1 < n {
-            let lower,upper = edge_slopes(low,high,sizes[i],sizes[i+1],den);
+        if i + 1 < n {
+            let lower, upper = edge_slopes(low, high, sizes[i], sizes[i + 1], den);
             low = lower;
             high = upper;
             if low > high { return empty; }
         }
     }
-    if low > 0 || high < 0 || sum != budget*unit*den { return empty; }
-    let gap = if pinned { 0 } else if around { 2*spacing } else { spacing };
+    if low > 0 || high < 0 || sum != budget * unit * den { return empty; }
+    let gap = if pinned { 0 } else if around { 2 * spacing } else { spacing };
     let edge = if spec.flex == Flex.SpaceEvenly { gap } else { 0 };
-    return project_scaled(spec,area,sizes,unit*den,gap,edge,around);
+    return project_scaled(spec, area, sizes, unit * den, gap, edge, around);
 }
 
 fn project_scaled(spec: Layout, area: Rect, sizes: const i64[:], den: i64,
@@ -1394,25 +1394,25 @@ fn project_scaled(spec: Layout, area: Rect, sizes: const i64[:], den: i64,
     if spacing < 0 {
         // The relaxed optimum remains optimal if every exact endpoint
         // lies in the viewport. Check before rounding or constructing Rects.
-        let limit = den*(if spec.direction == Direction.Horizontal {
-            area.right() as i64-area.x
-        } else { area.bottom() as i64-area.y });
+        let limit = den * (if spec.direction == Direction.Horizontal {
+            area.right() as i64 - area.x
+        } else { area.bottom() as i64 - area.y });
         var start = 0;
         for size in sizes {
-            if start < 0 || start+size > limit { return result; }
-            start += size+spacing*den;
+            if start < 0 || start + size > limit { return result; }
+            start += size + spacing * den;
         }
     }
-    let half = if around { spacing*50 } else { edge*100 };
+    let half = if around { spacing * 50 } else { edge * 100 };
     var used = 0;
-    var cursor = (half+50)/100;
+    var cursor = (half + 50) / 100;
     for size in sizes {
         used += size;
         // Round absolute boundaries to hundredths first, then to cells.
-        let end = ((100*used+den/2)/den+half+50)/100;
-        result.push(layout_rect(area,spec.direction == Direction.Horizontal,cursor,end));
-        used += spacing*den;
-        cursor = end+spacing;
+        let end = ((100 * used + den / 2) / den + half + 50) / 100;
+        result.push(layout_rect(area, spec.direction == Direction.Horizontal, cursor, end));
+        used += spacing * den;
+        cursor = end + spacing;
     }
     result
 }
@@ -1423,7 +1423,7 @@ fn project_scaled(spec: Layout, area: Rect, sizes: const i64[:], den: i64,
 fn project_overlap_targets(spec: Layout, area: Rect, extent: i64, excess: i64,
     minimums_only: bool, floor: i64 = 0) -> Rect[>..] {
     var result: Rect[>..] = [];
-    let span = spec.constraints.len-1;
+    let span = spec.constraints.len - 1;
     if span <= 0 || excess <= 0 { return result; }
     var numerator = 0;
     for c in spec.constraints {
@@ -1432,13 +1432,13 @@ fn project_overlap_targets(spec: Layout, area: Rect, extent: i64, excess: i64,
             Length l => if minimums_only { 0 } else { l.value as i64 },
             _ => 0,
         };
-        if numerator < 0 || numerator+size*span > extent*span {
+        if numerator < 0 || numerator + size * span > extent * span {
             var empty: Rect[>..] = [];
             return empty;
         }
-        let start = ((100*numerator+span/2)/span+50)/100;
-        result.push(layout_rect(area,spec.direction == Direction.Horizontal,start,start+size));
-        numerator += size*span-excess;
+        let start = ((100 * numerator + span / 2) / span + 50) / 100;
+        result.push(layout_rect(area, spec.direction == Direction.Horizontal, start, start + size));
+        numerator += size * span - excess;
     }
     result
 }
@@ -1479,23 +1479,23 @@ fn solve_minimums(spec: Layout, area: Rect, available: i64, spacing: i64) -> Rec
         } else if spec.flex == Flex.SpaceAround {
             // Two edge ties cost 200200200/(n-1) per column. From four
             // panes on, overlapping costs less than shortening a Min.
-            budget -= (n-1)*spacing;
+            budget -= (n - 1) * spacing;
             if total <= budget {
                 // At 22 panes the next column of overlap may also pay
                 // for a Length. That regime belongs to solve_peaks.
                 // Uniform Min targets have zero pair cost, even beyond
                 // the conservative mixed-pair price bound in solve_peaks.
                 if n >= 22 && (count != n || high != smallest) { return result; }
-                return project_overlap_targets(spec,area,available,total-available,true);
+                return project_overlap_targets(spec, area, available, total - available, true);
             }
         }
     }
     var pool = budget;
-    if smallest*count <= budget {
+    if smallest * count <= budget {
         // sum(min(target, low)) <= budget < sum(min(target, high)).
         low = smallest;
-        while high-low > 1 {
-            let mid = (low+high)/2;
+        while high - low > 1 {
+            let mid = (low + high) / 2;
             var used = 0;
             for c in spec.constraints {
                 match c {
@@ -1516,12 +1516,12 @@ fn solve_minimums(spec: Layout, area: Rect, available: i64, spacing: i64) -> Rec
     }
     // SpaceAround uses half a gap on either edge under Min pressure.
     // Add the exact half before projecting each cumulative boundary.
-    let edge = if gap <= 0 { 0 } else if spec.flex == Flex.SpaceAround { 50*gap }
-        else if spec.flex == Flex.SpaceEvenly { 100*gap } else { 0 };
-    let extent = budget+(n-1)*gap;
+    let edge = if gap <= 0 { 0 } else if spec.flex == Flex.SpaceAround { 50 * gap }
+        else if spec.flex == Flex.SpaceEvenly { 100 * gap } else { 0 };
+    let extent = budget + (n - 1) * gap;
     var fixed = 0;
     var shared = 0;
-    var start = (edge+50)/100;
+    var start = (edge + 50) / 100;
     for c in spec.constraints {
         match c {
             Min m => {
@@ -1531,34 +1531,34 @@ fn solve_minimums(spec: Layout, area: Rect, available: i64, spacing: i64) -> Rec
             _ => {},
         }
         if gap < 0 {
-            let exact = fixed*count+shared;
-            if exact > extent*count || (exact < -gap*count && result.len+1 < n) {
+            let exact = fixed * count + shared;
+            if exact > extent * count || (exact < -gap * count && result.len + 1 < n) {
                 var empty: Rect[>..] = [];
                 return empty;
             }
         }
-        let end = fixed+((100*shared+count/2)/count+edge+50)/100;
-        result.push(layout_rect(area,spec.direction == Direction.Horizontal,start,end));
+        let end = fixed + ((100 * shared + count / 2) / count + edge + 50) / 100;
+        result.push(layout_rect(area, spec.direction == Direction.Horizontal, start, end));
         fixed += gap;
-        start = end+gap;
+        start = end + gap;
     }
     result
 }
 
 fn solve_conflict(spec: Layout, area: Rect, extent: i64, spacing: i64) -> Rect[>..] {
     var empty: Rect[>..] = [];
-    let fits_full = fits_layout_tableau(spec,false);
+    let fits_full = fits_layout_tableau(spec, false);
     if !fits_full && !(spec.flex == Flex.SpaceAround && spacing > 0) {
-        let peaks = solve_peaks(spec,area,extent,spacing);
+        let peaks = solve_peaks(spec, area, extent, spacing);
         if peaks.len != 0 { return peaks; }
     }
     if spec.constraints.len >= 16 {
         if !fits_full && !fits_layout_tableau(spec) { return empty; }
-        let compact = solve_program(spec,area,extent,spacing,true);
+        let compact = solve_program(spec, area, extent, spacing, true);
         if compact.len > 0 { return compact; }
     }
     if !fits_full { return empty; }
-    return solve_program(spec,area,extent,spacing,false);
+    return solve_program(spec, area, extent, spacing, false);
 }
 
 // A contiguous run of underfilled Legacy minima pays the same total
@@ -1570,24 +1570,24 @@ fn order_legacy_minima(spec: Layout, coords: f64[:], extent: i64) {
         var end = i;
         var total = 0.0;
         while end < spec.constraints.len {
-            let edge = 2*end+1;
+            let edge = 2 * end + 1;
             let target = match spec.constraints[end] { Min m => m.value as i64, _ => -1, };
-            let width = coords[edge+1]-coords[edge];
-            if target < 0 || target > 32767 || width > target+0.000001 { break; }
-            if end > i && coords[edge] > coords[edge-1] { break; }
+            let width = coords[edge + 1] - coords[edge];
+            if target < 0 || target > 32767 || width > target + 0.000001 { break; }
+            if end > i && coords[edge] > coords[edge - 1] { break; }
             total += width;
             end++;
         }
-        if end <= i+1 { i++; continue; }
-        for j in i..(end-1) {
-            let edge = 2*j+1;
+        if end <= i + 1 { i++; continue; }
+        for j in i..(end - 1) {
+            let edge = 2 * j + 1;
             let target = match spec.constraints[j] { Min m => m.value as i64, _ => 0, };
-            let gap = coords[edge+2]-coords[edge+1];
-            let take = if total < target { total } else { 1.0*target };
-            let next = coords[edge]+take;
-            coords[edge+1] = if next < extent { next } else { 1.0*extent };
-            coords[edge+2] = coords[edge+1]+gap;
-            total -= coords[edge+1]-coords[edge];
+            let gap = coords[edge + 2] - coords[edge + 1];
+            let take = if total < target { total } else { 1.0 * target };
+            let next = coords[edge] + take;
+            coords[edge + 1] = if next < extent { next } else { 1.0 * extent };
+            coords[edge + 2] = coords[edge + 1] + gap;
+            total -= coords[edge + 1] - coords[edge];
         }
         i = end;
     }
@@ -1595,36 +1595,36 @@ fn order_legacy_minima(spec: Layout, coords: f64[:], extent: i64) {
 
 fn solve_program(spec: Layout, area: Rect, extent: i64, spacing: i64, compact: bool) -> Rect[>..] {
     let n = spec.constraints.len;
-    var p = LayoutProgram { extent: extent, last: 2*n+1, compact: compact, .. };
+    var p = LayoutProgram { extent: extent, last: 2 * n + 1, compact: compact, .. };
     for col in 1..p.last {
         let first = p.terms.len;
-        p.endpoint(col,1.0);
-        p.rule(first,extent,0.0,false);
+        p.endpoint(col, 1.0);
+        p.rule(first, extent, 0.0, false);
     }
-    for i in n { p.minimum(2*i+1,0.0,0.0); }
-    p.flex_rules(n,spec.flex,spacing);
-    p.segment_rules(spec,spacing);
-    var t = LayoutTableau { stride: p.last,height: p.rules.len+1, .. };
-    assert(t.height*t.stride <= LAYOUT_TABLEAU_CELLS);
+    for i in n { p.minimum(2 * i + 1, 0.0, 0.0); }
+    p.flex_rules(n, spec.flex, spacing);
+    p.segment_rules(spec, spacing);
+    var t = LayoutTableau { stride: p.last, height: p.rules.len + 1, .. };
+    assert(t.height * t.stride <= LAYOUT_TABLEAU_CELLS);
     t.initialize(p);
     var result: Rect[>..] = [];
     let reverse_limit = if spacing < 0 && n >= 4 && spec.flex != Flex.Legacy { t.stride } else { 0 };
     if !t.minimize(reverse_limit) { return result; }
     var coords: f64[>..] = [];
-    coords.resize(p.last+1,0.0);
+    coords.resize(p.last + 1, 0.0);
     coords[p.last] = extent;
-    for col,i in t.basic {
+    for col, i in t.basic {
         if col > 0 && col < p.last {
-            let v = t.data[i*t.stride];
+            let v = t.data[i * t.stride];
             if !is_finite(v) { return result; }
             coords[col] = v;
         }
     }
-    if p.omitted && !omitted_pairs_satisfied(spec,coords) { return result; }
-    if spacing < 0 && spec.flex == Flex.Legacy { order_legacy_minima(spec,coords,extent); }
+    if p.omitted && !omitted_pairs_satisfied(spec, coords) { return result; }
+    if spacing < 0 && spec.flex == Flex.Legacy { order_legacy_minima(spec, coords, extent); }
     for i in n {
-        result.push(layout_rect(area,spec.direction == Direction.Horizontal,
-            layout_boundary(coords[2*i+1],extent),layout_boundary(coords[2*i+2],extent)));
+        result.push(layout_rect(area, spec.direction == Direction.Horizontal,
+            layout_boundary(coords[2 * i + 1], extent), layout_boundary(coords[2 * i + 2], extent)));
     }
     result
 }
@@ -1638,33 +1638,33 @@ fn solve_program(spec: Layout, area: Rect, extent: i64, spacing: i64, compact: b
 // neighbour contributes |x-k|. Their shared edge contributes twice
 // |x-pool/2|. Project the equal split onto the median interval.
 fn balance_zero_pair(items: LayoutShare[>..<]&, first: i64, last: i64, pool: f64) {
-    var points = [0.0,0.0,0.0,0.0];
+    var points = [0.0, 0.0, 0.0, 0.0];
     var n = 0;
-    if first > 0 { points[n] = items[first-1].size; n++; }
-    if last == first+1 {
-        points[n] = pool/2.0; n++;
-        points[n] = pool/2.0; n++;
+    if first > 0 { points[n] = items[first - 1].size; n++; }
+    if last == first + 1 {
+        points[n] = pool / 2.0; n++;
+        points[n] = pool / 2.0; n++;
     } else {
-        points[n] = items[first+1].size; n++;
-        points[n] = pool-items[last-1].size; n++;
+        points[n] = items[first + 1].size; n++;
+        points[n] = pool - items[last - 1].size; n++;
     }
-    if last+1 < items.len { points[n] = pool-items[last+1].size; n++; }
+    if last + 1 < items.len { points[n] = pool - items[last + 1].size; n++; }
     for i in 1..n {
         let value = points[i];
         var j = i;
-        while j > 0 && points[j-1] > value {
-            points[j] = points[j-1];
+        while j > 0 && points[j - 1] > value {
+            points[j] = points[j - 1];
             j--;
         }
         points[j] = value;
     }
-    var x = pool/2.0;
-    if x < points[(n-1)/2] { x = points[(n-1)/2]; }
-    if x > points[n/2] { x = points[n/2]; }
+    var x = pool / 2.0;
+    if x < points[(n - 1) / 2] { x = points[(n - 1) / 2]; }
+    if x > points[n / 2] { x = points[n / 2]; }
     if x < 0.0 { x = 0.0; }
     if x > pool { x = pool; }
     items[first].size = x;
-    items[last].size = pool-x;
+    items[last].size = pool - x;
 }
 
 // Average each contiguous Fill(0) run: this preserves its sum, cannot
@@ -1682,24 +1682,24 @@ struct FillBand { low: i64, high: i64, head: i64, end: i64 }
 
 fn fill_key(sizes: const i64[:], first: i64, end: i64, low: i64, middle: i64) -> i64, i64 {
     var cost = 0;
-    if first > 0 { cost += if sizes[first-1] > low { -1 } else { 1 }; }
+    if first > 0 { cost += if sizes[first - 1] > low { -1 } else { 1 }; }
     if end < sizes.len { cost += if sizes[end] > low { -1 } else { 1 }; }
-    let span = end-first;
-    let key = if cost == 1 || cost == -1 { 2*span } else { span };
-    if cost < 0 { return key,cost; }
-    if cost > 0 { return 2*middle-key,cost; }
-    return middle,0;
+    let span = end - first;
+    let key = if cost == 1 || cost == -1 { 2 * span } else { span };
+    if cost < 0 { return key, cost; }
+    if cost > 0 { return 2 * middle - key, cost; }
+    return middle, 0;
 }
 
 fn fill_hull(steps: FillStep[>..]&, counts: i64[:], costs: i64[:], fills: i64) {
     let head = steps.len;
     var m = 0;
-    for count,key in counts {
+    for count, key in counts {
         if count == 0 { continue; }
-        var step = FillStep { key,key,count,10000*costs[key]+count*(fills-2*m-count) };
+        var step = FillStep { key, key, count, 10000 * costs[key] + count * (fills - 2 * m - count) };
         while steps.len > head {
-            let prev = steps[steps.len-1];
-            if prev.cost*step.count < step.cost*prev.count { break; }
+            let prev = steps[steps.len - 1];
+            if prev.cost * step.count < step.cost * prev.count { break; }
             step.first = prev.first;
             step.count += prev.count;
             step.cost += prev.cost;
@@ -1722,7 +1722,7 @@ fn solve_zero_runs(spec: Layout, area: Rect, basis: i64, budget: i64,
     let around = spec.flex == Flex.SpaceAround;
     let even = spec.flex == Flex.SpaceEvenly;
     let pinned = spacing < 0 && (around || even);
-    let gap = if pinned { 0 } else if around { 2*spacing } else { spacing };
+    let gap = if pinned { 0 } else if around { 2 * spacing } else { spacing };
     let edge = if even { gap } else { 0 };
     var fills = 0;
     var unit = 1;
@@ -1734,31 +1734,31 @@ fn solve_zero_runs(spec: Layout, area: Rect, basis: i64, budget: i64,
             Percentage, Ratio => { if spacing != 0 && n > 32768 { return empty; } },
             _ => {},
         }
-        let _,den = target_fraction(c,basis);
-        let factor = den/layout_gcd(unit,den);
-        if factor > 1000000/unit { return empty; }
+        let _, den = target_fraction(c, basis);
+        let factor = den / layout_gcd(unit, den);
+        if factor > 1000000 / unit { return empty; }
         unit *= factor;
     }
-    if fills < 2 || basis > 1000000000000/unit { return empty; }
-    var pool = budget*unit;
+    if fills < 2 || basis > 1000000000000 / unit { return empty; }
+    var pool = budget * unit;
     var sizes: i64[>..] = [];
     for c in spec.constraints {
         match c {
             Fill => { sizes.push(-1); },
             _ => {
-                let num,den = target_fraction(c,basis);
-                let size = num*(unit/den);
+                let num, den = target_fraction(c, basis);
+                let size = num * (unit / den);
                 pool -= size;
                 if pool <= 0 { return empty; }
                 sizes.push(size);
             },
         }
     }
-    let middle = 2*fills+1;
+    let middle = 2 * fills + 1;
     var counts: i64[>..] = [];
-    var costs: i64[>..] = [];
-    counts.resize(2*middle,0);
-    costs.resize(2*middle,0);
+    var costs:  i64[>..] = [];
+    counts.resize(2 * middle, 0);
+    costs.resize(2 * middle, 0);
     var steps: FillStep[>..] = [];
     var bands: FillBand[>..] = [];
     var low = 0;
@@ -1776,13 +1776,13 @@ fn solve_zero_runs(spec: Layout, area: Rect, basis: i64, budget: i64,
             }
             let first = i;
             while i < n && sizes[i] < 0 { i++; }
-            let key,cost = fill_key(sizes,first,i,low,middle);
-            counts[key] += i-first;
+            let key, cost = fill_key(sizes, first, i, low, middle);
+            counts[key] += i - first;
             costs[key] += cost;
         }
         let head = steps.len;
-        fill_hull(steps,counts[..],costs[..],fills);
-        bands.push(FillBand { low,high,head,steps.len });
+        fill_hull(steps, counts[..], costs[..], fills);
+        bands.push(FillBand { low, high, head, steps.len });
         low = high;
     }
     // Higher slices have no cheaper edges. At equal prices consume
@@ -1792,17 +1792,17 @@ fn solve_zero_runs(spec: Layout, area: Rect, basis: i64, budget: i64,
     var scale = 1;
     while left > 0 {
         var best = -1;
-        for band,j in bands {
+        for band, j in bands {
             if band.head == band.end { continue; }
             if best < 0 { best = j; continue; }
             let a = steps[band.head];
             let b = steps[bands[best].head];
-            if a.cost*b.count < b.cost*a.count { best = j; }
+            if a.cost * b.count < b.cost * a.count { best = j; }
         }
         if best < 0 { return empty; }
         let band = bands[best];
         let step = steps[band.head];
-        let room = (band.high-band.low)*step.count;
+        let room = (band.high - band.low) * step.count;
         if left < room { partial = best; scale = step.count; break; }
         left -= room;
         bands[best].head++;
@@ -1813,25 +1813,25 @@ fn solve_zero_runs(spec: Layout, area: Rect, basis: i64, budget: i64,
         let start = i;
         while i < n && sizes[i] < 0 { i++; }
         var height = 0;
-        for band,j in bands {
-            if band.head == band.end { height = band.high*scale; continue; }
+        for band, j in bands {
+            if band.head == band.end { height = band.high * scale; continue; }
             let step = steps[band.head];
-            let key,_ = fill_key(sizes,start,i,band.low,middle);
-            if key < step.first { height = band.high*scale; continue; }
+            let key, _ = fill_key(sizes, start, i, band.low, middle);
+            if key < step.first { height = band.high * scale; continue; }
             if j == partial && key <= step.last { height += left; }
             break;
         }
         for j in start..i { sizes[j] = height; }
     }
     var total = 0;
-    for c,j in spec.constraints {
+    for c, j in spec.constraints {
         match c { Fill => {}, _ => { sizes[j] *= scale; }, }
         total += sizes[j];
     }
-    if total != budget*unit*scale { return empty; }
+    if total != budget * unit * scale { return empty; }
     // The relaxed solution is usable only if every unrounded endpoint
     // is feasible. project_scaled rejects it before constructing Rects.
-    return project_scaled(spec,area,sizes,unit*scale,gap,edge,around);
+    return project_scaled(spec, area, sizes, unit * scale, gap, edge, around);
 }
 
 fn conflicts(spec: Layout, items: const LayoutShare[:], extent: i64, spacing: i64) -> bool {
@@ -1840,15 +1840,15 @@ fn conflicts(spec: Layout, items: const LayoutShare[:], extent: i64, spacing: i6
     var shortened = 0;
     var overlap_limit = false;
     var end = 0.0;
-    for item,i in items {
+    for item, i in items {
         match spec.constraints[i] {
             Min m => { if m.value <= 32767 { minimum_count++; minimum_total += m.value; } },
             _ => {},
         }
-        if item.target > item.size+0.000001 { shortened++; }
+        if item.target > item.size + 0.000001 { shortened++; }
         end += item.size;
-        if end > extent+0.000001 { overlap_limit = true; }
-        if i+1 < items.len {
+        if end > extent + 0.000001 { overlap_limit = true; }
+        if i + 1 < items.len {
             end += spacing;
             if end < -0.000001 { overlap_limit = true; }
         }
@@ -1861,14 +1861,14 @@ fn conflicts(spec: Layout, items: const LayoutShare[:], extent: i64, spacing: i6
         if shortened > 1 && items.len >= 4 {
             var rank = 6;
             for item in items {
-                if item.size+0.000001 < item.target && item.priority < rank { rank = item.priority; }
+                if item.size + 0.000001 < item.target && item.priority < rank { rank = item.priority; }
             }
             var count = 0;
             var last = -1;
             var separated = false;
-            for item,i in items {
+            for item, i in items {
                 if item.priority != rank { continue; }
-                if last >= 0 && last+1 != i { separated = true; }
+                if last >= 0 && last + 1 != i { separated = true; }
                 last = i;
                 count++;
             }

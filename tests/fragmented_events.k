@@ -26,7 +26,7 @@ fn main() {
     timeout("UTF8");
     character(0x754C);
     timeout("ALT");
-    character(0x1F600,ktui::ALT);
+    character(0x1F600, ktui::ALT);
     timeout("CSI");
     let key, ok = ktui::poll_event(2000);
     assert(ok);
@@ -71,7 +71,7 @@ fn main() {
     match long {
         Paste p => {
             assert(p.text.len == 16384);
-            for byte,i in p.text { assert(byte == (if i%2 == 0 { 'a' } else { 'b' })); }
+            for byte, i in p.text { assert(byte == (if i % 2 == 0 { 'a' } else { 'b' })); }
         },
         _ => { assert(false); },
     }

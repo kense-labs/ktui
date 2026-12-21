@@ -8,8 +8,8 @@ enum Marker { Dot, Block, HalfBlock, Braille, Bar, Quadrant, Sextant, Octant, Cu
 enum GraphType { Scatter, Line, Bar, Area }
 
 struct Dataset {
-    name_line:  Line      = Line { .. },
-    has_name:   bool      = false,
+    name_line:  Line        = Line { .. },
+    has_name:   bool        = false,
     name:       const u8[:] = "",
     data:       const DataPoint[:],
     style:      Style     = Style { .. },
@@ -18,28 +18,28 @@ struct Dataset {
     graph_type: GraphType = GraphType.Scatter,
 }
 struct Axis {
-    title:     Line   = Line { .. },
-    has_title: bool   = false,
-    bounds:    f64[2] = [0.0, 0.0],
-    labels:    const Line[:],
+    title:            Line   = Line { .. },
+    has_title:        bool   = false,
+    bounds:           f64[2] = [0.0, 0.0],
+    labels:           const Line[:],
     labels_alignment: Alignment = Alignment.Left,
-    style:     Style = Style { .. },
+    style:            Style     = Style { .. },
 }
 enum LegendPosition { Top, TopLeft, TopRight, Left, Right, Bottom, BottomLeft, BottomRight }
 struct Chart {
     datasets:        const Dataset[:],
-    x_axis:          Axis      = Axis { .. },
-    y_axis:          Axis      = Axis { .. },
-    container:       Block     = Block { .. },
-    has_block:       bool      = false,
-    style:           Style     = Style { .. },
-    show_legend:     bool      = true,
-    compact_legend:  bool      = false,
+    x_axis:          Axis           = Axis { .. },
+    y_axis:          Axis           = Axis { .. },
+    container:       Block          = Block { .. },
+    has_block:       bool           = false,
+    style:           Style          = Style { .. },
+    show_legend:     bool           = true,
+    compact_legend:  bool           = false,
     legend_anchor:   LegendPosition = LegendPosition.TopRight,
-    legend_width:    Constraint = Constraint.Ratio { numerator: 1, denominator: 4 },
-    legend_height:   Constraint = Constraint.Ratio { numerator: 1, denominator: 4 },
-    legend_position: Alignment = Alignment.Right,
-    legend_style:    Style     = Style { .. },
+    legend_width:    Constraint     = Constraint.Ratio { numerator: 1, denominator: 4 },
+    legend_height:   Constraint     = Constraint.Ratio { numerator: 1, denominator: 4 },
+    legend_position: Alignment      = Alignment.Right,
+    legend_style:    Style          = Style { .. },
 }
 
 fn dataset(data: const DataPoint[:]) -> Dataset {
@@ -366,7 +366,7 @@ fn render_boxed_legend(buf: Buffer&, graph: Rect, c: Chart, xw: i64 = 0, yw: i64
         y++;
         var label = dataset_label(d);
         label.style = label.style.patch(d.style);
-        render_line_widget(buf, rect(x+1, y, width-2, 1), label);
+        render_line_widget(buf, rect(x + 1, y, width - 2, 1), label);
     }
 }
 
@@ -398,7 +398,7 @@ fn render_chart_legend(buf: Buffer&, graph: Rect, c: Chart, xw: i64 = 0, yw: i64
         x = buf.set_stringn(x, y, " ", graph.right() - x, c.legend_style);
         var label = dataset_label(d);
         label.style = c.legend_style.patch(label.style).patch(d.style);
-        x = buf.set_line(x, y, label, graph.right()-x);
+        x = buf.set_line(x, y, label, graph.right() - x);
         drawn = true;
         if x >= graph.right() { break; }
     }
@@ -455,7 +455,7 @@ fn render_chart(buf: Buffer&, target: Rect, c: Chart) {
     let outer = area;
     if area.is_empty() { return; }
     if c.style != style() { buf.set_style(area, c.style); }
-    area = render_container(buf,area,c);
+    area = render_container(buf, area, c);
     if area.is_empty() { return; }
     let original = buf.cell(outer.x, outer.y).style;
     let y_count = c.y_axis.labels.len;

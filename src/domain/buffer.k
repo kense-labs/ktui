@@ -6,23 +6,23 @@ let CELL_SYMBOL_CAP = 32;
 enum CellDiffOption { None, Skip, AlwaysUpdate, ForcedWidth { width: u16 } }
 
 struct Cell {
-    symbol: u8[..CELL_SYMBOL_CAP] = " ",
-    style:  Style                 = Style { .. },
-    skip:   bool                  = false,
-    extra: u32 = 0,
-    chunks: u32 = 0,
-    extended_width: u16 = 0,
-    diff_option: CellDiffOption = CellDiffOption.None,
+    symbol:         u8[..CELL_SYMBOL_CAP] = " ",
+    style:          Style                 = Style { .. },
+    skip:           bool                  = false,
+    extra:          u32                   = 0,
+    chunks:         u32                   = 0,
+    extended_width: u16                   = 0,
+    diff_option:    CellDiffOption        = CellDiffOption.None,
 }
 
 struct Buffer {
     // Imported Rust cells use skip as a policy even for an empty symbol.
-    literal_skip: bool = false,
-    area:    Rect       = Rect { .. },
-    valid:   bool       = false,
-    used: i64 = 0,
-    compact_after: i64 = 0,
-    content: Cell[>..] = [],
+    literal_skip:  bool      = false,
+    area:          Rect      = Rect { .. },
+    valid:         bool      = false,
+    used:          i64       = 0,
+    compact_after: i64       = 0,
+    content:       Cell[>..] = [],
 }
 
 struct CellUpdate { x: u16, y: u16, cell: Cell, tail: const Cell[:] }
@@ -45,19 +45,19 @@ fn buffer_with_lines(lines: const Line[:]) -> Buffer {
     var width = 0;
     for line in lines { if line.line_width() > width { width = line.line_width(); } }
     assert(width <= 65535 && lines.len <= 65535);
-    var out = buffer(rect(0,0,width,lines.len));
-    for line,y in lines { out.set_line(0,y,line,width); }
+    var out = buffer(rect(0, 0, width, lines.len));
+    for line, y in lines { out.set_line(0, y, line, width); }
     out
 }
 
 fn pos_of(buf: const Buffer&, index: i64) -> Position {
     assert(index >= 0 && index < buf.area.area());
-    return Position { (buf.area.x + index%buf.area.width) as u16,(buf.area.y + index/buf.area.width) as u16 };
+    return Position { (buf.area.x + index % buf.area.width) as u16, (buf.area.y + index / buf.area.width) as u16 };
 }
 
 fn try_cell(buf: const Buffer&, p: Position) -> Cell, bool {
-    if !buf.area.contains(p) { return Cell { .. },false; }
-    return buf.cell(p.x,p.y),true;
+    if !buf.area.contains(p) { return Cell { .. }, false; }
+    return buf.cell(p.x, p.y), true;
 }
 
 fn resize(buf: Buffer&, new_area: Rect) {
@@ -98,11 +98,11 @@ fn reset(buf: Buffer&) {
 // Amortize compaction over at least one live buffer of appended chunks.
 // Called only between writes so no partial tail can be relocated.
 fn compact_tails(buf: Buffer&) {
-    if buf.used <= buf.area.area()*2+64 || buf.used <= buf.compact_after { return; }
+    if buf.used <= buf.area.area() * 2 + 64 || buf.used <= buf.compact_after { return; }
     let valid = buf.valid;
     buf.resize(buf.area);
     buf.valid = valid;
-    buf.compact_after = buf.used*2;
+    buf.compact_after = buf.used * 2;
 }
 
 fn append_chunk(buf: Buffer&, chunk: Cell) {
@@ -128,7 +128,7 @@ fn cell(buf: const Buffer&, x: i64, y: i64) -> Cell {
 fn set_cell(buf: Buffer&, x: i64, y: i64, value: Cell) {
     if !buf.in_bounds(x, y) { return; }
     if !value.skip { buf.clear_wide_around(x, y); }
-    let idx = buf.index_of(x,y);
+    let idx = buf.index_of(x, y);
     buf.content[idx] = value;
     if value.chunks > 0 {
         // Values from this buffer own independent tails after assignment.
@@ -204,38 +204,38 @@ fn store_symbol(buf: Buffer&, index: i64, symbol: const u8[:]) {
 // Install a complete glyph borrowed from a different buffer. Backend draws
 // may clip at the edge. Public copies check the entire footprint first.
 fn install_glyph(dst: Buffer&, x: i64, y: i64, value: Cell, tail: const Cell[:]) {
-    let idx = dst.index_of(x,y);
+    let idx = dst.index_of(x, y);
     let old = dst.content[idx];
     let old_extra = old.extra as i64;
     let old_chunks = old.chunks as i64;
     var width = value.cell_width();
     if width < 1 { width = 1; }
-    if width > dst.area.right()-x { width = dst.area.right()-x; }
-    for n in width { dst.clear_wide_around(x+n,y); }
+    if width > dst.area.right() - x { width = dst.area.right() - x; }
+    for n in width { dst.clear_wide_around(x + n, y); }
     if old_chunks > 0 && old_extra + old_chunks == dst.used { dst.used = old_extra; }
     dst.content[idx] = value;
     dst.content[idx].extra = 0;
     if tail.len > 0 {
         if old_chunks >= tail.len && old_extra + old_chunks <= dst.used {
             dst.content[idx].extra = old.extra;
-            for chunk,i in tail { dst.content[old_extra + i] = chunk; }
+            for chunk, i in tail { dst.content[old_extra + i] = chunk; }
         } else {
             dst.content[idx].extra = dst.used as u32;
             for chunk in tail { dst.append_chunk(chunk); }
         }
     }
     for n in 1..width {
-        dst.content[idx+n] = Cell { symbol: "", skip: true, .. };
+        dst.content[idx + n] = Cell { symbol: "", skip: true, .. };
     }
     if tail.len > 0 { dst.compact_tails(); }
 }
 
 fn copy_glyph(dst: Buffer&, src: const Buffer&, origin: Position, target: Position) -> bool {
     if !src.area.contains(origin) || !dst.area.contains(target) { return false; }
-    let value = src.cell(origin.x,origin.y);
+    let value = src.cell(origin.x, origin.y);
     if value.skip && value.symbol.len == 0 { return false; }
-    if value.cell_width() > dst.area.right()-target.x { return false; }
-    dst.install_glyph(target.x,target.y,value,src.symbol_tail(value));
+    if value.cell_width() > dst.area.right() - target.x { return false; }
+    dst.install_glyph(target.x, target.y, value, src.symbol_tail(value));
     return true;
 }
 
@@ -275,25 +275,25 @@ fn set_codepoint(buf: Buffer&, x: i64, y: i64, cp: u32, style: Style) {
 // Recalculate the footprint when an extension changes the width of a
 // single grapheme. Preserve raw symbol concatenation for multi-glyph cells.
 fn try_append_codepoint(buf: Buffer&, x: i64, y: i64, cp: u32) -> bool {
-    if !buf.in_bounds(x,y) || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF) { return false; }
-    let index = buf.index_of(x,y);
+    if !buf.in_bounds(x, y) || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF) { return false; }
+    let index = buf.index_of(x, y);
     let original = buf.content[index];
     if original.skip && original.symbol.len == 0 { return false; }
-    var whole = buf.symbol_at(x,y);
-    push_utf8(whole,cp);
-    let end,width = next_grapheme(whole,0);
+    var whole = buf.symbol_at(x, y);
+    push_utf8(whole, cp);
+    let end, width = next_grapheme(whole, 0);
     if end == whole.len && width > 0 && width != original.cell_width() &&
         (original.diff_option == CellDiffOption.None || original.diff_option == CellDiffOption.AlwaysUpdate) {
-        if width > buf.area.right()-x { return false; }
-        buf.set_grapheme(x,y,whole,width,style());
+        if width > buf.area.right() - x { return false; }
+        buf.set_grapheme(x, y, whole, width, style());
     } else {
-        buf.store_symbol(index,whole);
+        buf.store_symbol(index, whole);
     }
     return true;
 }
 
 fn append_codepoint(buf: Buffer&, x: i64, y: i64, cp: u32) {
-    buf.try_append_codepoint(x,y,cp);
+    buf.try_append_codepoint(x, y, cp);
 }
 
 fn set_style(buf: Buffer&, target: Rect, style: Style) {
@@ -419,7 +419,7 @@ fn set_diff_option(cell: Cell&, option: CellDiffOption) {
 // A directly assigned multi-grapheme symbol (e.g. an escape sequence)
 // occupies a single cell unless its width is explicitly forced.
 fn glyph_width(symbol: const u8[:]) -> i64 {
-    let end, width = next_grapheme(symbol,0);
+    let end, width = next_grapheme(symbol, 0);
     if end == symbol.len { return width; }
     let total = width + string_width(symbol[end..]);
     return if total > 1 { 1 } else { total };
@@ -462,7 +462,7 @@ fn diff_at(buf: const Buffer&, index: i64) -> Cell {
 }
 
 fn diff_cell(buf: const Buffer&, x: i64, y: i64) -> Cell {
-    buf.diff_at(buf.index_of(x,y))
+    buf.diff_at(buf.index_of(x, y))
 }
 
 fn visible_blank(cell: const Cell&) -> bool {
@@ -483,14 +483,14 @@ fn same_cell_style(a: Style, b: Style) -> bool {
 fn same_cell(a: const Buffer&, left: Cell, b: const Buffer&, right: Cell) -> bool {
     if left.chunks == 0 && left == right { return true; }
     return left.skip == right.skip && left.diff_option == right.diff_option &&
-        same_cell_style(left.style,right.style) && same_symbol(a,left,b,right);
+        same_cell_style(left.style, right.style) && same_symbol(a, left, b, right);
 }
 
 // Each chunk ends on a UTF-8 boundary, so VS16 cannot straddle chunks.
 fn uncertain_advance(cell: Cell, tail: const Cell[:]) -> bool {
-    if contains_bytes(cell.symbol,"\xEF\xB8\x8F") { return true; }
+    if contains_bytes(cell.symbol, "\xEF\xB8\x8F") { return true; }
     for chunk in tail {
-        if contains_bytes(chunk.symbol,"\xEF\xB8\x8F") { return true; }
+        if contains_bytes(chunk.symbol, "\xEF\xB8\x8F") { return true; }
     }
     return false;
 }
@@ -498,8 +498,8 @@ fn uncertain_advance(cell: Cell, tail: const Cell[:]) -> bool {
 // Previous glyphs are visited once, including updates emitted out of order
 // to clear uncertain trailing cells. Adapted from ratatui-core/buffer/diff.rs.
 struct DiffTracker {
-    old_cursor: i64 = 0,
-    covered: i64 = 0,
+    old_cursor:  i64 = 0,
+    covered:     i64 = 0,
     force_until: i64 = 0,
 }
 
@@ -514,7 +514,7 @@ fn track_write(state: DiffTracker&, previous: const Buffer&, index: i64, width: 
         let old_width = old.cell_width();
         var next = at + (if old_width > 0 { old_width } else { 1 });
         if old_width > 1 {
-            let limit = at - at%stride + stride;
+            let limit = at - at % stride + stride;
             if next > limit { next = limit; }
         }
         state.old_cursor = next;
@@ -556,7 +556,7 @@ fn skip_identical(cur: const Cell[:], prev: const Cell[:], start: i64) -> i64 {
 // with no visible output (e.g. an explicit style reset) must be copied.
 let MAX_FRAME_EDITS = 128;
 struct BufferEdits {
-    full: bool = true,
+    full:    bool                   = true,
     indices: u32[..MAX_FRAME_EDITS] = [],
 }
 
@@ -592,17 +592,17 @@ fn record_change(tracking: EditTracking, index: i64) -> bool {
 }
 
 fn try_each_diff<F>(previous: const Buffer&, current: const Buffer&) -> bool {
-    return previous.scan_diff(current,EditTracking.Off,F);
+    return previous.scan_diff(current, EditTracking.Off, F);
 }
 
 fn scan_diff<F>(previous: const Buffer&, current: const Buffer&, tracking: EditTracking) -> bool {
-    return previous.scan_changes(current,tracking,false,reject_unexpected_run,F);
+    return previous.scan_changes(current, tracking, false, reject_unexpected_run, F);
 }
 
 fn reject_unexpected_run(start: Position, cells: const Cell[:]) -> bool { false }
 
-fn scan_changes<Run,F>(previous: const Buffer&, current: const Buffer&, tracking: EditTracking,
-    combine: bool) -> bool {
+fn scan_changes<Run, F>(previous: const Buffer&, current: const Buffer&, tracking: EditTracking,
+     combine: bool) -> bool {
     let full = !previous.valid || previous.area != current.area;
     var tracker = DiffTracker { .. };
     let count = current.area.area();
@@ -629,19 +629,19 @@ fn scan_changes<Run,F>(previous: const Buffer&, current: const Buffer&, tracking
                         let start = pos;
                         let run_style = cur[start].style;
                         let width = current.area.width as i64;
-                        let end = start + (width - start%width);
+                        let end = start + (width - start % width);
                         pos++;
                         while pos < end && plain_ascii(cur[pos]) && cur[pos].style == run_style {
                             if !full && (!plain_ascii(prev[pos]) ||
                                 (prev[pos].symbol[0] == cur[pos].symbol[0] &&
-                                same_cell_style(run_style, prev[pos].style))) { break; }
+                                    same_cell_style(run_style, prev[pos].style))) { break; }
                             if sparse { sparse = tracking.record_change(pos); }
                             pos++;
                         }
                         if !Run(point, cur[start..pos]) { return false; }
                         continue;
                     }
-                    if !F(current.make_update(point.x,point.y,cur[pos])) { return false; }
+                    if !F(current.make_update(point.x, point.y, cur[pos])) { return false; }
                 }
                 pos++;
             }
@@ -659,15 +659,15 @@ fn scan_changes<Run,F>(previous: const Buffer&, current: const Buffer&, tracking
         pos = i + step;
         let before = if full || i < tracker.covered { Cell { .. } } else { previous.diff_at(i) };
         if !full && i >= tracker.force_until && value.diff_option != CellDiffOption.AlwaysUpdate &&
-            same_cell(current,value,previous,before) { continue; }
+            same_cell(current, value, previous, before) { continue; }
 
         let ordinary = value.diff_option == CellDiffOption.None || value.diff_option == CellDiffOption.AlwaysUpdate;
         var force = false;
         var defer_lead = false;
         if ordinary && width > 1 {
-            force = before.visible_blank() && !same_cell_style(before.style,value.style) &&
-                same_symbol(previous,before,current,value);
-            defer_lead = force || uncertain_advance(value,current.symbol_tail(value));
+            force = before.visible_blank() && !same_cell_style(before.style, value.style) &&
+                same_symbol(previous, before, current, value);
+            defer_lead = force || uncertain_advance(value, current.symbol_tail(value));
         } else if ordinary && before.visible_blank() && before.cell_width() > width {
             force = true;
             pos = i + before.cell_width();
@@ -678,33 +678,33 @@ fn scan_changes<Run,F>(previous: const Buffer&, current: const Buffer&, tracking
                 if tracker.old_cursor == i && step == 1 && before.cell_width() <= 1 {
                     tracker.old_cursor++;
                 } else {
-                    tracker.track_write(previous,i,step,value);
+                    tracker.track_write(previous, i, step, value);
                 }
             }
-            if !F(current.make_update(location.x,location.y,value)) { return false; }
+            if !F(current.make_update(location.x, location.y, value)) { return false; }
         }
         if force || defer_lead {
-            var j = i+1;
+            var j = i + 1;
             while j < pos && j < count {
                 let tail = current.diff_at(j);
                 let w = tail.cell_width();
                 let advance = if w > 0 { w } else { 1 };
-                let next = j+advance;
+                let next = j + advance;
                 if next > pos { pos = next; }
                 if !tail.skip_update() {
                     let old = if full || j < tracker.covered { Cell { .. } } else { previous.diff_at(j) };
-                    if force || full || j < tracker.force_until || !same_symbol(previous,old,current,tail) {
-                        if !full { tracker.track_write(previous,j,advance,tail); }
+                    if force || full || j < tracker.force_until || !same_symbol(previous, old, current, tail) {
+                        if !full { tracker.track_write(previous, j, advance, tail); }
                         let p = current.pos_of(j);
-                        if !F(current.make_update(p.x,p.y,tail)) { return false; }
+                        if !F(current.make_update(p.x, p.y, tail)) { return false; }
                     }
                 }
                 j = next;
             }
         }
         if defer_lead {
-            if !full { tracker.track_write(previous,i,step,value); }
-            if !F(current.make_update(location.x,location.y,value)) { return false; }
+            if !full { tracker.track_write(previous, i, step, value); }
+            if !F(current.make_update(location.x, location.y, value)) { return false; }
         }
     }
     if sparse {

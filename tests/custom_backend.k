@@ -3,14 +3,14 @@
 import ktui from "..";
 
 struct Mirror {
-    screen: ktui::TestBackend&,
+    screen:   ktui::TestBackend&,
     attempts: u64 = 0,
 }
 
 fn measure(b: Mirror&) -> ktui::Size {
     let extent, ok = ktui::terminal_size();
     assert(ok);
-    if b.screen.size() != extent { b.screen.resize(extent.width,extent.height); }
+    if b.screen.size() != extent { b.screen.resize(extent.width, extent.height); }
     return extent;
 }
 
@@ -25,14 +25,14 @@ fn submit(b: Mirror&, packet: ktui::BackendFrame) -> bool {
         assert(packet.count == 1 && packet.updates.len == packet.area.area());
         assert(packet.change_visibility && packet.visible);
     }
-    if b.attempts == 4 { assert(packet.clear_current == ktui::rect(0,0,30,4)); }
+    if b.attempts == 4 { assert(packet.clear_current == ktui::rect(0, 0, 30, 4)); }
     if !b.screen.present(packet) { return false; }
     return ktui::native_write(packet.ansi) == 1;
 }
 
 fn send_retry(frame: ktui::Frame&) {
     frame.render_widget("version 2");
-    frame.set_cursor_position(ktui::Position { 9,0 });
+    frame.set_cursor_position(ktui::Position { 9, 0 });
 }
 
 fn main() {
@@ -41,20 +41,20 @@ fn main() {
     defer t.restore();
     var memory = ktui::TestBackend { .. };
     var mirror = Mirror { screen: memory, .. };
-    assert(t.draw_to(mirror,measure,submit) { frame => frame.render_widget("version 1"); });
-    assert(!t.draw_to(mirror,measure,submit,send_retry));
+    assert(t.draw_to(mirror, measure, submit) { frame => frame.render_widget("version 1"); });
+    assert(!t.draw_to(mirror, measure, submit, send_retry));
     assert(!t.cursor_visible && t.frame_count == 1);
-    assert(t.draw_to(mirror,measure,submit,send_retry));
-    mirror.screen.assert_cursor_position(ktui::Position { 9,0 });
-    assert(mirror.screen.screen.cell(8,0).symbol == "2" && mirror.screen.visible);
+    assert(t.draw_to(mirror, measure, submit, send_retry));
+    mirror.screen.assert_cursor_position(ktui::Position { 9, 0 });
+    assert(mirror.screen.screen.cell(8, 0).symbol == "2" && mirror.screen.visible);
     let event, ok = ktui::read_event();
     assert(ok);
     match event {
         Resize r => assert(r.width == 30 && r.height == 4),
         _ => assert(false),
     }
-    assert(t.draw_to(mirror,measure,submit) { frame =>
-        assert(frame.area() == ktui::rect(0,0,30,4));
+    assert(t.draw_to(mirror, measure, submit) { frame =>
+        assert(frame.area() == ktui::rect(0, 0, 30, 4));
         frame.render_widget("mirror resized");
     });
     assert(mirror.attempts == 4 && t.frame_count == 3 && !mirror.screen.visible);

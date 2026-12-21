@@ -29,9 +29,9 @@ fn append_inserted_lines(out: u8[>..]&, buf: const Buffer&, first_row: i64, rows
     for row in first_row..(first_row + rows) {
         var x = buf.area.x as i64;
         while x < buf.area.right() {
-            let current = buf.cell(x,row);
+            let current = buf.cell(x, row);
             if !current.skip_update() && (!skip_empty || current != Cell { .. }) {
-                updates.push(buf.make_update(x,y+row-first_row,current));
+                updates.push(buf.make_update(x, y + row - first_row, current));
             }
             let width = current.cell_width();
             x += if width > 0 { width } else { 1 };
@@ -49,7 +49,7 @@ fn finish_insertion_with<Write, WriteCursor>(t: Terminal&) -> bool {
     }
     if t.testing { return true; }
     let wrote = if t.cursor_visible {
-        WriteCursor(t.output,t.cursor_position.x,t.cursor_position.y)
+        WriteCursor(t.output, t.cursor_position.x, t.cursor_position.y)
     } else { Write(t.output) };
     if wrote != 1 {
         t.previous.valid = false;

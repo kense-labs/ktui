@@ -6,12 +6,12 @@ fn color_case(text: const u8[:], expected: ktui::Color) {
 }
 
 fn main() {
-    assert(ktui::color_from_okhsv(0.0,1.0,1.0) == ktui::color_from_u32(0xFF0088));
-    assert(ktui::color_from_okhsv(120.0,0.5,0.75) == ktui::color_from_u32(0xA5B962));
-    assert(ktui::color_from_okhsv(240.0,1.0,0.1) == ktui::color_from_u32(0x000F1B));
-    assert(ktui::color_from_okhsv(-60.0,0.25,1.0) == ktui::color_from_u32(0xDDCDFF));
-    assert(ktui::color_from_okhsv(300.0,0.0,0.5) == ktui::color_from_u32(0x777777));
-    assert(ktui::color_from_okhsv(720.0,1.0,0.0) == ktui::color_from_u32(0x000000));
+    assert(ktui::color_from_okhsv(0.0, 1.0, 1.0) == ktui::color_from_u32(0xFF0088));
+    assert(ktui::color_from_okhsv(120.0, 0.5, 0.75) == ktui::color_from_u32(0xA5B962));
+    assert(ktui::color_from_okhsv(240.0, 1.0, 0.1) == ktui::color_from_u32(0x000F1B));
+    assert(ktui::color_from_okhsv(-60.0, 0.25, 1.0) == ktui::color_from_u32(0xDDCDFF));
+    assert(ktui::color_from_okhsv(300.0, 0.0, 0.5) == ktui::color_from_u32(0x777777));
+    assert(ktui::color_from_okhsv(720.0, 1.0, 0.0) == ktui::color_from_u32(0x000000));
 
     let direct = ktui::Style { add_modifier: ktui::UNDER_DOTTED | ktui::UNDER_CURLED | ktui::BOLD, .. };
     assert(!direct.has_modifier(0));
@@ -59,18 +59,18 @@ fn check_resets() {
     let selective = inherited.patch(ktui::styled(ktui::Color.Reset));
     assert(selective.fg == ktui::Color.Reset && selective.bg == ktui::Color.Green);
     assert(selective.underline_color == ktui::Color.Blue && selective.has_modifier(ktui::BOLD));
-    let parts = [ktui::span("a"),ktui::span("b").reset_style(),ktui::span("c").patch_style(ktui::style().italic())];
-    let lines = [ktui::spanned_line(parts).patch_style(inherited),ktui::raw_line("x").reset_style()];
+    let parts = [ktui::span("a"), ktui::span("b").reset_style(), ktui::span("c").patch_style(ktui::style().italic())];
+    let lines = [ktui::spanned_line(parts).patch_style(inherited), ktui::raw_line("x").reset_style()];
     let value = ktui::text_from_lines(lines).patch_style(inherited).aligned_text(ktui::Alignment.Right);
-    var b = ktui::buffer(ktui::rect(0,0,4,3));
-    ktui::render_text_widget(b,b.area,value);
-    assert(b.cell(1,0).style.fg == ktui::Color.Red);
-    assert(b.cell(2,0).style.bg == ktui::Color.Reset && b.cell(2,0).style.effective_modifiers() == 0);
-    assert(b.cell(3,0).style.has_modifier(ktui::ITALIC | ktui::BOLD));
-    assert(b.cell(3,1).style.bg == ktui::Color.Reset && b.cell(3,2).style.bg == ktui::Color.Green);
+    var b = ktui::buffer(ktui::rect(0, 0, 4, 3));
+    ktui::render_text_widget(b, b.area, value);
+    assert(b.cell(1, 0).style.fg == ktui::Color.Red);
+    assert(b.cell(2, 0).style.bg == ktui::Color.Reset && b.cell(2, 0).style.effective_modifiers() == 0);
+    assert(b.cell(3, 0).style.has_modifier(ktui::ITALIC | ktui::BOLD));
+    assert(b.cell(3, 1).style.bg == ktui::Color.Reset && b.cell(3, 2).style.bg == ktui::Color.Green);
     b.reset();
     let before = ktui::buffer(b.area);
-    b.set_style(b.area,defaults);
+    b.set_style(b.area, defaults);
     assert(before.diff(b).len == 0);
     var seen = 0;
     ktui::span("a\t\r\n\x1bb").each_styled_grapheme(inherited) { g =>
@@ -79,40 +79,40 @@ fn check_resets() {
     };
     assert(seen == 2);
     let long = ktui::raw_line("🙂wide").aligned_line(ktui::Alignment.Right);
-    ktui::render_line_widget(b,b.area,long);
-    assert(b.symbol_at(0,0) == "w");
+    ktui::render_line_widget(b, b.area, long);
+    assert(b.symbol_at(0, 0) == "w");
 }
 
 fn check_style_records() {
-    let base = ktui::styled(ktui::Color.Rgb { 1,2,3 }).on(ktui::Color.Reset);
-    let mixed = ktui::underline_color(base,ktui::Color.Indexed { index: 254 }).bold().remove_modifier(ktui::CROSSED_OUT);
-    let bytes: u8[16] = [19,1,2,3,1,0,0,0,18,254,0,0,1,0,0,1];
+    let base = ktui::styled(ktui::Color.Rgb { 1, 2, 3 }).on(ktui::Color.Reset);
+    let mixed = ktui::underline_color(base, ktui::Color.Indexed { index: 254 }).bold().remove_modifier(ktui::CROSSED_OUT);
+    let bytes: u8[16] = [19, 1, 2, 3, 1, 0, 0, 0, 18, 254, 0, 0, 1, 0, 0, 1];
     assert(mixed.style_record() == bytes);
-    for value in [ktui::style(),ktui::reset_style(),mixed] {
-        let result,valid = ktui::style_from_record(value.style_record());
+    for value in [ktui::style(), ktui::reset_style(), mixed] {
+        let result, valid = ktui::style_from_record(value.style_record());
         assert(valid && result == value);
     }
     for i in 8192 {
-        let value = ktui::Style { add_modifier: i as u16, sub_modifier: (8191-i) as u16, .. };
-        let result,valid = ktui::style_from_record(value.style_record());
+        let value = ktui::Style { add_modifier: i as u16, sub_modifier: (8191 - i) as u16, .. };
+        let result, valid = ktui::style_from_record(value.style_record());
         assert(valid && result == value);
     }
     for tag in 256 {
-        var data: u8[16] = [0;16];
+        var data: u8[16] = [0; 16];
         data[0] = tag as u8;
-        let result,valid = ktui::style_from_record(data);
+        let result, valid = ktui::style_from_record(data);
         assert(valid == (tag < 20));
         if valid { assert(result.style_record() == data); }
     }
-    for i in [0,2,3,6,7,10,11,13,15] {
+    for i in [0, 2, 3, 6, 7, 10, 11, 13, 15] {
         var bad = bytes;
         if i == 2 || i == 3 { bad[0] = 1; }
         bad[i] = 255;
-        let result,valid = ktui::style_from_record(bad);
+        let result, valid = ktui::style_from_record(bad);
         assert(!valid && result == ktui::style());
     }
     for i in 16 {
-        let result,valid = ktui::style_from_record(bytes[..i]);
+        let result, valid = ktui::style_from_record(bytes[..i]);
         assert(!valid && result == ktui::style());
     }
 }

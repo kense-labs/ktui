@@ -3,15 +3,15 @@ namespace ktui;
 
 struct CompletedFrame {
     buffer: const Buffer&,
-    area: Rect,
-    count: u64,
+    area:   Rect,
+    count:  u64,
 }
 
 struct Frame {
-    count: u64 = 0,
+    count:           u64 = 0,
     buffer:          Buffer&,
     cursor_position: Position&,
-    cursor_visible: bool&,
+    cursor_visible:  bool&,
 }
 
 enum Viewport {
@@ -48,12 +48,12 @@ enum ClearType { All, AfterCursor, BeforeCursor, CurrentLine, UntilNewLine }
 // Reserve the lines below the cursor before locating an inline viewport.
 // The requested height can exceed the screen. Excess lines enter history.
 fn inline_reservation(screen: Size, position: Position, requested: i64, offset: i64) -> Rect, i64, i64 {
-    let lines = if requested > offset { requested-offset-1 } else { 0 };
-    let free = if position.y < screen.height { screen.height-position.y-1 } else { 0 };
-    let missing = if lines > free { lines-free } else { 0 };
-    let row = if position.y > missing+offset { position.y-missing-offset } else { 0 };
+    let lines = if requested > offset { requested - offset - 1 } else { 0 };
+    let free = if position.y < screen.height { screen.height - position.y - 1 } else { 0 };
+    let missing = if lines > free { lines - free } else { 0 };
+    let row = if position.y > missing + offset { position.y - missing - offset } else { 0 };
     let height = if requested < screen.height { requested } else { screen.height as i64 };
     // Some devices retain a stale absolute cursor after a shrink.
-    let y = if row+height > screen.height { screen.height-height } else { row };
-    return rect(0,y,screen.width,height),lines,missing;
+    let y = if row + height > screen.height { screen.height - height } else { row };
+    return rect(0, y, screen.width, height), lines, missing;
 }

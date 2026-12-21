@@ -18,9 +18,9 @@ let EMPTY_BLOCK_TITLES: Line[0] = [];
 enum TitlePosition { Top, Bottom }
 
 struct BlockTitle {
-    line: Line,
+    line:     Line,
     position: TitlePosition = TitlePosition.Top,
-    fixed: bool = false,
+    fixed:    bool          = false,
 }
 
 fn block_title(line: Line) -> BlockTitle { BlockTitle { line: line, .. } }
@@ -31,8 +31,8 @@ struct Block {
     positioned_titles:      const BlockTitle[:],
     top_title:              Line          = Line { .. },
     has_top_title:          bool          = false,
-    shadow: Shadow = Shadow { .. },
-    has_shadow: bool = false,
+    shadow:                 Shadow        = Shadow { .. },
+    has_shadow:             bool          = false,
     title:                  Line          = Line { .. },
     has_title:              bool          = false,
     titles:                 const Line[:] = EMPTY_BLOCK_TITLES,
@@ -239,56 +239,56 @@ fn inner_if_some<T>(widget: const T&, target: Rect) -> Rect {
 }
 
 fn render_container<T>(buf: Buffer&, area: Rect, widget: const T&) -> Rect {
-    if widget.has_block { render_block(buf,area,widget.container); }
-    return inner_if_some(widget,area);
+    if widget.has_block { render_block(buf, area, widget.container); }
+    return inner_if_some(widget, area);
 }
 
 fn render_title_row(buf: Buffer&, target_row: Rect, titles: const Line[:], fallback: Alignment, style: Style) {
     let area = target_row.intersection(buf.area);
     if area.is_empty() { return; }
     for alignment in [Alignment.Left, Alignment.Center, Alignment.Right] {
-        var x: i64 = area.x;
+        var x:         i64 = area.x;
         var available: i64 = area.width;
         var skip = 0;
         if alignment == Alignment.Center {
             var total = 0;
             for t in titles {
                 if (if t.has_alignment { t.alignment } else { fallback }) == alignment {
-                    total += t.line_width()+1;
+                    total += t.line_width() + 1;
                     if total > 65535 { total = 65535; }
                 }
             }
             if total == 0 { continue; }
             total--;
-            if total <= available { x += (available-total)/2; }
-            else { skip = (total-available)/2; }
+            if total <= available { x += (available - total) / 2; }
+            else { skip = (total - available) / 2; }
         }
         for i in titles.len {
             if available <= 0 { break; }
-            var t = titles[if alignment == Alignment.Right { titles.len-1-i } else { i }];
+            var t = titles[if alignment == Alignment.Right { titles.len - 1 - i } else { i }];
             if (if t.has_alignment { t.alignment } else { fallback }) != alignment { continue; }
             var width = t.line_width();
             if width > available { width = available; }
             if skip > 0 {
-                width = if width > skip { width-skip } else { 0 };
+                width = if width > skip { width - skip } else { 0 };
                 t = t.aligned_line(Alignment.Right);
-                skip = if skip > width+1 { skip-width-1 } else { 0 };
+                skip = if skip > width + 1 { skip - width - 1 } else { 0 };
             } else if alignment == Alignment.Center { t = t.aligned_line(Alignment.Left); }
-            let start = if alignment == Alignment.Right { x+available-width } else { x };
-            let target = rect(start,area.y,width,1);
+            let start = if alignment == Alignment.Right { x + available - width } else { x };
+            let target = rect(start, area.y, width, 1);
             if width > 0 {
-                buf.set_style(target,style);
+                buf.set_style(target, style);
                 // Preserve a leading wide glyph when a later title starts
                 // on its second cell. Diffing still steps over that cell.
-                let at = buf.index_of(start,area.y);
+                let at = buf.index_of(start, area.y);
                 let covered = start > area.x && buf.content[at].skip &&
-                    !buf.content[at-1].skip && buf.content[at-1].cell_width() == 2;
+                    !buf.content[at - 1].skip && buf.content[at - 1].cell_width() == 2;
                 if covered { buf.content[at].skip = false; }
-                render_line_widget(buf,target,t);
+                render_line_widget(buf, target, t);
                 if covered { buf.content[at].skip = true; }
             }
-            available -= width+1;
-            if alignment != Alignment.Right { x += width+1; }
+            available -= width + 1;
+            if alignment != Alignment.Right { x += width + 1; }
         }
     }
 }
@@ -296,22 +296,22 @@ fn render_title_row(buf: Buffer&, target_row: Rect, titles: const Line[:], fallb
 fn render_block_all_titles(buf: Buffer&, area: Rect, b: Block, resolved_title_style: Style) {
     let left = if b.borders & BORDER_LEFT != 0 { 1 } else { 0 };
     let right = if b.borders & BORDER_RIGHT != 0 { 1 } else { 0 };
-    if area.width <= left+right { return; }
-    for position in [TitlePosition.Top,TitlePosition.Bottom] {
+    if area.width <= left + right { return; }
+    for position in [TitlePosition.Top, TitlePosition.Bottom] {
         let bottom = position == TitlePosition.Bottom;
-        let y = if bottom { area.bottom()-1 } else { area.y as i64 };
-        let row = rect(area.x+left,y,area.width-left-right,1);
+        let y = if bottom { area.bottom() - 1 } else { area.y as i64 };
+        let row = rect(area.x + left, y, area.width - left - right, 1);
         let alignment = if bottom { b.bottom_title_alignment } else { b.title_alignment };
         let defaults = b.title_position == position;
         let fixed = if bottom { b.has_bottom_title || b.bottom_titles.len > 0 } else { b.has_top_title };
         if !fixed && b.positioned_titles.len == 0 {
             if !defaults { continue; }
             if !b.has_title {
-                if b.titles.len > 0 { render_title_row(buf,row,b.titles,alignment,resolved_title_style); }
+                if b.titles.len > 0 { render_title_row(buf, row, b.titles, alignment, resolved_title_style); }
                 continue;
             }
             if b.titles.len == 0 {
-                render_title_row(buf,row,[b.title],alignment,resolved_title_style);
+                render_title_row(buf, row, [b.title], alignment, resolved_title_style);
                 continue;
             }
         }
@@ -327,14 +327,14 @@ fn render_block_all_titles(buf: Buffer&, area: Rect, b: Block, resolved_title_st
         for t in b.positioned_titles {
             if t.title_at(b.title_position) == position { titles.push(t.line); }
         }
-        if titles.len > 0 { render_title_row(buf,row,titles,alignment,resolved_title_style); }
+        if titles.len > 0 { render_title_row(buf, row, titles, alignment, resolved_title_style); }
     }
 }
 
 fn render_block(buf: Buffer&, target: Rect, b: Block) {
     let area = target.intersection(buf.area);
     if area.is_empty() { return; }
-    if b.has_shadow { buf.render_shadow(area,b.shadow); }
+    if b.has_shadow { buf.render_shadow(area, b.shadow); }
     buf.set_style(area, b.style);
     let resolved_title_style = b.title_style;
     if b.borders == BORDER_NONE {
@@ -417,10 +417,10 @@ fn render_widget(frame: Frame&, fill_widget: Fill, area: Rect) { render_fill(fra
 
 // Only the portion of the translated rectangle outside the base casts a shadow.
 struct Shadow {
-    offset: Offset = Offset { 1, 1 },
-    style: Style = Style { .. },
+    offset: Offset      = Offset { 1, 1 },
+    style:  Style       = Style { .. },
     symbol: const u8[:] = "",
-    dimmed: bool = false,
+    dimmed: bool        = false,
 }
 fn with_shadow(b: Block, shadow: Shadow) -> Block {
     var out = b;
@@ -433,23 +433,23 @@ fn render_shadow(buf: Buffer&, base: Rect, shadow: Shadow) {
     for y in (area.y as i64)..(area.bottom() as i64) {
         for x in (area.x as i64)..(area.right() as i64) {
             if base.contains(Position { x as u16, y as u16 }) { continue; }
-            let idx = buf.index_of(x,y);
+            let idx = buf.index_of(x, y);
             var s = buf.content[idx].style.patch(shadow.style);
             if shadow.dimmed {
                 s = s.dim();
                 s.bg = match s.bg {
-                    Rgb c => Color.Rgb { c.r/2, c.g/2, c.b/2 },
+                    Rgb c => Color.Rgb { c.r / 2, c.g / 2, c.b / 2 },
                     _ => Color.Black,
                 };
             }
             buf.content[idx].style = s;
-            if shadow.symbol.len > 0 { buf.set_symbol(x,y,shadow.symbol); }
+            if shadow.symbol.len > 0 { buf.set_symbol(x, y, shadow.symbol); }
         }
     }
 }
 fn render_shadow_with<F>(buf: Buffer&, base: Rect, shadow: Shadow) {
-    buf.render_shadow(base,shadow);
-    F(base.offset(shadow.offset).intersection(buf.area),base,buf);
+    buf.render_shadow(base, shadow);
+    F(base.offset(shadow.offset).intersection(buf.area), base, buf);
 }
-fn render_widget(frame: Frame&, shadow: Shadow, area: Rect) { frame.buffer.render_shadow(area,shadow); }
-fn render_widget(frame: Frame&, shadow: Shadow) { frame.render_widget(shadow,frame.area()); }
+fn render_widget(frame: Frame&, shadow: Shadow, area: Rect) { frame.buffer.render_shadow(area, shadow); }
+fn render_widget(frame: Frame&, shadow: Shadow) { frame.render_widget(shadow, frame.area()); }

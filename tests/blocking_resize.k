@@ -15,7 +15,7 @@ fn main() {
         _ => assert(false),
     }
     assert(t.draw() { frame =>
-        assert(frame.area() == ktui::rect(0,0,42,12));
+        assert(frame.area() == ktui::rect(0, 0, 42, 12));
         frame.render_widget("resize delivered");
     });
     let _, timed = ktui::poll_event_checked(125);

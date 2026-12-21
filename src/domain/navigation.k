@@ -68,7 +68,7 @@ fn move_list_selection(state: ListState&, amount: i64, count: i64, down: bool) {
     let total = if count < 0 { state.item_count } else { count };
     if total == 0 { state.select_none(); return; }
     if total > 0 && state.selection_mode == SelectionMode.Wrap {
-        let base = if state.selected < 0 { 0 } else if state.selected >= total { total-1 } else { state.selected };
+        let base = if state.selected < 0 { 0 } else if state.selected >= total { total - 1 } else { state.selected };
         let step = if amount > 0 { amount % total } else { 0 };
         if down {
             let remaining = total - base;

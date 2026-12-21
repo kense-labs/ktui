@@ -20,9 +20,9 @@ enum Constraint {
 struct Layout {
     direction:   Direction = Direction.Vertical,
     constraints: const Constraint[:],
-    margin:      Margin = Margin { .. },
-    flex:        Flex   = Flex.Start,
-    spacing:     i64    = 0,
+    margin:      Margin     = Margin { .. },
+    flex:        Flex       = Flex.Start,
+    spacing:     i64        = 0,
     ties:        LayoutTies = LayoutTies.Ratatui,
 }
 
@@ -97,9 +97,9 @@ fn constraint_cap(c: Constraint) -> i64 {
 // Preserve fractional boundaries until projection onto terminal columns or rows.
 struct LayoutShare {
     priority: i64 = 0,
-    target: f64 = 0.0,
-    size: f64 = 0.0,
-    weight: f64 = 0.0,
+    target:   f64 = 0.0,
+    size:     f64 = 0.0,
+    weight:   f64 = 0.0,
 }
 
 fn layout_share(c: Constraint, available: f64, legacy: bool) -> LayoutShare {
@@ -203,21 +203,21 @@ fn allocate_sizes(items: LayoutShare[>..<]&, budget: f64, legacy: bool) -> f64 {
 // has no proportional penalty. Coupled fills need the full solver.
 fn allocate_legacy_overlap(items: LayoutShare[>..<]&, extent: i64, depth: i64) -> bool {
     if depth > extent { return false; }
-    let last = items.len-1;
+    let last = items.len - 1;
     var fills = 0;
     for item in items {
         if item.weight > 0.0 { fills++; }
     }
     if fills > 1 { return false; }
     // The full budget includes last gaps. Two are reserved above.
-    var left = 1.0 * (extent + depth*(last-2));
-    for item,i in items {
-        items[i].size = if i == 0 || i == last { 1.0*depth } else { 0.0 };
+    var left = 1.0 * (extent + depth * (last - 2));
+    for item, i in items {
+        items[i].size = if i == 0 || i == last { 1.0 * depth } else { 0.0 };
     }
     for rank in 5 {
-        for item,i in items {
+        for item, i in items {
             if item.priority != rank || item.size >= item.target { continue; }
-            let need = item.target-item.size;
+            let need = item.target - item.size;
             let take = if need < left { need } else { left };
             items[i].size += take;
             left -= take;
@@ -226,11 +226,11 @@ fn allocate_legacy_overlap(items: LayoutShare[>..<]&, extent: i64, depth: i64) -
     }
     // Grow the latest eligible pane first, carrying excess to the next
     // cheapest target. Exceeding Max costs more than growing Length.
-    for rank in [5,0,3,2,1,4] {
+    for rank in [5, 0, 3, 2, 1, 4] {
         for step in items.len {
-            let i = last-step;
+            let i = last - step;
             if items[i].priority != rank { continue; }
-            let room = extent-items[i].size;
+            let room = extent - items[i].size;
             let take = if room < left { room } else { left };
             items[i].size += take;
             left -= take;
@@ -257,7 +257,7 @@ fn layout_rect(area: Rect, horizontal_axis: bool, start: i64, end: i64) -> Rect 
 // twice the allocated budget minus the two end sizes. Maximize the ends
 // first, breaking equal-cost ties from the trailing edge inward.
 fn project_isolated(items: LayoutShare[>..<]&, budget: f64) -> bool {
-    let last = items.len-1;
+    let last = items.len - 1;
     var total = 0.0;
     var previous = false;
     for item in items {
@@ -271,7 +271,7 @@ fn project_isolated(items: LayoutShare[>..<]&, budget: f64) -> bool {
     if total <= budget { return false; }
     var left = budget;
     for step in items.len {
-        let i = if step == 0 { last } else if step == 1 { 0 } else { last+1-step };
+        let i = if step == 0 { last } else if step == 1 { 0 } else { last + 1 - step };
         let take = if items[i].target < left { items[i].target } else { left };
         items[i].size = take;
         left -= take;
@@ -293,15 +293,15 @@ fn project_flanks(items: LayoutShare[>..<]&, budget: f64, overlap: f64, legacy: 
     let a = items[0].target;
     let b = items[1].target;
     let c = items[2].target;
-    if budget < b || budget >= a+b+c || a < overlap || b < overlap || c < overlap { return false; }
-    let free = budget-b;
-    if free < 2.0*overlap { return false; }
-    let low = if free-c > overlap { free-c } else { overlap };
-    let high = if free-overlap < a { free-overlap } else { a };
+    if budget < b || budget >= a + b + c || a < overlap || b < overlap || c < overlap { return false; }
+    let free = budget - b;
+    if free < 2.0 * overlap { return false; }
+    let low = if free - c > overlap { free - c } else { overlap };
+    let high = if free - overlap < a { free - overlap } else { a };
     let first = if legacy || b > high { high } else if b < low { low } else { b };
     items[0].size = first;
     items[1].size = b;
-    items[2].size = free-first;
+    items[2].size = free - first;
     return true;
 }
 
@@ -336,8 +336,8 @@ fn needs_length_runs(spec: Layout, budget: i64) -> bool {
     }
     // Equalizing a short Min may pay for overlap even if every minimum
     // fits without it. Check this before allocating the free space.
-    if distributed_overlap && !secondary && around_overlap_can_grow(spec.constraints.len,min_count) { return true; }
-    return total+minima > budget && (spec.constraints.len == 3 || distributed_overlap || !isolated || minima > 0 || budget == 0);
+    if distributed_overlap && !secondary && around_overlap_can_grow(spec.constraints.len, min_count) { return true; }
+    return total + minima > budget && (spec.constraints.len == 3 || distributed_overlap || !isolated || minima > 0 || budget == 0);
 }
 
 fn wrapped_minimum(c: Constraint) -> bool {
@@ -354,7 +354,7 @@ fn solve_layout(layout: Layout, target: Rect) -> Rect[>..] {
     // Both endpoints are bounded by the same coordinate, even with
     // overlap. Preserve the cross axis and skip all constraint allocation.
     if extent == 0 {
-        result.resize(count,layout_rect(area,axis,0,0));
+        result.resize(count, layout_rect(area, axis, 0, 0));
         return result;
     }
     // Ratatui narrows the Min lower bound to signed i16. Above 32767
@@ -368,10 +368,10 @@ fn solve_layout(layout: Layout, target: Rect) -> Rect[>..] {
             for item in layout.constraints {
                 normalized.push(if item.wrapped_minimum() { constraint_min(0) } else { item });
             }
-            return layout.with_constraints(normalized).solve_inner_layout(area,extent);
+            return layout.with_constraints(normalized).solve_inner_layout(area, extent);
         }
     }
-    return layout.solve_inner_layout(area,extent);
+    return layout.solve_inner_layout(area, extent);
 }
 
 fn solve_inner_layout(layout: Layout, area: Rect, extent: i64) -> Rect[>..] {
@@ -380,16 +380,16 @@ fn solve_inner_layout(layout: Layout, area: Rect, extent: i64) -> Rect[>..] {
     let axis = layout.direction == Direction.Horizontal;
     let legacy = layout.flex == Flex.Legacy;
     let spacing = if layout.spacing < -32767 { -32767 } else if layout.spacing > 32767 { 32767 } else { layout.spacing };
-    if spacing <= -extent && supports_full_overlap(layout,extent) {
-        result.resize(count,layout_rect(area,axis,0,extent));
+    if spacing <= -extent && supports_full_overlap(layout, extent) {
+        result.resize(count, layout_rect(area, axis, 0, extent));
         return result;
     }
     if count >= 2 && count <= 65535 {
-        let fitting = solve_fitting_fills(layout,area,extent,spacing);
+        let fitting = solve_fitting_fills(layout, area, extent, spacing);
         if fitting.len == count { return fitting; }
     }
     if !legacy && spacing >= 0 && count >= 16 && count <= 65535 {
-        let weighted = solve_heavy_fills(layout,area,extent,spacing);
+        let weighted = solve_heavy_fills(layout, area, extent, spacing);
         if weighted.len == count { return weighted; }
     }
     let internal = count - 1;
@@ -405,8 +405,8 @@ fn solve_inner_layout(layout: Layout, area: Rect, extent: i64) -> Rect[>..] {
     if layout.flex == Flex.SpaceAround && count > 1 && spacing > 0 {
         // Sharing the shortfall across outer gaps can preserve every
         // target even when the reserved double spacing would shrink panes.
-        if count >= 11 && extent >= count*spacing {
-            let exact = solve_peaks(layout,area,extent,spacing);
+        if count >= 11 && extent >= count * spacing {
+            let exact = solve_peaks(layout, area, extent, spacing);
             if exact.len == count { return exact; }
         }
         var min_total = 0;
@@ -421,9 +421,9 @@ fn solve_inner_layout(layout: Layout, area: Rect, extent: i64) -> Rect[>..] {
     if reserved > extent { reserved = extent; }
     let run_candidate = !legacy && count >= 3 &&
         !(layout.flex == Flex.SpaceAround && spacing > 0 && count >= 11);
-    let contested = run_candidate && count >= 4 && needs_length_runs(layout,extent-reserved);
+    let contested = run_candidate && count >= 4 && needs_length_runs(layout, extent - reserved);
     if contested {
-        let exact = solve_peaks(layout,area,extent,spacing);
+        let exact = solve_peaks(layout, area, extent, spacing);
         if exact.len == count { return exact; }
     }
     var minimums = 0.0;
@@ -447,45 +447,45 @@ fn solve_inner_layout(layout: Layout, area: Rect, extent: i64) -> Rect[>..] {
     }
     let budget = 1.0 * (extent - reserved);
     if minimums > budget && count >= 3 {
-        let exact = solve_minimums(layout,area,extent-reserved,spacing);
+        let exact = solve_minimums(layout, area, extent - reserved, spacing);
         if exact.len == count { return exact; }
     }
-    let overlap = if reserved < 0 { -1.0*spacing } else { 0.0 };
+    let overlap = if reserved < 0 { -1.0 * spacing } else { 0.0 };
     let isolated = count >= 4 && !legacy && budget > 0.0 &&
         (spacing >= 0 || layout.flex != Flex.SpaceAround || count <= 21) &&
-        project_isolated(items,budget);
-    let projected = project_flanks(items,budget,overlap,legacy) ||
+        project_isolated(items, budget);
+    let projected = project_flanks(items, budget, overlap, legacy) ||
         isolated;
-    if !projected && run_candidate && count == 3 && needs_length_runs(layout,extent-reserved) {
-        let exact = solve_peaks(layout,area,extent,spacing);
+    if !projected && run_candidate && count == 3 && needs_length_runs(layout, extent - reserved) {
+        let exact = solve_peaks(layout, area, extent, spacing);
         if exact.len == count { return exact; }
     }
     var secondary_conflict = false;
     if secondary_count >= 2 && !projected && !legacy && count >= 3 && minimums < budget && basis > 0 {
-        let rank = shortage_rank(items,budget);
+        let rank = shortage_rank(items, budget);
         if rank > 0 {
-            let exact = solve_secondary(layout,area,items,rank,basis,extent-reserved,spacing);
+            let exact = solve_secondary(layout, area, items, rank, basis, extent - reserved, spacing);
             if exact.len == count { return exact; }
             secondary_conflict = true;
         }
     }
     let ordered = !projected && legacy && count >= 3 && spacing < 0 &&
-        allocate_legacy_overlap(items,extent,-spacing);
-    let left = if projected || ordered { 0.0 } else { allocate_sizes(items,budget,legacy) };
+        allocate_legacy_overlap(items, extent, -spacing);
+    let left = if projected || ordered { 0.0 } else { allocate_sizes(items, budget, legacy) };
     if !legacy && !positive_weight && zero_count >= 2 && items[first_zero].size > 0.0 {
         if zero_count == 2 && spacing >= 0 {
-            balance_zero_pair(items,first_zero,last_zero,items[first_zero].size+items[last_zero].size);
+            balance_zero_pair(items, first_zero, last_zero, items[first_zero].size + items[last_zero].size);
         } else if zero_count < count || spacing < 0 {
-            let runs = solve_zero_runs(layout,area,basis,extent-reserved,spacing);
+            let runs = solve_zero_runs(layout, area, basis, extent - reserved, spacing);
             if runs.len == count { return runs; }
-            let exact = solve_conflict(layout,area,extent,spacing);
+            let exact = solve_conflict(layout, area, extent, spacing);
             if exact.len == count { return exact; }
         }
     }
     // Legacy must first distribute any remaining width.
     if !legacy && !projected && count >= 3 && extent > 0 && basis > 0 &&
-        (secondary_conflict || (contested && spacing < 0) || conflicts(layout,items,extent,spacing)) {
-        let exact = solve_conflict(layout,area,extent,spacing);
+        (secondary_conflict || (contested && spacing < 0) || conflicts(layout, items, extent, spacing)) {
+        let exact = solve_conflict(layout, area, extent, spacing);
         if exact.len == count { return exact; }
     }
     var gap = 1.0 * spacing;
@@ -520,12 +520,12 @@ fn solve_inner_layout(layout: Layout, area: Rect, extent: i64) -> Rect[>..] {
         // when the unaligned allocation fits. Check the actual gaps.
         var pos = cursor;
         for item in items {
-            if pos < -0.000001 || pos+item.size > extent+0.000001 {
-                let exact = solve_conflict(layout,area,extent,spacing);
+            if pos < -0.000001 || pos + item.size > extent + 0.000001 {
+                let exact = solve_conflict(layout, area, extent, spacing);
                 if exact.len == count { return exact; }
                 break;
             }
-            pos += item.size+gap;
+            pos += item.size + gap;
         }
     }
     if gap < 0.0 {
@@ -570,12 +570,12 @@ fn with_constraints(layout: Layout, constraints: const Constraint[:]) -> Layout 
     result.constraints = constraints;
     result
 }
-fn with_margin(layout: Layout, n: u16) -> Layout { layout.with_margin(Margin { n,n }) }
+fn with_margin(layout: Layout, n: u16) -> Layout { layout.with_margin(Margin { n, n }) }
 fn with_horizontal_margin(layout: Layout, n: u16) -> Layout {
-    layout.with_margin(Margin { n,layout.margin.vertical })
+    layout.with_margin(Margin { n, layout.margin.vertical })
 }
 fn with_vertical_margin(layout: Layout, n: u16) -> Layout {
-    layout.with_margin(Margin { layout.margin.horizontal,n })
+    layout.with_margin(Margin { layout.margin.horizontal, n })
 }
 fn from_lengths(values: const i64[:]) -> Constraint[>..] {
     var out: Constraint[>..] = [];
@@ -589,7 +589,7 @@ fn from_percentages(values: const i64[:]) -> Constraint[>..] {
 }
 fn from_ratios(values: const i64[2][:]) -> Constraint[>..] {
     var out: Constraint[>..] = [];
-    for pair in values { out.push(ratio(pair[0],pair[1])); }
+    for pair in values { out.push(ratio(pair[0], pair[1])); }
     out
 }
 fn from_mins(values: const i64[:]) -> Constraint[>..] {

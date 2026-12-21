@@ -16,7 +16,7 @@ fn collection_heights(row: const Row&) -> i64, i64 {
 
 fn collection_bounds<W>(items: const W[:], selected: i64, offset: i64, capacity: i64,
     padding: i64, is_table: bool, partial: bool) -> i64, i64 {
-    return measured_bounds(items,selected,offset,capacity,padding,is_table,partial,collection_heights);
+    return measured_bounds(items, selected, offset, capacity, padding, is_table, partial, collection_heights);
 }
 
 enum HighlightSpacing { Always, WhenSelected, Never }
@@ -115,7 +115,7 @@ fn render_list(buf: Buffer&, target: Rect, l: List, state: ListState&) {
     var area = target.intersection(buf.area);
     if area.is_empty() { return; }
     buf.set_style(area, l.style);
-    area = render_container(buf,area,l);
+    area = render_container(buf, area, l);
     if area.is_empty() || l.items.len == 0 { return; }
     let first, end = collection_bounds(l.items, state.selected, state.offset, area.height,
         l.scroll_padding, false, l.partial_items);
@@ -150,9 +150,9 @@ fn render_list(buf: Buffer&, target: Rect, l: List, state: ListState&) {
         if prefix > 0 {
             for j in visible {
                 if selected && (j + skip == 0 || l.repeat_highlight_symbol) {
-                    render_line_widget(buf, rect(area.x, y+j, prefix, 1), symbol);
+                    render_line_widget(buf, rect(area.x, y + j, prefix, 1), symbol);
                 } else {
-                    buf.set_stringn(area.x, y+j, spaces, prefix, style());
+                    buf.set_stringn(area.x, y + j, spaces, prefix, style());
                 }
             }
         }
@@ -176,9 +176,9 @@ fn render_stateful_widget(frame: Frame&, l: List, state: ListState&, area: Rect)
 }
 
 struct TableCell {
-    content: Text,
-    column_span: u16 = 1,
-    style: Style = Style { .. },
+    content:     Text,
+    column_span: u16   = 1,
+    style:       Style = Style { .. },
 }
 fn table_cell(content: Text) -> TableCell { TableCell { content: content, .. } }
 fn with_column_span(cell: TableCell, count: u16) -> TableCell {
@@ -196,7 +196,7 @@ struct Row {
 }
 fn cell_row(cells: const TableCell[:]) -> Row { Row { table_cells: cells, .. } }
 struct Table {
-    flex: Flex = Flex.Start,
+    flex:                   Flex = Flex.Start,
     rows:                   const Row[:],
     widths:                 const Constraint[:],
     header:                 Row              = Row { .. },
@@ -290,11 +290,11 @@ fn render_table_row(buf: Buffer&, target: Rect, columns: const Rect[:], row: Row
         column += cell.column_span;
         let end = if column > columns.len { columns.len } else { column };
         if end <= start { return; }
-        var width = (end-start-1) * spacing;
+        var width = (end - start - 1) * spacing;
         for i in start..end { width += columns[i].width; }
-        let area = rect(columns[start].x,target.y,width,target.height).intersection(target);
-        buf.set_style(area,cell.style);
-        render_text_widget(buf,area,cell.content);
+        let area = rect(columns[start].x, target.y, width, target.height).intersection(target);
+        buf.set_style(area, cell.style);
+        render_text_widget(buf, area, cell.content);
     }
     if columns.len == 0 { return; }
     if row.table_cells.len > 0 {
@@ -331,19 +331,19 @@ fn row_columns(row: const Row&, logical: bool = false) -> i64 {
 fn normalize_table_state(t: Table, state: TableState&) {
     var count = 0;
     for row in t.rows {
-        let n = row_columns(row,t.auto_scroll_columns);
+        let n = row_columns(row, t.auto_scroll_columns);
         if n > count { count = n; }
     }
     if t.has_header {
-        let n = row_columns(t.header,t.auto_scroll_columns);
+        let n = row_columns(t.header, t.auto_scroll_columns);
         if n > count { count = n; }
     }
     if t.has_footer {
-        let n = row_columns(t.footer,t.auto_scroll_columns);
+        let n = row_columns(t.footer, t.auto_scroll_columns);
         if n > count { count = n; }
     }
     if t.auto_scroll_columns && t.widths.len > 0 && count > t.widths.len { count = t.widths.len; }
-    state.reconcile(t.rows.len,count,t.widths.len);
+    state.reconcile(t.rows.len, count, t.widths.len);
 }
 
 fn table_sections(t: const Table&, area: Rect) -> Rect, Rect, Rect {
@@ -354,11 +354,11 @@ fn table_sections(t: const Table&, area: Rect) -> Rect, Rect, Rect {
     // cannot both fit. Partition directly, avoiding a seven-part solve.
     if h.top_margin == 0 && h.bottom_margin == 0 && f.top_margin == 0 && f.bottom_margin == 0 {
         let bottom = if f.height < area.height { f.height } else { area.height };
-        let space = area.height-bottom;
+        let space = area.height - bottom;
         let top = if h.height < space { h.height } else { space };
-        return rect(area.x,area.y,area.width,top),
-            rect(area.x,area.y+top,area.width,space-top),
-            rect(area.x,area.y+space,area.width,bottom);
+        return rect(area.x, area.y, area.width, top),
+            rect(area.x, area.y + top, area.width, space - top),
+            rect(area.x, area.y + space, area.width, bottom);
     }
     let sizes = [length(h.top_margin), length(h.height), length(h.bottom_margin),
         constraint_min(0), length(f.top_margin), length(f.height), length(f.bottom_margin)];
@@ -369,7 +369,7 @@ fn table_sections(t: const Table&, area: Rect) -> Rect, Rect, Rect {
 fn split_table_columns(t: const Table&, content: Rect, inferred: i64,
     first: i64, end: i64, spacing: i64) -> Rect[>..] {
     var defaults: Constraint[>..] = [];
-    if t.widths.len == 0 { defaults.resize(end-first,length(inferred)); }
+    if t.widths.len == 0 { defaults.resize(end - first, length(inferred)); }
     let widths = if t.widths.len > 0 { t.widths[first..end] } else { defaults[..] };
     return horizontal(widths).with_flex(t.flex).with_spacing(spacing).split(content);
 }
@@ -377,37 +377,37 @@ fn split_table_columns(t: const Table&, content: Rect, inferred: i64,
 fn table_columns(t: const Table&, state: TableState&, content: Rect, area_width: i64) -> Rect[>..] {
     let count = if t.widths.len > 0 { t.widths.len } else { state.column_count };
     let selected = state.selected_column;
-    let first, end = table_column_window(count,state.column_offset,selected,
-        content.width,t.column_spacing,t.auto_scroll_columns);
+    let first, end = table_column_window(count, state.column_offset, selected,
+        content.width, t.column_spacing, t.auto_scroll_columns);
     state.column_offset = first;
     if first == end {
         var empty: Rect[>..] = [];
         return empty;
     }
-    let inferred = if count > area_width && (t.auto_scroll_columns || first > 0) { 1 } else { area_width/count };
-    var columns = split_table_columns(t,content,inferred,first,end,t.column_spacing);
+    let inferred = if count > area_width && (t.auto_scroll_columns || first > 0) { 1 } else { area_width / count };
+    var columns = split_table_columns(t, content, inferred, first, end, t.column_spacing);
     if !t.auto_scroll_columns || selected < first || selected >= end { return columns; }
 
     // Stronger constraints can still squeeze the selection to zero.
     // Refill the right side on every advance so repainting with the
     // resulting offset starts from the very same window.
-    while state.column_offset < selected && columns[selected-state.column_offset].width == 0 {
-        let before = selected-state.column_offset;
-        state.column_offset += (before+1)/2;
-        let start, stop = table_column_window(count,state.column_offset,selected,
-            content.width,t.column_spacing,true);
-        columns = split_table_columns(t,content,inferred,start,stop,t.column_spacing);
+    while state.column_offset < selected && columns[selected - state.column_offset].width == 0 {
+        let before = selected - state.column_offset;
+        state.column_offset += (before + 1) / 2;
+        let start, stop = table_column_window(count, state.column_offset, selected,
+            content.width, t.column_spacing, true);
+        columns = split_table_columns(t, content, inferred, start, stop, t.column_spacing);
     }
-    if columns[selected-state.column_offset].width > 0 { return columns; }
+    if columns[selected - state.column_offset].width > 0 { return columns; }
     var length = columns.len;
     while length > 1 {
         length /= 2;
-        let visible = split_table_columns(t,content,inferred,selected,selected+length,t.column_spacing);
+        let visible = split_table_columns(t, content, inferred, selected, selected + length, t.column_spacing);
         if visible[0].width > 0 { return visible; }
     }
     if t.column_spacing > 0 && (t.flex == Flex.SpaceAround || t.flex == Flex.SpaceEvenly) {
         // A lone selected column needs no inter-column spacing.
-        let solo = split_table_columns(t,content,inferred,selected,selected+1,0);
+        let solo = split_table_columns(t, content, inferred, selected, selected + 1, 0);
         if solo[0].width > 0 { return solo; }
     }
     return columns;
@@ -417,7 +417,7 @@ fn render_table(buf: Buffer&, target: Rect, t: Table, state: TableState&) {
     var area = target.intersection(buf.area);
     if area.is_empty() { return; }
     buf.set_style(area, t.style);
-    area = render_container(buf,area,t);
+    area = render_container(buf, area, t);
     if area.is_empty() { return; }
     normalize_table_state(t, state);
     let symbol = if t.has_highlight_text { t.highlight_text } else { raw_text(t.highlight_symbol) };
@@ -427,7 +427,7 @@ fn render_table(buf: Buffer&, target: Rect, t: Table, state: TableState&) {
         if prefix > area.width { prefix = area.width; }
     }
     let content = rect(area.x + prefix, area.y, area.width - prefix, area.height);
-    let columns = table_columns(t,state,content,area.width);
+    let columns = table_columns(t, state, content, area.width);
     let header, body, footer = table_sections(t, area);
     if t.has_header {
         render_table_row(buf, header, columns, t.header, t.header.style, t.column_spacing, state.column_offset);

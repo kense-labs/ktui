@@ -3,9 +3,9 @@ namespace ktui;
 
 struct Glyph {
     symbol:        const u8[:] = "",
-    style:         Style                 = Style { .. },
-    width:         i64                   = 0,
-    is_whitespace: bool                  = false,
+    style:         Style       = Style { .. },
+    width:         i64         = 0,
+    is_whitespace: bool        = false,
 }
 struct TextRange { start: i64, end: i64 }
 
@@ -27,7 +27,7 @@ fn push_slice_glyphs(out: Glyph[>..]&, s: const u8[:], style: Style, limit: i64 
         // Controls are removed by Span::styled_graphemes upstream.
         // Keep other zero-cell clusters: they affect word boundaries
         // even though the painter emits no cells for them.
-        if width > limit || control_cluster(s,at) {
+        if width > limit || control_cluster(s, at) {
             at = end;
             continue;
         }
@@ -51,7 +51,7 @@ fn append_line_glyphs(out: Glyph[>..]&, line: Line, inherited: Style, limit: i64
 
 fn glyphs(line: Line, base: Style, limit: i64 = 65535) -> Glyph[>..] {
     var out: Glyph[>..] = [];
-    append_line_glyphs(out,line,base.patch(line.style),limit);
+    append_line_glyphs(out, line, base.patch(line.style), limit);
     return out;
 }
 
@@ -65,7 +65,7 @@ fn glyph_width(items: const Glyph[:], range: TextRange) -> i64 {
 // [end,word) and the unfinished word [word,i). Each input is scanned once.
 fn wrap_glyphs(items: const Glyph[:], width: i64, trim: bool, do_wrap: bool) -> TextRange[>..] {
     var ranges: TextRange[>..] = [];
-    plan_ranges(ranges,items,width,trim,do_wrap);
+    plan_ranges(ranges, items, width, trim, do_wrap);
     return ranges;
 }
 
@@ -77,17 +77,17 @@ fn plan_ranges(ranges: TextRange[>..]&, items: const Glyph[:], width: i64, trim:
         count++;
     }
     if !do_wrap || width <= 0 {
-        emit(TextRange { 0,items.len });
+        emit(TextRange { 0, items.len });
         return count;
     }
     // The count bounds the work of this check even for a very long word.
     // A pending leading separator may still need trimming on short rows.
     if items.len <= width && (!trim || items.len == 0 || !items[0].is_whitespace) {
-        let all = TextRange { 0,items.len };
+        let all = TextRange { 0, items.len };
         // At an exact fit a final zero-width separator can still commit
         // a full word and consume a break. Let the state machine decide.
-        let used = glyph_width(items,all);
-        if used < width || (used == width && items[items.len-1].width > 0) {
+        let used = glyph_width(items, all);
+        if used < width || (used == width && items[items.len - 1].width > 0) {
             emit(all);
             return count;
         }
@@ -99,11 +99,11 @@ fn plan_ranges(ranges: TextRange[>..]&, items: const Glyph[:], width: i64, trim:
     var spaces = 0;
     var pending = 0;
     var after_word = false;
-    for glyph,i in items {
+    for glyph, i in items {
         let ws = glyph.is_whitespace;
         let size = glyph.width;
-        let overflow = if trim { pending+size > width || spaces+size > width }
-                       else { pending+spaces+size > width };
+        let overflow = if trim { pending + size > width || spaces + size > width }
+                       else { pending + spaces + size > width };
         if (after_word && ws) || (used == 0 && overflow) {
             if used == 0 && trim { start = word; }
             else { used += spaces; }
@@ -113,10 +113,10 @@ fn plan_ranges(ranges: TextRange[>..]&, items: const Glyph[:], width: i64, trim:
             spaces = 0;
             pending = 0;
         }
-        if used >= width || (size > 0 && used+spaces+pending+size > width) {
-            emit(TextRange { start,end });
+        if used >= width || (size > 0 && used + spaces + pending + size > width) {
+            emit(TextRange { start, end });
             // Consume only the separators that fit on the previous row.
-            while end < word && used+items[end].width <= width {
+            while end < word && used + items[end].width <= width {
                 spaces -= items[end].width;
                 used += items[end].width;
                 end++;
@@ -124,13 +124,13 @@ fn plan_ranges(ranges: TextRange[>..]&, items: const Glyph[:], width: i64, trim:
             start = end;
             used = 0;
             if ws && end == word {
-                start = i+1;
+                start = i + 1;
                 end = start;
                 word = start;
                 continue;
             }
-            if pending > 0 && pending+size > width {
-                emit(TextRange { word,i });
+            if pending > 0 && pending + size > width {
+                emit(TextRange { word, i });
                 start = i;
                 end = i;
                 word = i;
@@ -138,45 +138,45 @@ fn plan_ranges(ranges: TextRange[>..]&, items: const Glyph[:], width: i64, trim:
                 pending = 0;
             }
         }
-        if ws { spaces += size; word = i+1; }
+        if ws { spaces += size; word = i + 1; }
         else { pending += size; }
         after_word = !ws;
     }
     if start == end && trim {
-        if end < word && word == items.len { emit(TextRange { word,word }); }
+        if end < word && word == items.len { emit(TextRange { word, word }); }
         start = word;
     }
-    if start < items.len { emit(TextRange { start,items.len }); }
-    if count == 0 { emit(TextRange { 0,0 }); }
+    if start < items.len { emit(TextRange { start, items.len }); }
+    if count == 0 { emit(TextRange { 0, 0 }); }
     return count;
 }
 
 struct WrappedLine {
     graphemes: const Glyph[:],
-    width: i64,
+    width:     i64,
     alignment: Alignment,
 }
 
 struct GlyphCursor {
-    part: i64 = 0,
-    byte: i64 = 0,
+    part:  i64 = 0,
+    byte:  i64 = 0,
     index: i64 = 0,
 }
 
 // Only the current logical line's break indices survive between calls.
 // No descriptor retains a reference into the composer's growable storage.
 struct LineComposer {
-    text: Text,
-    limit: i64,
-    wrap: bool,
-    trim: bool = false,
-    offset: i64 = 0,
-    row: i64 = 0,
-    start: i64 = 0,
-    end: i64 = 0,
-    next: i64 = 0,
-    count: i64 = 0,
-    cursor: GlyphCursor = GlyphCursor { .. },
+    text:   Text,
+    limit:  i64,
+    wrap:   bool,
+    trim:   bool           = false,
+    offset: i64            = 0,
+    row:    i64            = 0,
+    start:  i64            = 0,
+    end:    i64            = 0,
+    next:   i64            = 0,
+    count:  i64            = 0,
+    cursor: GlyphCursor    = GlyphCursor { .. },
     ranges: TextRange[>..] = [],
 }
 
@@ -196,17 +196,17 @@ fn next_glyph(it: GlyphCursor&, line: Line, base: Style, limit: i64) -> Glyph, b
         let part = if single { span(line.content) } else { line.spans[it.part] };
         while it.byte < part.content.len {
             let start = it.byte;
-            let end,width = next_grapheme(part.content,start);
+            let end, width = next_grapheme(part.content, start);
             it.byte = end;
-            if width > limit || control_cluster(part.content,start) { continue; }
+            if width > limit || control_cluster(part.content, start) { continue; }
             let symbol = part.content[start..end];
             it.index++;
-            return Glyph { symbol, base.patch(part.style), width, is_breakable_whitespace(symbol) },true;
+            return Glyph { symbol, base.patch(part.style), width, is_breakable_whitespace(symbol) }, true;
         }
         it.part++;
         it.byte = 0;
     }
-    return Glyph { .. },false;
+    return Glyph { .. }, false;
 }
 
 fn prepare_row(c: LineComposer&) -> bool {
@@ -215,8 +215,8 @@ fn prepare_row(c: LineComposer&) -> bool {
     if c.text.explicit_lines || c.text.lines.len > 0 {
         if c.row >= c.text.lines.len { return false; }
     } else {
-        if c.row > 0 && c.end >= c.text.content.len-1 { return false; }
-        c.start = if c.row == 0 { 0 } else { c.end+1 };
+        if c.row > 0 && c.end >= c.text.content.len - 1 { return false; }
+        c.start = if c.row == 0 { 0 } else { c.end + 1 };
         c.end = c.start;
         while c.end < c.text.content.len && c.text.content[c.end] != '\n' { c.end++; }
     }
@@ -228,9 +228,9 @@ fn prepare_row(c: LineComposer&) -> bool {
 }
 
 fn composer_line(text: Text, row: i64, start: i64, end: i64) -> Line {
-    if text.lines.len > 0 { return text.lines[row-1]; }
+    if text.lines.len > 0 { return text.lines[row - 1]; }
     let bytes = text.content;
-    let last = if end < bytes.len && end > start && bytes[end-1] == '\r' { end-1 } else { end };
+    let last = if end < bytes.len && end > start && bytes[end - 1] == '\r' { end - 1 } else { end };
     return raw_line(bytes[start..last]);
 }
 
@@ -238,7 +238,7 @@ fn composer_line(text: Text, row: i64, start: i64, end: i64) -> Line {
 // the zero-column case. Empty logical lines still yield a successful call.
 fn next_line<F>(c: LineComposer&) -> bool {
     if !c.prepare_row() { return false; }
-    let line = composer_line(c.text,c.row,c.start,c.end);
+    let line = composer_line(c.text, c.row, c.start, c.end);
     let alignment = if line.has_alignment { line.alignment } else { c.text.alignment };
     let base = c.text.style.patch(line.style);
     var items: Glyph[>..] = [];
@@ -247,8 +247,8 @@ fn next_line<F>(c: LineComposer&) -> bool {
         var skip = if alignment == Alignment.Left { c.offset } else { 0 };
         var it = GlyphCursor { .. };
         loop {
-            let g,ok = it.next_glyph(line,base,c.limit);
-            if !ok || width+g.width > c.limit { break; }
+            let g, ok = it.next_glyph(line, base, c.limit);
+            if !ok || width + g.width > c.limit { break; }
             if skip > 0 && skip >= g.width {
                 skip -= g.width;
                 items.push(Glyph { style: g.style, .. });
@@ -260,17 +260,17 @@ fn next_line<F>(c: LineComposer&) -> bool {
         }
     } else {
         if c.next == 0 {
-            append_line_glyphs(items,line,base,c.limit);
-            c.count = plan_ranges(c.ranges,items,c.limit,c.trim,true);
+            append_line_glyphs(items, line, base, c.limit);
+            c.count = plan_ranges(c.ranges, items, c.limit, c.trim, true);
             let first = c.ranges[0];
             c.next = 1;
-            F(WrappedLine { items[first.start..first.end], glyph_width(items,first), alignment });
+            F(WrappedLine { items[first.start..first.end], glyph_width(items, first), alignment });
             return true;
         }
         let range = c.ranges[c.next];
         c.next++;
         while c.cursor.index < range.end {
-            let g,ok = c.cursor.next_glyph(line,base,c.limit);
+            let g, ok = c.cursor.next_glyph(line, base, c.limit);
             assert(ok);
             if c.cursor.index > range.start {
                 items.push(g);

@@ -9,9 +9,9 @@ let HYPER:   u8 = 16;
 let META:    u8 = 32;
 
 // Physical key and lock state is independent of the modifier mask.
-let KEYPAD: u8 = 1;
+let KEYPAD:    u8 = 1;
 let CAPS_LOCK: u8 = 2;
-let NUM_LOCK: u8 = 4;
+let NUM_LOCK:  u8 = 4;
 
 enum MediaKeyCode {
     Play, Pause, PlayPause, Reverse, Stop,

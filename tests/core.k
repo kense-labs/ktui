@@ -55,18 +55,18 @@ fn main() {
     let inner_high = high.inner(ktui::Margin { horizontal: 2, vertical: 2 });
     assert(inner_high == ktui::Rect { .. });
     let padded_high = ktui::rect(65533, 65533, 10, 10).padded(ktui::Padding { left: 5, top: 5, right: 1, bottom: 1 });
-    assert(high == ktui::Rect { 65534,65534,1,1 });
+    assert(high == ktui::Rect { 65534, 65534, 1, 1 });
     assert(padded_high.is_empty());
-    let bounds = ktui::rect(2,3,10,8);
-    let beyond = ktui::rect(15,5,3,4);
-    assert(beyond.clamp_rect(bounds) == ktui::rect(9,5,3,4));
-    assert(!bounds.intersects(beyond) && bounds.intersection(beyond) == ktui::rect(15,5,0,4));
-    assert(bounds.union(ktui::Rect { .. }) == ktui::rect(0,0,12,11));
-    let margin = ktui::Margin { 2,1 };
+    let bounds = ktui::rect(2, 3, 10, 8);
+    let beyond = ktui::rect(15, 5, 3, 4);
+    assert(beyond.clamp_rect(bounds) == ktui::rect(9, 5, 3, 4));
+    assert(!bounds.intersects(beyond) && bounds.intersection(beyond) == ktui::rect(15, 5, 0, 4));
+    assert(bounds.union(ktui::Rect { .. }) == ktui::rect(0, 0, 12, 11));
+    let margin = ktui::Margin { 2, 1 };
     assert(bounds.outer(margin).inner(margin) == bounds);
-    assert(high.resize(ktui::Size { 100,100 }) == high);
-    assert(ktui::Position { 10,2 }.offset(ktui::Offset { -12,2147483647 }) == ktui::Position { 0,65535 });
-    assert(ktui::aligned_offset(ktui::VerticalAlignment.Bottom,8,2) == 6);
+    assert(high.resize(ktui::Size { 100, 100 }) == high);
+    assert(ktui::Position { 10, 2 }.offset(ktui::Offset { -12, 2147483647 }) == ktui::Position { 0, 65535 });
+    assert(ktui::aligned_offset(ktui::VerticalAlignment.Bottom, 8, 2) == 6);
     let off_high = ktui::rect(65530, 65530, 2, 2).offset(ktui::Position { x: 20, y: 20 });
     assert(off_high.x == 65535 && off_high.y == 65535);
 

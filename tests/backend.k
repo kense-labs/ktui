@@ -223,7 +223,7 @@ fn test_terminal_controls() {
     assert(!terminal.set_mouse_capture(true) && !terminal.set_mouse_motion(true));
     assert(!terminal.set_paste_capture(true) && !terminal.set_focus_capture(true));
     assert(terminal.output.len == 0);
-    terminal.terminal(4,2);
+    terminal.terminal(4, 2);
     assert(terminal.set_mouse_motion(true) && terminal.set_focus_capture(true));
     assert(terminal.set_paste_capture(true));
     terminal.restore();

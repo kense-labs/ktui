@@ -3,9 +3,9 @@
 import ktui from "..";
 import os;
 
-let PATTERNS = ["immutable-function","immutable-consuming","immutable-shared-ref",
-    "mutable-function","mutable-widget","nested-mutable-widget","stateful-widget",
-    "nested-stateful-widget","component-trait","widget-with-mutable-ref","refcell"];
+let PATTERNS = ["immutable-function", "immutable-consuming", "immutable-shared-ref",
+    "mutable-function", "mutable-widget", "nested-mutable-widget", "stateful-widget",
+    "nested-stateful-widget", "component-trait", "widget-with-mutable-ref", "refcell"];
 
 struct Counter { count: i64 = 0 }
 struct Parent { child: Counter = Counter { .. } }
@@ -96,8 +96,8 @@ fn main() {
                 ktui::terminal(t, 10, 1);
                 defer t.restore();
                 var state = Parent { .. };
-                assert(step(t,i,state) && t.current.render_to_string() == (if i < 3 { "Counter: 0" } else { "Counter: 1" }));
-                assert(step(t,i,state) && t.current.render_to_string() == (if i < 3 { "Counter: 1" } else { "Counter: 2" }));
+                assert(step(t, i, state) && t.current.render_to_string() == (if i < 3 { "Counter: 0" } else { "Counter: 1" }));
+                assert(step(t, i, state) && t.current.render_to_string() == (if i < 3 { "Counter: 1" } else { "Counter: 2" }));
                 assert(state.child.count == 2);
             }
             print("11 counter patterns passed");
@@ -109,7 +109,7 @@ fn main() {
     let ok = ktui::run() { t =>
         var success = true;
         loop {
-            if !step(t,mode,state) { success = false; break; }
+            if !step(t, mode, state) { success = false; break; }
             let event, received = ktui::read_event();
             if !received { success = false; break; }
             match event {

@@ -27,51 +27,51 @@ fn step(t: ktui::Terminal&, state: CountState&) -> bool {
 
 enum State { Normal, Selected, Active }
 struct Buttons {
-    selected: i64 = 0,
-    states: State[3] = [State.Selected, State.Normal, State.Normal],
+    selected: i64      = 0,
+    states:   State[3] = [State.Selected, State.Normal, State.Normal],
 }
 struct Button { index: i64, state: State }
 
 fn shade(index: i64, level: i64) -> ktui::Color {
-    let high = (3*level) as u8;
+    let high = (3 * level) as u8;
     let low = level as u8;
     if index == 0 { return ktui::Color.Rgb { r: high, g: low, b: low }; }
     if index == 1 { return ktui::Color.Rgb { r: low, g: high, b: low }; }
-    return ktui::Color.Rgb { r: low, g: (level*3/2) as u8, b: high };
+    return ktui::Color.Rgb { r: low, g: (level * 3 / 2) as u8, b: high };
 }
 
 fn render_button(button: const Button&, area: ktui::Rect, buf: ktui::Buffer&) {
-    let labels = ["Red","Green","Blue"];
+    let labels = ["Red", "Green", "Blue"];
     let i = button.index;
     let pressed = button.state == State.Active;
-    let background = shade(i,if button.state == State.Selected { 64 } else { 48 });
-    buf.set_style(area,ktui::bg(ktui::styled(shade(i,16)),background));
+    let background = shade(i, if button.state == State.Selected { 64 } else { 48 });
+    buf.set_style(area, ktui::bg(ktui::styled(shade(i, 16)), background));
     if area.height > 2 {
-        let top = ktui::bg(ktui::styled(shade(i,if pressed { 32 } else { 64 })),background);
-        for x in area.width { buf.set_string(area.x+x,area.y,"▔",top); }
+        let top = ktui::bg(ktui::styled(shade(i, if pressed { 32 } else { 64 })), background);
+        for x in area.width { buf.set_string(area.x + x, area.y, "▔", top); }
     }
     if area.height > 1 {
-        let bottom = ktui::bg(ktui::styled(shade(i,if pressed { 64 } else { 32 })),background);
-        for x in area.width { buf.set_string(area.x+x,area.bottom()-1,"▁",bottom); }
+        let bottom = ktui::bg(ktui::styled(shade(i, if pressed { 64 } else { 32 })), background);
+        for x in area.width { buf.set_string(area.x + x, area.bottom() - 1, "▁", bottom); }
     }
     let label = ktui::raw_line(labels[i]);
     let width = label.line_width();
-    let dx = if area.width > width { (area.width-width)/2 } else { 0 };
-    let dy = if area.height > 0 { (area.height-1)/2 } else { 0 };
-    buf.set_line(area.x+dx,area.y+dy,label,area.width);
+    let dx = if area.width > width { (area.width - width) / 2 } else { 0 };
+    let dy = if area.height > 0 { (area.height - 1) / 2 } else { 0 };
+    buf.set_line(area.x + dx, area.y + dy, label, area.width);
 }
 
 fn buttons_frame(frame: ktui::Frame&, app: const Buttons&) {
-    let rows = ktui::split_vertical(frame.area(),[ktui::length(1),ktui::constraint_max(3),
-        ktui::length(1),ktui::constraint_min(0)]);
-    frame.render_widget(ktui::paragraph("Custom Widget Example (mouse enabled)"),rows[0]);
-    let columns = ktui::horizontal([ktui::length(15),ktui::length(15),ktui::length(15)])
+    let rows = ktui::split_vertical(frame.area(), [ktui::length(1), ktui::constraint_max(3),
+         ktui::length(1), ktui::constraint_min(0)]);
+    frame.render_widget(ktui::paragraph("Custom Widget Example (mouse enabled)"), rows[0]);
+    let columns = ktui::horizontal([ktui::length(15), ktui::length(15), ktui::length(15)])
         .with_flex(ktui::Flex.Start).split(rows[1]);
-    for column,i in columns {
+    for column, i in columns {
         let button = Button { index: i, state: app.states[i] };
-        frame.render_widget_ref(button,column,render_button);
+        frame.render_widget_ref(button, column, render_button);
     }
-    frame.render_widget(ktui::paragraph("←/→: select, Space: toggle, q: quit"),rows[2]);
+    frame.render_widget(ktui::paragraph("←/→: select, Space: toggle, q: quit"), rows[2]);
 }
 
 fn toggle(app: Buttons&) {
@@ -93,15 +93,15 @@ fn handle(app: Buttons&, event: const ktui::Event..&) -> bool {
             if key.is_char('q') || key == ktui::KeyCode.Esc { return false; }
             if key.is_char(' ') { app.toggle(); }
             if key.is_char('h') || key == ktui::KeyCode.Left {
-                app.select_button(if app.selected > 0 { app.selected-1 } else { 0 },false);
+                app.select_button(if app.selected > 0 { app.selected - 1 } else { 0 }, false);
             }
             if key.is_char('l') || key == ktui::KeyCode.Right {
-                app.select_button(if app.selected < 2 { app.selected+1 } else { 2 },false);
+                app.select_button(if app.selected < 2 { app.selected + 1 } else { 2 }, false);
             }
         },
         Mouse m => {
             if m.kind == ktui::MouseEventKind.Moved {
-                app.select_button(if m.x < 15 { 0 } else if m.x < 30 { 1 } else { 2 },true);
+                app.select_button(if m.x < 15 { 0 } else if m.x < 30 { 1 } else { 2 }, true);
             } else if m.kind == ktui::MouseEventKind.Down && m.button == ktui::MouseButton.Left {
                 app.toggle();
             }
@@ -125,16 +125,16 @@ fn main() {
             assert(t.current.render_to_string() == "Counter\nCount 1");
             assert(state.value == 2);
             buttons.toggle();
-            buttons.select_button(1,true);
+            buttons.select_button(1, true);
             assert(buttons.states[0] == State.Active && buttons.states[1] == State.Selected);
             buttons.toggle();
-            buttons.select_button(2,false);
+            buttons.select_button(2, false);
             assert(buttons.states[1] == State.Normal && buttons.states[2] == State.Selected);
             var screen = ktui::Terminal { .. };
-            ktui::terminal(screen,45,5);
+            ktui::terminal(screen, 45, 5);
             defer screen.restore();
-            assert(screen.draw() { frame => buttons_frame(frame,buttons); });
-            assert(ktui::contains_bytes(screen.current.render_to_string(),"Blue"));
+            assert(screen.draw() { frame => buttons_frame(frame, buttons); });
+            assert(ktui::contains_bytes(screen.current.render_to_string(), "Blue"));
             print("custom widget references passed");
             return;
         }
@@ -144,9 +144,9 @@ fn main() {
         if !counter_mode { success = t.set_mouse_motion(true); }
         while success {
             if !counter_mode {
-                let drawn = t.draw() { frame => buttons_frame(frame,buttons); };
+                let drawn = t.draw() { frame => buttons_frame(frame, buttons); };
                 if !drawn { success = false; break; }
-                let event,received = ktui::read_event();
+                let event, received = ktui::read_event();
                 if !received { success = false; break; }
                 if !buttons.handle(event) { break; }
                 continue;

@@ -45,8 +45,8 @@ fn with_paragraph_style(p: Paragraph, style: Style) -> Paragraph {
 
 fn paragraph_offset(alignment: Alignment, columns: i64, visible: i64) -> i64 {
     // Paragraph centers the two midpoints independently, unlike Line.
-    return if alignment == Alignment.Center { columns/2 - visible/2 }
-                 else { aligned_offset(alignment,columns,visible) };
+    return if alignment == Alignment.Center { columns / 2 - visible / 2 }
+                 else { aligned_offset(alignment, columns, visible) };
 }
 
 fn render_glyph_range(buf: Buffer&, target: Rect, y: i64, items: const Glyph[:], range: TextRange,
@@ -61,16 +61,16 @@ fn render_glyph_range(buf: Buffer&, target: Rect, y: i64, items: const Glyph[:],
     }
     var last = first;
     var visible = 0;
-    while last < range.end && visible+items[last].width <= target.width {
+    while last < range.end && visible + items[last].width <= target.width {
         visible += items[last].width;
         last++;
     }
-    let offset = paragraph_offset(alignment,target.width,visible);
-    var cursor = target.x+offset;
+    let offset = paragraph_offset(alignment, target.width, visible);
+    var cursor = target.x + offset;
     for i in first..last {
         let glyph = items[i];
         if glyph.width <= 0 { continue; }
-        buf.set_grapheme(cursor,y,glyph.symbol,glyph.width,glyph.style);
+        buf.set_grapheme(cursor, y, glyph.symbol, glyph.width, glyph.style);
         cursor += glyph.width;
     }
 }
@@ -80,13 +80,13 @@ fn render_glyph_range(buf: Buffer&, target: Rect, y: i64, items: const Glyph[:],
 fn render_widget(buf: Buffer&, row: WrappedLine, target: Rect) {
     let area = target.intersection(buf.area);
     if area.is_empty() { return; }
-    render_glyph_range(buf,area,area.y,row.graphemes,TextRange { 0,row.graphemes.len },row.alignment,0);
+    render_glyph_range(buf, area, area.y, row.graphemes, TextRange { 0, row.graphemes.len }, row.alignment, 0);
 }
 fn render_widget(frame: Frame&, row: WrappedLine, target: Rect) {
-    frame.buffer.render_widget(row,target);
+    frame.buffer.render_widget(row, target);
 }
 fn render_widget(frame: Frame&, row: WrappedLine) {
-    frame.render_widget(row,frame.area());
+    frame.render_widget(row, frame.area());
 }
 
 // Unwrapped lines only need their visible prefix. Left alignment paints
@@ -98,16 +98,16 @@ fn clipped_line_pass(buf: Buffer&, target: Rect, line: Line, base: Style, y: i64
     fn visit(content: const u8[:], style: Style) -> bool {
         var at = 0;
         while at < content.len {
-            let end, width = next_grapheme(content,at);
-            if stop_at_newline && content[end-1] == '\n' { return false; }
-            if width > 0 && width <= target.width && !control_cluster(content,at) {
+            let end, width = next_grapheme(content, at);
+            if stop_at_newline && content[end - 1] == '\n' { return false; }
+            if width > 0 && width <= target.width && !control_cluster(content, at) {
                 if skip >= width { skip -= width; }
                 else {
                     // A partial horizontal skip keeps the entire cluster.
                     skip = 0;
-                    if visible+width > target.width { return false; }
+                    if visible + width > target.width { return false; }
                     if offset >= 0 {
-                        buf.set_grapheme(target.x+offset+visible,y,content[at..end],width,style);
+                        buf.set_grapheme(target.x + offset + visible, y, content[at..end], width, style);
                     }
                     visible += width;
                     if visible == target.width { return false; }
@@ -118,10 +118,10 @@ fn clipped_line_pass(buf: Buffer&, target: Rect, line: Line, base: Style, y: i64
         true
     }
     let inherited = base.patch(line.style);
-    if line.spans.len == 0 { visit(line.content,inherited); }
+    if line.spans.len == 0 { visit(line.content, inherited); }
     else {
         for part in line.spans {
-            if !visit(part.content,inherited.patch(part.style)) { break; }
+            if !visit(part.content, inherited.patch(part.style)) { break; }
         }
     }
     visible
@@ -131,11 +131,11 @@ fn render_clipped_line(buf: Buffer&, target: Rect, line: Line, base: Style, y: i
     alignment: Alignment, scroll: i64, stop_at_newline: bool) {
     var offset = 0;
     if alignment != Alignment.Left {
-        let width = clipped_line_pass(buf,target,line,base,y,0,-1,stop_at_newline);
-        offset = paragraph_offset(alignment,target.width,width);
+        let width = clipped_line_pass(buf, target, line, base, y, 0, -1, stop_at_newline);
+        offset = paragraph_offset(alignment, target.width, width);
     }
-    clipped_line_pass(buf,target,line,base,y,if alignment == Alignment.Left { scroll } else { 0 },
-        offset,stop_at_newline);
+    clipped_line_pass(buf, target, line, base, y, if alignment == Alignment.Left { scroll } else { 0 },
+        offset, stop_at_newline);
 }
 
 fn render_paragraph_line(buf: Buffer&, target: Rect, line: Line, p: Paragraph,
@@ -144,13 +144,13 @@ fn render_paragraph_line(buf: Buffer&, target: Rect, line: Line, p: Paragraph,
     let alignment = if line.has_alignment { line.alignment } else { p.text.alignment };
     if !p.wrap {
         if visual_row >= p.scroll.y {
-            render_clipped_line(buf,target,line,base,target.y+visual_row-p.scroll.y,alignment,p.scroll.x,false);
+            render_clipped_line(buf, target, line, base, target.y + visual_row - p.scroll.y, alignment, p.scroll.x, false);
         }
         visual_row++;
         return;
     }
-    let items = line.glyphs(base,target.width);
-    let ranges = wrap_glyphs(items,target.width,p.trim,true);
+    let items = line.glyphs(base, target.width);
+    let ranges = wrap_glyphs(items, target.width, p.trim, true);
     for range in ranges {
         let screen_row = visual_row - p.scroll.y;
         if screen_row >= 0 && screen_row < target.height {
@@ -163,8 +163,8 @@ fn render_paragraph_line(buf: Buffer&, target: Rect, line: Line, p: Paragraph,
 
 fn render_paragraph(buf: Buffer&, target: Rect, p: Paragraph) {
     var area = target.intersection(buf.area);
-    if p.has_block { buf.set_style(area,p.style); }
-    area = render_container(buf,area,p);
+    if p.has_block { buf.set_style(area, p.style); }
+    area = render_container(buf, area, p);
     if area.is_empty() { return; }
     buf.set_style(area, p.style);
     let base = p.style.patch(p.text.style);
@@ -176,7 +176,7 @@ fn render_paragraph(buf: Buffer&, target: Rect, p: Paragraph) {
         visual_row = first;
         for i in first..p.text.lines.len {
             if visual_row >= stop { break; }
-            render_paragraph_line(buf,area,p.text.lines[i],p,visual_row,base);
+            render_paragraph_line(buf, area, p.text.lines[i], p, visual_row, base);
         }
         return;
     }
@@ -185,24 +185,24 @@ fn render_paragraph(buf: Buffer&, target: Rect, p: Paragraph) {
     while start < content.len && visual_row < stop {
         // The final visible unwrapped row never needs the next line's
         // starting byte. Let the truncator stop at the viewport edge.
-        if !p.wrap && visual_row+1 == stop {
-            render_clipped_line(buf,area,raw_line(content[start..]),base,area.bottom() as i64-1,
-                p.text.alignment,p.scroll.x,true);
+        if !p.wrap && visual_row + 1 == stop {
+            render_clipped_line(buf, area, raw_line(content[start..]), base, area.bottom() as i64 - 1,
+                p.text.alignment, p.scroll.x, true);
             break;
         }
         var end = start;
         while end < content.len && content[end] != '\n' { end++; }
-        let last = if end < content.len && end > start && content[end-1] == '\r' { end-1 } else { end };
-        render_paragraph_line(buf,area,raw_line(content[start..last]),p,visual_row,base);
-        start = end+1;
+        let last = if end < content.len && end > start && content[end - 1] == '\r' { end - 1 } else { end };
+        render_paragraph_line(buf, area, raw_line(content[start..last]), p, visual_row, base);
+        start = end + 1;
     }
 }
 
 fn line_width(p: Paragraph) -> i64 {
     let width = p.text.text_width();
     if !p.has_block { return width; }
-    let left,right = p.container.horizontal_space();
-    return width+left+right;
+    let left, right = p.container.horizontal_space();
+    return width + left + right;
 }
 
 fn line_count(p: Paragraph, width: i64) -> i64 {
@@ -210,25 +210,25 @@ fn line_count(p: Paragraph, width: i64) -> i64 {
     var inner_width = width;
     var vertical_extra = 0;
     if p.has_block {
-        let left,right = p.container.horizontal_space();
-        let top,bottom = p.container.vertical_space();
-        inner_width -= left+right;
-        vertical_extra = top+bottom;
+        let left, right = p.container.horizontal_space();
+        let top, bottom = p.container.vertical_space();
+        inner_width -= left + right;
+        vertical_extra = top + bottom;
     }
     if inner_width <= 0 { return vertical_extra; }
-    if !p.wrap { return p.text.text_height()+vertical_extra; }
+    if !p.wrap { return p.text.text_height() + vertical_extra; }
     let base = p.style.patch(p.text.style);
     var count = 0;
     if p.text.lines.len == 0 && !p.text.explicit_lines {
         each_text_line(p.text.content) { content =>
-            let items = raw_line(content).glyphs(base,inner_width);
+            let items = raw_line(content).glyphs(base, inner_width);
             let ranges = wrap_glyphs(items, inner_width, p.trim, p.wrap);
             count += ranges.len;
         };
         return count + vertical_extra;
     }
     for line in p.text.lines {
-        let items = line.glyphs(base,inner_width);
+        let items = line.glyphs(base, inner_width);
         let ranges = wrap_glyphs(items, inner_width, p.trim, p.wrap);
         count += ranges.len;
     }
@@ -240,21 +240,21 @@ fn render_widget(frame: Frame&, p: Paragraph, area: Rect) { render_paragraph(fra
 // Ratatui's string widget writes one clipped row. Use Paragraph or Text
 // when newline characters should begin additional rows.
 fn render_widget(frame: Frame&, content: const u8[:]) {
-    frame.render_widget(content,frame.area());
+    frame.render_widget(content, frame.area());
 }
 fn render_widget(frame: Frame&, content: const u8[:], area: Rect) {
-    frame.buffer.render_widget(content,area);
+    frame.buffer.render_widget(content, area);
 }
 fn render_widget(buf: Buffer&, content: const u8[:], area: Rect) {
     let clipped = area.intersection(buf.area);
     if clipped.is_empty() { return; }
-    buf.set_stringn(clipped.x,clipped.y,content,clipped.width,style());
+    buf.set_stringn(clipped.x, clipped.y, content, clipped.width, style());
 }
 fn render_span_widget(buf: Buffer&, target: Rect, part: Span) {
     let area = target.intersection(buf.area);
     if area.is_empty() { return; }
     if printable_ascii(part.content) {
-        buf.set_span(area.x,area.y,part,area.width);
+        buf.set_span(area.x, area.y, part, area.width);
         return;
     }
     var x: i64 = area.x;
@@ -262,25 +262,25 @@ fn render_span_widget(buf: Buffer&, target: Rect, part: Span) {
     var at = 0;
     var first = true;
     while at < part.content.len {
-        let end,width = next_grapheme(part.content,at);
-        if control_cluster(part.content,at) { at = end; continue; }
-        if x+width > area.right() { break; }
+        let end, width = next_grapheme(part.content, at);
+        if control_cluster(part.content, at) { at = end; continue; }
+        if x + width > area.right() { break; }
         let symbol = part.content[at..end];
         if !first && (x == area.x || width == 0) {
-            let col = if x == area.x { x } else { x-1 };
-            let index = buf.index_of(col,y);
-            var combined = buf.symbol_at(col,y);
+            let col = if x == area.x { x } else { x - 1 };
+            let index = buf.index_of(col, y);
+            var combined = buf.symbol_at(col, y);
             combined.append(symbol);
-            buf.store_symbol(index,combined);
+            buf.store_symbol(index, combined);
             buf.content[index].style = buf.content[index].style.patch(part.style);
         } else if width == 0 {
-            buf.set_symbol(x,y,symbol);
-            buf.set_style(rect(x,y,1,1),part.style);
+            buf.set_symbol(x, y, symbol);
+            buf.set_style(rect(x, y, 1, 1), part.style);
         } else {
-            buf.set_grapheme(x,y,symbol,width,part.style);
+            buf.set_grapheme(x, y, symbol, width, part.style);
         }
         for offset in 1..width {
-            let index = buf.index_of(x+offset,y);
+            let index = buf.index_of(x + offset, y);
             buf.content[index] = Cell { symbol: "", skip: true, .. };
         }
         x += width;
@@ -294,10 +294,10 @@ fn render_line_widget(buf: Buffer&, target: Rect, line: Line, inherited: Alignme
     if area.is_empty() { return; }
     let total = line.line_width();
     if total == 0 { return; }
-    buf.set_style(rect(area.x,area.y,area.width,1),line.style);
+    buf.set_style(rect(area.x, area.y, area.width, 1), line.style);
     let alignment = if line.has_alignment { line.alignment } else { inherited };
-    var x = area.x + aligned_offset(alignment,area.width,total);
-    var skip = aligned_offset(alignment,total,area.width);
+    var x = area.x + aligned_offset(alignment, area.width, total);
+    var skip = aligned_offset(alignment, total, area.width);
     fn draw_part(part: Span) {
         if x >= area.right() { return; }
         let width = part.span_width();
@@ -305,16 +305,16 @@ fn render_line_widget(buf: Buffer&, target: Rect, line: Line, inherited: Alignme
         var at = 0;
         var removed = 0;
         while removed < skip && at < part.content.len {
-            let end,w = next_grapheme(part.content,at);
-            removed += if control_cluster(part.content,at) { 1 } else { w };
+            let end, w = next_grapheme(part.content, at);
+            removed += if control_cluster(part.content, at) { 1 } else { w };
             at = end;
         }
-        x += removed-skip;
+        x += removed - skip;
         skip = 0;
         if x < area.right() {
-            render_span_widget(buf,rect(x,area.y,area.right()-x,1),styled_span(part.content[at..],part.style));
+            render_span_widget(buf, rect(x, area.y, area.right() - x, 1), styled_span(part.content[at..], part.style));
         }
-        x += width-removed;
+        x += width - removed;
     }
     if line.spans.len == 0 { each_text_line(line.content) { s => draw_part(span(s)); }; }
     for part in line.spans { draw_part(part); }
@@ -323,14 +323,14 @@ fn render_line_widget(buf: Buffer&, target: Rect, line: Line, inherited: Alignme
 fn render_text_widget(buf: Buffer&, target: Rect, text: Text) {
     let area = target.intersection(buf.area);
     if area.is_empty() { return; }
-    buf.set_style(area,text.style);
+    buf.set_style(area, text.style);
     var y: i64 = area.y;
     fn draw_line(line: Line) {
-        render_line_widget(buf,rect(area.x,y,area.width,1),line,text.alignment);
+        render_line_widget(buf, rect(area.x, y, area.width, 1), line, text.alignment);
         y++;
     }
     if text.lines.len == 0 && !text.explicit_lines {
-        each_text_line(text.content,area.height) { s => draw_line(raw_line(s)); };
+        each_text_line(text.content, area.height) { s => draw_line(raw_line(s)); };
     }
     for line in text.lines {
         if y >= area.bottom() { break; }
@@ -341,15 +341,15 @@ fn render_widget(frame: Frame&, text: Text) { render_text_widget(frame.buffer, f
 fn render_widget(frame: Frame&, text: Text, area: Rect) { render_text_widget(frame.buffer, area, text); }
 fn render_widget(frame: Frame&, line: Line) { render_line_widget(frame.buffer, frame.buffer.area, line); }
 fn render_widget(frame: Frame&, line: Line, area: Rect) { render_line_widget(frame.buffer, area, line); }
-fn render_widget(frame: Frame&, part: Span) { render_span_widget(frame.buffer,frame.buffer.area,part); }
-fn render_widget(frame: Frame&, part: Span, area: Rect) { render_span_widget(frame.buffer,area,part); }
+fn render_widget(frame: Frame&, part: Span) { render_span_widget(frame.buffer, frame.buffer.area, part); }
+fn render_widget(frame: Frame&, part: Span, area: Rect) { render_span_widget(frame.buffer, area, part); }
 
 fn render_widget(buf: Buffer&, doc: const OwnedText&, area: Rect) {
     let visible = area.intersection(buf.area);
     if visible.is_empty() { return; }
-    doc.with_text_window(0,visible.height) { text => buf.render_text_widget(visible,text); };
+    doc.with_text_window(0, visible.height) { text => buf.render_text_widget(visible, text); };
 }
 fn render_widget(frame: Frame&, doc: const OwnedText&, area: Rect) {
-    frame.buffer.render_widget(doc,area);
+    frame.buffer.render_widget(doc, area);
 }
-fn render_widget(frame: Frame&, doc: const OwnedText&) { frame.render_widget(doc,frame.area()); }
+fn render_widget(frame: Frame&, doc: const OwnedText&) { frame.render_widget(doc, frame.area()); }
