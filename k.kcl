@@ -3,3 +3,5 @@ dependencies {}
 dev_dependencies {}
 build { entry = "ktui.k" output = "build" }
 test { directory = "tests" }
+
+toolchain { version = ">=0.8.3" }
